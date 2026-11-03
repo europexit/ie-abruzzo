@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <!-- Primary Meta Tags -->
+        <title>Woosh - Default</title>
+        <meta name="description" content="Woosh default static page featuring dark theme and light theme.">
+        <meta name="keywords" content="woosh, default static page">
+        <meta name="author" content="Woosh">
+
+        <!-- Open Graph / Facebook -->
+        <meta property="og:type" content="article">
+        <meta property="og:url" content="http://localhost:8000/default/">
+        <meta property="og:title" content="Woosh - Default">
+        <meta property="og:description" content="Woosh default static page">
+        <meta property="og:image" content="./logo.svg">
+        <meta property="article:published_time" content="2026-10-14">
+        <meta property="article:author" content="Woosh">
+        <meta property="article:section" content="General">
+
+        <!-- Twitter/X -->        
+        <meta property="twitter:title" content="Woosh - Default">
+        <meta property="twitter:description" content="Woosh default static page">
+        
+        <!-- Canonical URL -->
+        <link rel="canonical" href="http://localhost:8000/default/">
+
+        <!-- Breadcrumb Navigation -->
+        <link rel="up" href="../index.html" title="Parent Page">
+        <link rel="prev" href="" title="Example Article">
+        <link rel="next" href="" title="Next Article">
+
+        <!-- Page-Specific JSON-LD Structured Data (Global site/publisher metadata is managed in _WOOSH_/smartpage/config.html) -->
+        <script type="application/ld+json">{
+    "@context": "https://schema.org",
+    "@type": "Article",
+    "headline": "Woosh - Default",
+    "description": "Woosh default static page",
+    "image": "./logo.svg",
+    "datePublished": "2026-10-14",
+    "dateModified": "2026-10-14",
+    "author": {
+        "@type": "Person",
+        "name": "Author"
+    },
+    "mainEntityOfPage": "http://localhost:8000/default/"
+}</script>
+        <link rel="icon" type="image/x-icon" href="/assets/favicon.ico">
+        <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+        <meta name="color-scheme" content="light dark">
+        <script>
+            try {
+                const t = localStorage.getItem("site-theme") || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+                if (t) document.documentElement.dataset.theme = t;
+            } catch(e) {}
+        </script>
+        <link rel="stylesheet" href="./style.css">
+
+        <!-- Single Woosh entry-point script (handles themes, components & CMS toolbar) -->
+        <script type="module" src="../_WOOSH_/woosh.js"></script>
+    </head>
+
+    <body>
+        <a href="#main-content" class="skip-link">Vai al contenuto principale</a>
+        <header>
+            <a href="/" class="logo" aria-label="Woosh - Vai alla homepage">
+                <img src="./logo.svg" alt="Woosh Logo">
+            </a>
+            <input class="menu-btn" type="checkbox" id="menu-btn">
+            <label class="menu-icon" for="menu-btn" aria-label="Apri il menu di navigazione">
+                <span></span>
+            </label>
+
+            <nav>
+                <include-html src="../assets/nav.html" shadow="none"></include-html>
+                <noscript><a href="/_WOOSH_/sitemap.html">Sitemap / Mappa del sito</a></noscript>
+            </nav>
+        </header>
+
+        <main id="main-content">
+            <section class="hero-section">
+                <auto-page-title></auto-page-title>
+            </section>
+            <div class="content-layout">
+                <article>
+                    <p>
+                        <auto-breadcrumbs root-label="Home"></auto-breadcrumbs>
+                    </p>
+                    <block-editor id="woosh-editable-content">
+                        <p>
+                            <img src="./logo.svg" alt="Woosh Logo">
+                        </p>
+                        <h2>A Subtitle</h2>
+                        <p>
+                            Content
+                        </p>
+                        <div class="icon-demo-row" style="display: flex; gap: 1rem; align-items: center; margin: 1.5rem 0;">
+                            <!-- Decorative Icon (Hidden from screen readers) -->
+                            <button class="btn" type="button" style="display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.5rem 1rem; cursor: pointer;">
+                                <svg-icon src="../_WOOSH_/ionicons/svg/save.svg" class="icon"></svg-icon>
+                                <span>Save</span>
+                            </button>
+
+                            <!-- Informative Icon (Accessible) -->
+                            <a href="/settings" title="Settings" style="display: inline-flex; align-items: center;">
+                                <svg-icon src="../_WOOSH_/ionicons/svg/settings.svg" class="icon" aria-label="Settings"></svg-icon>
+                            </a>
+                        </div>
+                    </block-editor>
+                </article>
+                <include-html src="../assets/sidebar.html" shadow="none"></include-html>
+            </div>
+        </main>
+        <footer>
+            <include-html src="../assets/footer.html"></include-html>
+        </footer>
+    
+
+</body></html>
