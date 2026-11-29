@@ -1,8 +1,9 @@
-// ── OverlayManager ──────────────────────────────────────────────────────────
 /**
- * Manages the open/close/apply lifecycle of a modal overlay panel.
- * All element lookups use class-based selectors (.woosh-overlay-apply, .woosh-overlay-cancel)
- * so overlays remain structurally consistent.
+ * @file OverlayManager.js
+ * @description Manages the open/close/apply lifecycle of a modal overlay panel.
+ * All element lookups use class-based selectors (`.woosh-overlay-apply`, `.woosh-overlay-cancel`)
+ * so overlays remain structurally consistent across CMS plugins.
+ * @license AGPL-3.0-only
  */
 export class OverlayManager {
     constructor(overlayEl, options = {}) {
@@ -12,21 +13,40 @@ export class OverlayManager {
         this.onCancel = options.onCancel || null;
 
         this.applyBtn = this.overlay.querySelector(".woosh-overlay-apply");
-        this.cancelBtn = this.overlay.querySelector(".woosh-overlay-cancel");
+        this.cancelBtns = this.overlay.querySelectorAll(".woosh-overlay-cancel");
+        this.closeOnBackdrop = options.closeOnBackdrop === true;
 
         this._init();
     }
 
     _init() {
-        this.cancelBtn?.addEventListener("click", () => this.close());
-        this.applyBtn?.addEventListener("click", async () => {
+        this.cancelBtns.forEach((btn) => {
+            btn.addEventListener("click", (e) => {
+                e.stopPropagation();
+                this.close();
+            });
+        });
+
+        this.applyBtn?.addEventListener("click", async (e) => {
+            e.stopPropagation();
             if (this.onApply) await this.onApply();
             this.close();
         });
-        // Close on backdrop click
-        this.overlay.addEventListener("click", (e) => {
-            if (e.target === this.overlay) this.close();
-        });
+
+        // Prevent accidental closing when dragging or clicking outside
+        // By default, closeOnBackdrop is false.
+        if (this.closeOnBackdrop) {
+            let mouseDownTarget = null;
+            this.overlay.addEventListener("mousedown", (e) => {
+                mouseDownTarget = e.target;
+            });
+            this.overlay.addEventListener("mouseup", (e) => {
+                if (mouseDownTarget === this.overlay && e.target === this.overlay) {
+                    this.close();
+                }
+                mouseDownTarget = null;
+            });
+        }
     }
 
     open() {

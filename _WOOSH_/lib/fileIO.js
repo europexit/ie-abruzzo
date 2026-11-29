@@ -2,9 +2,22 @@
  * @file fileIO.js
  * @description File System Access API helpers for Woosh SmartPage.
  * Centralises save-via-FS-API, direct directory file write/read, and download-as-blob patterns.
+ * @license AGPL-3.0-only
  */
 
 import { getStoredDirHandle, verifyDirPermission } from "./dirStore.js";
+import {
+  loadPersistPrefs,
+  probeOpfsSupport,
+  writeToOpfs,
+  writeToSwCache,
+  saveLocalPayload,
+  syncServiceWorkerWithPrefs,
+  recordPendingChange,
+  guessContentTypeForPath,
+  inferChangeKind,
+  setLastOpfsFallbackAlert,
+} from "./persistStore.js";
 
 /**
  * Returns true when the File System Access API save/directory pickers
@@ -128,37 +141,195 @@ export async function fileExistsInDir(rootDirHandle, path) {
   }
 }
 
+let activeGitBatch = null;
+
 /**
- * Attempts to save content to a target path using the stored Directory Handle if permitted.
- * If no stored directory handle exists, falls back to showSaveFilePicker or blob download.
+ * Starts collecting persisted files during a Save/Promote lifecycle into a single
+ * atomic multi-file Git commit batch.
+ */
+export function beginGitPersistBatch() {
+  activeGitBatch = new Map();
+}
+
+/**
+ * Records a persisted file into the currently active Git batch, keeping latest content per path.
+ */
+export function recordGitBatchFile(path, content) {
+  if (!activeGitBatch || !path) return;
+  const cleanPath = normalizeFilePath(path);
+  activeGitBatch.set(cleanPath, { path: cleanPath, content });
+}
+
+export function isGitPersistBatchActive() {
+  return activeGitBatch !== null;
+}
+
+/**
+ * Ends the active Git persist batch and returns deduplicated `{ path, content }[]` entries.
+ */
+export function endGitPersistBatch() {
+  if (!activeGitBatch) return [];
+  const files = Array.from(activeGitBatch.values());
+  activeGitBatch = null;
+  return files;
+}
+
+/**
+ * Unified multi-target persistence helper honoring user Configuration preferences:
+ * - OPFS via Service Worker (with automatic fallback to SW Cache Storage + alert)
+ * - Service Worker Cache Storage
+ * - File System Access API (connected Master Directory, or showSaveFilePicker fallback)
+ * - Browser Download
+ * Also stores a local payload copy and records the file in `woosh:pendingChanges`.
+ *
+ * @param {Object} params
+ * @param {string} params.path
+ * @param {string} params.content
+ * @param {string} [params.suggestedName]
+ * @param {Object[]} [params.types]
+ * @param {string} [params.kind]
+ * @param {boolean} [params.isDependent=false]
+ * @param {boolean} [params.trackPending=true]
+ * @returns {Promise<{savedDirectly: boolean, handle?: FileSystemFileHandle, path: string, targets: string[], opfsFallbackAlert?: string|null}>}
+ */
+export async function persistFile({
+  path,
+  content,
+  suggestedName,
+  types,
+  kind = null,
+  isDependent = false,
+  trackPending = true,
+}) {
+  const cleanPath = normalizeFilePath(path);
+  const resolvedName = suggestedName || cleanPath.split("/").pop() || "index.html";
+  const resolvedKind = kind || inferChangeKind(cleanPath);
+  const mimeType = guessContentTypeForPath(cleanPath).split(";")[0];
+  const prefs = loadPersistPrefs();
+
+  const targetsUsed = [];
+  let savedDirectly = false;
+  let handle;
+  let opfsFallbackAlert = null;
+  let wroteSwCache = false;
+  let effectiveSwPrefs = null;
+
+  // 1. OPFS via Service Worker (auto-fallback to SW Cache if unsupported)
+  if (prefs.useOpfs) {
+    const probe = await probeOpfsSupport();
+    if (probe.supported) {
+      await writeToOpfs(cleanPath, content);
+      targetsUsed.push("opfs");
+      effectiveSwPrefs = { ...prefs, useOpfs: true };
+    } else {
+      opfsFallbackAlert =
+        `OPFS is unsupported in this browser (${probe.reason}). ` +
+        `Persisted "${cleanPath}" to Service Worker Cache only.`;
+      setLastOpfsFallbackAlert(opfsFallbackAlert);
+      await writeToSwCache(cleanPath, content);
+      wroteSwCache = true;
+      targetsUsed.push("sw-cache-fallback");
+      effectiveSwPrefs = { ...prefs, useOpfs: false, useSwCache: true };
+    }
+  }
+
+  // 2. Service Worker Cache Storage
+  if (prefs.useSwCache && !wroteSwCache) {
+    await writeToSwCache(cleanPath, content);
+    wroteSwCache = true;
+    targetsUsed.push("sw-cache");
+    if (!effectiveSwPrefs) effectiveSwPrefs = { ...prefs, useSwCache: true };
+  }
+
+  if (effectiveSwPrefs) {
+    try {
+      await syncServiceWorkerWithPrefs(effectiveSwPrefs);
+    } catch (swErr) {
+      console.warn("SW sync warning during persist:", swErr);
+    }
+  }
+
+  // 3. File System Access API (connected Master Directory or single-file picker fallback)
+  let needsSinglePicker = false;
+  if (prefs.useFsApi) {
+    const rootDirHandle = await getStoredDirHandle();
+    if (rootDirHandle && (await verifyDirPermission(rootDirHandle, true))) {
+      handle = await writeFileToDir(rootDirHandle, cleanPath, content);
+      savedDirectly = true;
+      targetsUsed.push("fsapi");
+    } else if (!prefs.useOpfs && !prefs.useSwCache && !prefs.useDownload) {
+      // Only prompt interactive picker when FS API is the sole selected persistence target
+      needsSinglePicker = true;
+    }
+  }
+
+  // 4. Download Edits
+  if (prefs.useDownload) {
+    downloadAsBlob(content, resolvedName, mimeType);
+    targetsUsed.push("download");
+  }
+
+  // Fallback if no target has succeeded yet (e.g. FS API unconnected without OPFS/Cache/Download, or all unchecked)
+  if (targetsUsed.length === 0) {
+    if (needsSinglePicker && "showSaveFilePicker" in window) {
+      handle = await window.showSaveFilePicker({ suggestedName: resolvedName, types });
+      const writable = await handle.createWritable();
+      await writable.write(content);
+      await writable.close();
+      targetsUsed.push("fsapi-picker");
+    } else if (!isDependent && "showSaveFilePicker" in window && prefs.useFsApi) {
+      handle = await window.showSaveFilePicker({ suggestedName: resolvedName, types });
+      const writable = await handle.createWritable();
+      await writable.write(content);
+      await writable.close();
+      targetsUsed.push("fsapi-picker");
+    } else {
+      downloadAsBlob(content, resolvedName, mimeType);
+      targetsUsed.push("download");
+    }
+  }
+
+  await saveLocalPayload(cleanPath, content);
+  recordGitBatchFile(cleanPath, content);
+  if (trackPending) {
+    recordPendingChange({
+      path: cleanPath,
+      kind: resolvedKind,
+      content,
+      targets: targetsUsed,
+    });
+  }
+
+  return {
+    savedDirectly,
+    handle,
+    path: cleanPath,
+    targets: targetsUsed,
+    opfsFallbackAlert,
+  };
+}
+
+/**
+ * Persists content to a target path using enabled persistence options (OPFS, SW Cache,
+ * Download, and/or connected File System API directory) and records it for batch CF publish.
  *
  * @param {string} path - Target site-relative path (e.g. "/notizie/my-article.html")
  * @param {string} content - HTML or text content to save.
  * @param {string} suggestedName - Fallback suggested filename for file picker/download.
  * @param {Object[]} types - File types descriptor for picker.
- * @returns {Promise<{savedDirectly: boolean, handle?: FileSystemFileHandle}>}
+ * @param {Object} [meta={}] - Optional metadata ({ kind, isDependent, trackPending }).
+ * @returns {Promise<{savedDirectly: boolean, handle?: FileSystemFileHandle, path: string, targets: string[], opfsFallbackAlert?: string|null}>}
  */
-export async function saveFileSmart(path, content, suggestedName, types) {
-  const cleanPath = normalizeFilePath(path);
-  const rootDirHandle = await getStoredDirHandle();
-
-  if (rootDirHandle && (await verifyDirPermission(rootDirHandle, true))) {
-    const handle = await writeFileToDir(rootDirHandle, cleanPath, content);
-    return { savedDirectly: true, handle };
-  }
-
-  // Fallback 1: showSaveFilePicker
-  if ("showSaveFilePicker" in window) {
-    const handle = await window.showSaveFilePicker({ suggestedName, types });
-    const writable = await handle.createWritable();
-    await writable.write(content);
-    await writable.close();
-    return { savedDirectly: false, handle };
-  }
-
-  // Fallback 2: Download blob
-  downloadAsBlob(content, suggestedName);
-  return { savedDirectly: false };
+export async function saveFileSmart(path, content, suggestedName, types, meta = {}) {
+  return persistFile({
+    path,
+    content,
+    suggestedName,
+    types,
+    kind: meta?.kind || null,
+    isDependent: Boolean(meta?.isDependent),
+    trackPending: meta?.trackPending !== false,
+  });
 }
 
 /**

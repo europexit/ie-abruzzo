@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>About - Woosh SmartPage CMS</title>
+    <meta name="description" content="Project overview, design philosophy, and AGPL-3.0-only licensing of Woosh SmartPage CMS.">
+    <link rel="canonical" href="http://localhost:3000/_WOOSH_/smartpage/site/about.html">
+    <link rel="up" href="/" title="Home">
+    <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "AboutPage",
+  "headline": "About Woosh SmartPage CMS",
+  "description": "Project overview, design philosophy, and AGPL-3.0-only licensing of Woosh SmartPage CMS.",
+  "datePublished": "2026-11-03",
+  "author": { "@type": "Organization", "name": "Woosh" }
+}
+    </script>
+    <link rel="icon" type="image/x-icon" href="/favicon.ico">
+    <link rel="icon" type="image/svg+xml" href="/favicon.ico">
+    <meta name="color-scheme" content="light dark">
+    <script>
+        try {
+            const store = JSON.parse(localStorage.getItem("site-theme") || "{}");
+            const t = store.theme || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+            if (t) document.documentElement.dataset.theme = t;
+        } catch(e) {}
+    </script>
+    <link rel="stylesheet" href="/_WOOSH_/smartpage/site/blank/style.css">
+    <script type="module" src="/_WOOSH_/woosh.js"></script>
+</head>
+<body>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+    <header>
+        <a href="/_WOOSH_/smartpage/site/index.html" class="logo" aria-label="Woosh SmartPage CMS Home"><img src="/_WOOSH_/smartpage/site/blank/logo.svg" alt="Woosh Logo"></a>
+        <input class="menu-btn" type="checkbox" id="menu-btn">
+        <label class="menu-icon" for="menu-btn" aria-label="Toggle navigation menu"><span></span></label>
+        <nav>
+            <include-html src="/_WOOSH_/smartpage/site/assets/nav.html" shadow="none"></include-html>
+            <noscript><a href="/_WOOSH_/sitemap.html">Static Navigation Map</a></noscript>
+        </nav>
+    </header>
+    <main id="main-content">
+        <section class="hero-section"><auto-page-title></auto-page-title></section>
+        <div class="content-layout">
+            <article>
+                <p><auto-breadcrumbs root-label="Home"></auto-breadcrumbs></p>
+                <block-editor id="woosh-editable-content">
+                    <h2>About Woosh SmartPage CMS</h2>
+                    <p>
+                        Woosh SmartPage CMS is built for webmasters who understand HTML5, CSS custom properties, and static hosting, and want browser-native editing tools without introducing a database, PHP/Node build pipeline, or proprietary content format.
+                    </p>
+                    <p>
+                        Every page remains standard HTML on disk. Global site settings live inside <code>_WOOSH_/sitemap.html</code>, page metadata stays inside each file's <code>&lt;head&gt;</code>, and sitemaps and Atom feeds regenerate automatically when you save.
+                    </p>
+                    <p>
+                        The project is currently <strong>Alpha quality</strong> and licensed strictly under the <strong>GNU Affero General Public License v3.0 only (AGPL-3.0-only)</strong>.
+                    </p>
+                </block-editor>
+            </article>
+            <include-html src="/_WOOSH_/smartpage/site/assets/sidebar.html" shadow="none"></include-html>
+        </div>
+    </main>
+    <footer><include-html src="/_WOOSH_/smartpage/site/assets/footer.html"></include-html></footer>
+    <seo-auditor></seo-auditor>
+</body>
+</html>

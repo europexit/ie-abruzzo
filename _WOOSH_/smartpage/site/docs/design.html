@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>General Design - Woosh SmartPage CMS</title>
+    <meta name="description" content="Architectural design of Woosh SmartPage CMS: plain ES6 Web Components, zero database, Dual-Tier Metadata Ownership, CSS variables, and static/dynamic output modes.">
+    <link rel="canonical" href="http://localhost:3000/_WOOSH_/smartpage/site/docs/design.html">
+    <link rel="up" href="/_WOOSH_/smartpage/site/docs/index.html" title="Documentation">
+    <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "General Design - Woosh SmartPage CMS",
+  "description": "Architectural design of Woosh SmartPage CMS: plain ES6 Web Components, zero database, Dual-Tier Metadata Ownership, CSS variables, and static/dynamic output modes.",
+  "datePublished": "2026-11-13",
+  "author": { "@type": "Organization", "name": "Woosh" }
+}
+    </script>
+    <link rel="icon" type="image/x-icon" href="/favicon.ico">
+    <link rel="icon" type="image/svg+xml" href="/favicon.ico">
+    <meta name="color-scheme" content="light dark">
+    <script>
+        try {
+            const store = JSON.parse(localStorage.getItem("site-theme") || "{}");
+            const t = store.theme || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+            if (t) document.documentElement.dataset.theme = t;
+        } catch(e) {}
+    </script>
+    <link rel="stylesheet" href="/_WOOSH_/smartpage/site/blank/style.css">
+    <script type="module" src="/_WOOSH_/woosh.js"></script>
+</head>
+<body>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+    <header>
+        <a href="/_WOOSH_/smartpage/site/index.html" class="logo" aria-label="Woosh SmartPage CMS Home"><img src="/_WOOSH_/smartpage/site/blank/logo.svg" alt="Woosh Logo"></a>
+        <input class="menu-btn" type="checkbox" id="menu-btn">
+        <label class="menu-icon" for="menu-btn" aria-label="Toggle navigation menu"><span></span></label>
+        <nav>
+            <include-html src="/_WOOSH_/smartpage/site/assets/nav.html" shadow="none"></include-html>
+            <noscript><a href="/_WOOSH_/sitemap.html">Static Navigation Map</a></noscript>
+        </nav>
+    </header>
+    <main id="main-content">
+        <section class="hero-section"><auto-page-title></auto-page-title></section>
+        <div class="content-layout">
+            <article>
+                <p><auto-breadcrumbs root-label="Home"></auto-breadcrumbs></p>
+                <block-editor id="woosh-editable-content">
+                    <div class="woosh-doc-nav">
+                        <a href="/_WOOSH_/smartpage/site/docs/index.html">Docs Hub</a>
+                        <a href="/_WOOSH_/smartpage/site/docs/design.html">General Design</a>
+                        <a href="/_WOOSH_/smartpage/site/docs/manual.html">User Manual</a>
+                        <a href="/_WOOSH_/smartpage/site/docs/components.html">Components Reference</a>
+                    </div>
+
+                    <h2>1. Target Audience &amp; Philosophy</h2>
+                    <p>
+                        Woosh SmartPage CMS is built for webmasters who already know HTML5, CSS, and standard static file deployment (Apache, Nginx, Caddy, S3, GitHub Pages, or any HTTP file server). Rather than introducing a template compiler, npm dependency tree, build step, or server-side CMS, the entire framework is self-contained inside a single <code>_WOOSH_/</code> folder of <strong>vanilla ES6+ JavaScript Web Components with JSDoc documentation</strong>, <strong>HTML5</strong>, <strong>CSS custom properties</strong>, vendored fonts/icons, and a built-in <strong>zero-dependency Node.js server</strong> (<code>_WOOSH_/server.js</code>).
+                    </p>
+                    <p>
+                        To install Woosh on any site, simply copy <code>_WOOSH_/</code> onto the target website root—no <code>npm install</code> and no build step required. The system is currently at <strong>Alpha quality</strong> and licensed under <strong>GNU Affero General Public License v3.0 only (<code>AGPL-3.0-only</code>)</strong>.
+                    </p>
+
+                    <h2>2. Zero-Database Architecture</h2>
+                    <p>
+                        WOOSH uses <strong>no database</strong>. Every piece of content, site configuration, and structural metadata is stored directly inside the website's own HTML and XML files:
+                    </p>
+                    <ul>
+                        <li><strong>Page Content:</strong> Stored inside standard HTML files within <code>&lt;block-editor id="woosh-editable-content"&gt;</code> and marked <code>&lt;form data-woosh-form&gt;</code> elements.</li>
+                        <li><strong>Page Metadata &amp; Hierarchy:</strong> Stored inside each page's own <code>&lt;head&gt;</code> (<code>&lt;title&gt;</code>, <code>meta[name="description"]</code>, Open Graph, Twitter Cards, <code>link[rel="canonical"]</code>, <code>link[rel="up"]</code>, <code>meta[name="woosh-status"]</code>, and page JSON-LD).</li>
+                        <li><strong>Global Site Configuration &amp; Navigation Map:</strong> Stored in <code>/_WOOSH_/sitemap.html</code> inside <code>&lt;script id="woosh-site-config" type="application/json"&gt;</code>, <code>&lt;script id="woosh-global-jsonld" type="application/ld+json"&gt;</code>, and <code>&lt;nav id="sitemap-nav"&gt;</code>.</li>
+                    </ul>
+
+                    <h2>3. Dual-Tier Metadata Ownership</h2>
+                    <p>
+                        Global branding and site-wide entities (<code>WebSite</code>, <code>Organization</code>, publisher logo, base URL, domain, sitemap paths) are owned centrally by <code>/_WOOSH_/sitemap.html</code> and edited via <code>/_WOOSH_/CMS/config.html</code>. Page-specific metadata (article headline, description, publication dates, page author, parent link) lives in each HTML document's <code>&lt;head&gt;</code>. When metadata is edited, <code>syncMetadata.js</code> compiles a unified Schema.org <code>@graph</code> and propagates updates cleanly.
+                    </p>
+
+                    <h2>4. Directory Layout &amp; Self-Contained Deployment</h2>
+                    <pre><code>/
+&#x251C;&#x2500;&#x2500; _WOOSH_/                  # Copy this single folder onto any target site (zero external dependencies)
+&#x2502;   &#x251C;&#x2500;&#x2500; woosh.js              # Base module entry point (registers site plugins, safely lazy-loads CMS)
+&#x2502;   &#x251C;&#x2500;&#x2500; server.js            # Zero-dependency Node.js HTTP server (static files + optional CMS sandboxes)
+&#x2502;   &#x251C;&#x2500;&#x2500; sitemap.html          # Global config JSON + static navigation map (source of truth)
+&#x2502;   &#x251C;&#x2500;&#x2500; lib/                  # Shared base engine &amp; built-site libraries (engine, persistStore, swGenerator, pageMesh, utils)
+&#x2502;   &#x251C;&#x2500;&#x2500; plugins/              # Built-site Web Component plugins (site/ vanilla &amp; woosh/ hybrid tiers)
+&#x2502;   &#x251C;&#x2500;&#x2500; CMS/                  # Deletable authoring subsystem (engine, CMS plugins, admin config, Workers)
+&#x2502;   &#x251C;&#x2500;&#x2500; cached/               # Default startup precache folder for shared partials &amp; assets
+&#x2502;   &#x251C;&#x2500;&#x2500; fonts/                # Self-hosted Iosevka Custom WOFF2 fonts (SIL OFL 1.1)
+&#x2502;   &#x2514;&#x2500;&#x2500; ionicons/svg/         # Self-hosted Ionicons SVG assets
+&#x251C;&#x2500;&#x2500; woosh-sw.js               # Root-scoped Service Worker (regenerable anytime from /_WOOSH_/CMS/config.html)
+&#x251C;&#x2500;&#x2500; index.html                # Site home page
+&#x251C;&#x2500;&#x2500; sitemap.xml               # Auto-generated XML sitemap
+&#x2514;&#x2500;&#x2500; feed.xml                  # Auto-generated Atom 1.0 feed</code></pre>
+                    <p>
+                        <strong>Two Hosting Options, Zero Configuration:</strong> Spin up the bundled zero-dependency server directly with <code>node _WOOSH_/server.js</code> (no <code>npm install</code>), or deploy the folder tree unchanged to any plain static host (Nginx, Apache, Caddy, GitHub Pages, S3, or Cloudflare Pages). Keeping <code>/woosh-sw.js</code> at the site root gives it full origin scope automatically without requiring custom HTTP headers such as <code>Service-Worker-Allowed</code>.
+                    </p>
+
+                    <h2>5. Component Navigation &amp; <code>&lt;noscript&gt;</code> Fallback</h2>
+                    <p>
+                        Site navigation, breadcrumbs, and folder indexes are delegated to lightweight Web Components (<code>&lt;include-html&gt;</code>, <code>&lt;auto-breadcrumbs&gt;</code>, <code>&lt;dynamic-indexer&gt;</code>, <code>&lt;peer-page-indexer&gt;</code>, <code>&lt;site-menu&gt;</code>). Because search crawlers or privacy-hardened browsers may disable JavaScript, every page's <code>&lt;nav&gt;</code> embeds a <code>&lt;noscript&gt;&lt;a href="/_WOOSH_/sitemap.html"&gt;...&lt;/a&gt;&lt;/noscript&gt;</code> fallback link pointing directly to the static HTML navigation map.
+                    </p>
+
+                    <h2>6. Local Saving &amp; Optional Static HTML Export</h2>
+                    <p>
+                        When authoring in Edit Mode (<code>editMode: "True"</code> stored inside <code>localStorage.woosh</code> via <code>nsstore.js</code>), <code>woosh.js</code> safely lazy-loads <code>/_WOOSH_/CMS/cms.js</code> (<code>&lt;smart-page-ui&gt;</code> + CMS plugins); deleting <code>_WOOSH_/CMS</code> in production leaves built-site headers, navigation, search, and even <code>_WOOSH_/server.js</code> static serving fully intact with zero errors. Saving works in two stages:
+                    </p>
+                    <ul>
+                        <li><strong>Persistence Target:</strong> Depending on your choices in <code>/_WOOSH_/CMS/config.html</code>, Woosh can persist directly to your local folder via the <strong>File System Access API</strong> (<code>showDirectoryPicker</code> / <code>showSaveFilePicker</code>), preview edits immediately via <strong>OPFS / Service Worker Cache</strong> (served by <code>/woosh-sw.js</code>), trigger browser file downloads, or commit/publish through optional Cloudflare &amp; Git Workers.</li>
+                        <li><strong>Output Mode (<code>Orig</code> Checkbox):</strong> With <strong>Orig ON</strong> (default), <code>serializer.js</code> fetches the raw source file and updates only metadata, <code>&lt;block-editor&gt;</code> contents, and <code>form[data-woosh-form]</code> markup while preserving dynamic Web Component tags. With <strong>Orig OFF</strong>, it serializes the expanded live DOM (with includes, titles, breadcrumbs, and indexes already rendered into plain HTML) and strips CMS artifacts, producing <strong>static HTML</strong> suitable for traffic-heavy sections.</li>
+                    </ul>
+                    <p>
+                        To keep core CMS files clean and modular, external add-ons, validators, HTML post-processors, and companion artifact generators (such as per-page search indexes) extend Woosh primarily by subscribing to standard <strong>Custom JavaScript Events</strong> (<code>woosh:before-save</code>, <code>woosh:serialized</code>, <code>woosh:after-save</code>, <code>woosh:after-publish</code>, <code>woosh:sitemap-generated</code>, and more). See <a href="/_WOOSH_/smartpage/site/docs/manual.html#save-workflow-integration">User Manual: Extending Woosh with Custom JavaScript Events</a> and <a href="/_WOOSH_/smartpage/site/docs/components.html#skipping-components">Components Reference: Skipping Unused Components</a>.
+                    </p>
+
+                    <h2>7. CSS Variables Theming</h2>
+                    <p>
+                        Site styling in <code>/_WOOSH_/smartpage/site/blank/style.css</code> uses CSS custom properties (<code>--bg-color</code>, <code>--surface-color</code>, <code>--text-color</code>, <code>--heading-color</code>, <code>--bold-color</code>, <code>--link-color</code>, <code>--border-color</code>, <code>--btn-bg</code>, <code>--icon-size</code>) switched via <code>document.documentElement.dataset.theme</code> (<code>"dark"</code> or <code>"light"</code>) and persisted by <code>&lt;theme-switcher&gt;</code>. Authoring overlays live inside isolated Shadow DOM roots so site themes and CMS tools never collide.
+                    </p>
+                </block-editor>
+            </article>
+            <include-html src="/_WOOSH_/smartpage/site/assets/sidebar.html" shadow="none"></include-html>
+        </div>
+    </main>
+    <footer><include-html src="/_WOOSH_/smartpage/site/assets/footer.html"></include-html></footer>
+    <seo-auditor></seo-auditor>
+</body>
+</html>

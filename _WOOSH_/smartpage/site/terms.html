@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Terms &amp; License - Woosh SmartPage CMS</title>
+    <meta name="description" content="Licensing terms for Woosh SmartPage CMS under GNU AGPL v3.0 only.">
+    <link rel="canonical" href="http://localhost:3000/_WOOSH_/smartpage/site/terms.html">
+    <link rel="up" href="/" title="Home">
+    <link rel="icon" type="image/x-icon" href="/favicon.ico">
+    <link rel="icon" type="image/svg+xml" href="/favicon.ico">
+    <meta name="color-scheme" content="light dark">
+    <script>
+        try {
+            const store = JSON.parse(localStorage.getItem("site-theme") || "{}");
+            const t = store.theme || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+            if (t) document.documentElement.dataset.theme = t;
+        } catch(e) {}
+    </script>
+    <link rel="stylesheet" href="/_WOOSH_/smartpage/site/blank/style.css">
+    <script type="module" src="/_WOOSH_/woosh.js"></script>
+</head>
+<body>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+    <header>
+        <a href="/_WOOSH_/smartpage/site/index.html" class="logo" aria-label="Woosh SmartPage CMS Home"><img src="/_WOOSH_/smartpage/site/blank/logo.svg" alt="Woosh Logo"></a>
+        <input class="menu-btn" type="checkbox" id="menu-btn">
+        <label class="menu-icon" for="menu-btn" aria-label="Toggle navigation menu"><span></span></label>
+        <nav>
+            <include-html src="/_WOOSH_/smartpage/site/assets/nav.html" shadow="none"></include-html>
+            <noscript><a href="/_WOOSH_/sitemap.html">Static Navigation Map</a></noscript>
+        </nav>
+    </header>
+    <main id="main-content">
+        <section class="hero-section"><auto-page-title></auto-page-title></section>
+        <div class="content-layout">
+            <article>
+                <p><auto-breadcrumbs root-label="Home"></auto-breadcrumbs></p>
+                <block-editor id="woosh-editable-content">
+                    <h2>Software License</h2>
+                    <p>
+                        <strong>Woosh SmartPage CMS</strong> is free software released under the
+                        <strong>GNU Affero General Public License v3.0 only (<code>AGPL-3.0-only</code>)</strong>.
+                        Read the complete license text in <a href="/LICENSE">/LICENSE</a>.
+                    </p>
+                    <p>
+                        Under <code>AGPL-3.0-only</code>, you are free to run, study, modify, and redistribute the software, and if you run a modified version on a network server and users interact with it remotely, you must make the corresponding source code available under the same license.
+                    </p>
+
+                    <h3>Alpha Quality &amp; No Warranty</h3>
+                    <p>
+                        Woosh SmartPage CMS is currently <strong>Alpha quality</strong>. In accordance with Sections 15 and 16 of the GNU Affero General Public License v3.0, the software is provided "as is", without warranty of any kind. Always keep independent backups of your HTML files before using local directory write operations.
+                    </p>
+
+                    <h3>Bundled Third-Party Assets</h3>
+                    <ul>
+                        <li><strong>Iosevka Custom Fonts</strong> (<code>/_WOOSH_/fonts/</code>): Licensed under the SIL Open Font License 1.1 (see <code>/_WOOSH_/fonts/Iosevka-LICENSE.md</code>).</li>
+                        <li><strong>Ionicons SVG Set</strong> (<code>/_WOOSH_/ionicons/</code>): Open-source SVG icons under MIT terms.</li>
+                    </ul>
+                </block-editor>
+            </article>
+            <include-html src="/_WOOSH_/smartpage/site/assets/sidebar.html" shadow="none"></include-html>
+        </div>
+    </main>
+    <footer><include-html src="/_WOOSH_/smartpage/site/assets/footer.html"></include-html></footer>
+    <seo-auditor></seo-auditor>
+</body>
+</html>

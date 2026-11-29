@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "url": "/news.html",
+  "title": "News - Woosh SmartPage CMS",
+  "description": "News archive for Woosh SmartPage CMS.",
+  "lang": "en",
+  "lastmod": "2026-11-13T12:00:00.000Z",
+  "sections": [
+    {
+      "id": "main-content",
+      "heading": "News - Woosh SmartPage CMS",
+      "text": "",
+      "anchor": "#main-content"
+    }
+  ],
+  "terms": {
+    "new": {
+      "tf": 2,
+      "headings": [
+        "News - Woosh SmartPage CMS"
+      ],
+      "positions": [
+        0,
+        4
+      ]
+    },
+    "woosh": {
+      "tf": 2,
+      "headings": [
+        "News - Woosh SmartPage CMS"
+      ],
+      "positions": [
+        1,
+        6
+      ]
+    },
+    "smartpag": {
+      "tf": 2,
+      "headings": [
+        "News - Woosh SmartPage CMS"
+      ],
+      "positions": [
+        2,
+        7
+      ]
+    },
+    "cm": {
+      "tf": 2,
+      "headings": [
+        "News - Woosh SmartPage CMS"
+      ],
+      "positions": [
+        3,
+        8
+      ]
+    },
+    "archiv": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        5
+      ]
+    }
+  },
+  "totalWords": 9
+}

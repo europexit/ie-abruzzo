@@ -1,6 +1,7 @@
 /**
  * @file dirStore.js
  * @description IndexedDB helper to store and retrieve the File System Access API root directory handle.
+ * @license AGPL-3.0-only
  */
 
 const DB_NAME = "woosh-fs-db";

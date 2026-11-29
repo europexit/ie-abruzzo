@@ -1,0 +1,1084 @@
+/**
+ * @file BaseUrlEditor.js
+ * @module woosh/cms/plugins/BaseUrlEditor
+ * @description CMS Web Component (`<base-url-editor>`) for editing, managing, and
+ * testing `<base href="...">` tags across site pages.
+ *
+ * @customElement base-url-editor
+ * @listens woosh:open-base-editor - Mounts and opens floating tester modal on demand.
+ * @listens woosh:close-overlays - Closes floating modal on Escape/close broadcast.
+ * @fires base-url-change - Fired when `<base>` tag is applied or removed.
+ * @license AGPL-3.0-only
+ */
+
+import { loadSiteConfig } from "../../lib/siteConfigStore.js";
+import { escapeHtml } from "../../lib/utils.js";
+import { onWooshEvent, registerWooshPlugin, WOOSH_EVENTS } from "../../lib/engine.js";
+
+/**
+ * Normalizes a URL string to ensure valid base URL syntax (trailing slash for directories/origins).
+ * @param {string} urlStr
+ * @returns {string}
+ */
+function normalizeBaseUrl(urlStr) {
+  if (!urlStr || typeof urlStr !== "string") return "";
+  let trimmed = urlStr.trim();
+  if (!trimmed) return "";
+
+  // Add protocol if missing and resembles a domain
+  if (!/^https?:\/\//i.test(trimmed) && !trimmed.startsWith("/") && !trimmed.startsWith(".")) {
+    if (trimmed.includes(".") && !trimmed.startsWith("localhost")) {
+      trimmed = "https://" + trimmed;
+    }
+  }
+
+  // Ensure trailing slash if it looks like a folder or root URL without file extension
+  if (!trimmed.endsWith("/")) {
+    const lastPart = trimmed.split("/").pop() || "";
+    if (!lastPart.includes(".")) {
+      trimmed += "/";
+    }
+  }
+  return trimmed;
+}
+
+/**
+ * Resolves the configured site URL / base URL from siteConfigStore, meta tags, or document attributes.
+ * @param {HTMLElement} [element]
+ * @returns {Promise<string>}
+ */
+export async function resolveConfiguredSiteUrl(element = null) {
+  // 1. Element attribute override
+  if (element) {
+    const attr = element.getAttribute("siteurl") ||
+                 element.getAttribute("site-url") ||
+                 element.getAttribute("base-url") ||
+                 element.getAttribute("default-base") ||
+                 element.getAttribute("href");
+    if (attr && attr.trim()) {
+      return normalizeBaseUrl(attr);
+    }
+  }
+
+  // 2. Document head meta tags
+  const metaSiteUrl = document.head.querySelector('meta[name="siteurl"], meta[name="site-url"]')?.getAttribute("content");
+  if (metaSiteUrl && metaSiteUrl.trim()) {
+    return normalizeBaseUrl(metaSiteUrl);
+  }
+
+  const metaBaseUrl = document.head.querySelector('meta[name="base-url"]')?.getAttribute("content");
+  if (metaBaseUrl && metaBaseUrl.trim()) {
+    return normalizeBaseUrl(metaBaseUrl);
+  }
+
+  // 3. Central site configuration from sitemap.html / nsstore
+  try {
+    const config = await loadSiteConfig();
+    if (config) {
+      if (config.baseUrl && config.baseUrl.trim()) {
+        return normalizeBaseUrl(config.baseUrl);
+      }
+      if (config.siteurl && config.siteurl.trim()) {
+        return normalizeBaseUrl(config.siteurl);
+      }
+      if (config.siteUrl && config.siteUrl.trim()) {
+        return normalizeBaseUrl(config.siteUrl);
+      }
+      if (config.domain && config.domain.trim()) {
+        return normalizeBaseUrl("https://" + config.domain.trim());
+      }
+    }
+  } catch (err) {
+    console.warn("BaseUrlEditor: Could not load site config:", err);
+  }
+
+  // 4. Default fallback: window location origin
+  return normalizeBaseUrl(window.location.origin);
+}
+
+export class BaseUrlEditor extends HTMLElement {
+  static get observedAttributes() {
+    return ["siteurl", "base-url", "mode", "collapsed"];
+  }
+
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+
+    this._configuredSiteUrl = "";
+    this._currentInput = "";
+    this._mode = this.getAttribute("mode") || "inline"; // "inline" | "floating"
+    this._isCollapsed = this.hasAttribute("collapsed") || this._mode === "floating";
+    this._previewActive = false;
+    this._inspectorActive = false;
+    this._statusMessage = "";
+    this._statusType = "info"; // "info" | "success" | "error"
+    this._statusTimeout = null;
+
+    // Check URL parameter for testing page with base URL
+    this._checkUrlParamTest();
+  }
+
+  /**
+   * Detects ?woosh_base_test=... in search params to auto-apply when testing pages separately.
+   */
+  _checkUrlParamTest() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const testBase = params.get("woosh_base_test");
+      if (testBase) {
+        this.applyBaseToHead(testBase);
+        this._showStatus(`Testing page with base: ${testBase}`, "success", 6000);
+      }
+    } catch {}
+  }
+
+  async connectedCallback() {
+    this._mode = this.getAttribute("mode") || (this.classList.contains("floating") ? "floating" : "inline");
+
+    // Resolve configured siteurl
+    this._configuredSiteUrl = await resolveConfiguredSiteUrl(this);
+
+    // Initial base value: existing <base> in head, or configured siteurl if present, or origin
+    const existingHeadBase = this.getHeadBaseHref();
+    this._currentInput = existingHeadBase || this._configuredSiteUrl || normalizeBaseUrl(window.location.origin);
+
+    this.render();
+    this.setupListeners();
+    this._unsubClose = onWooshEvent("woosh:close-overlays", () => {
+      if (this._mode === "floating" && typeof this.close === "function") {
+        this.close();
+      }
+    });
+  }
+
+  disconnectedCallback() {
+    this._unsubClose?.();
+    this._unsubClose = null;
+    if (this._statusTimeout) {
+      clearTimeout(this._statusTimeout);
+      this._statusTimeout = null;
+    }
+  }
+
+  attributeChangedCallback(name, oldVal, newVal) {
+    if (oldVal === newVal) return;
+    if (name === "mode") {
+      this._mode = newVal || "inline";
+      this.render();
+      this.setupListeners();
+    } else if (name === "collapsed") {
+      this._isCollapsed = this.hasAttribute("collapsed");
+      this.render();
+      this.setupListeners();
+    } else if (name === "siteurl" || name === "base-url") {
+      if (newVal) {
+        this._configuredSiteUrl = normalizeBaseUrl(newVal);
+        if (!this.getHeadBaseHref()) {
+          this._currentInput = this._configuredSiteUrl;
+        }
+        this.render();
+        this.setupListeners();
+      }
+    }
+  }
+
+  /**
+   * Retrieves active href of <base> tag in document.head
+   * @returns {string}
+   */
+  getHeadBaseHref() {
+    const el = document.head.querySelector("base");
+    return el ? (el.getAttribute("href") || "") : "";
+  }
+
+  /**
+   * Injects or updates <base href="..."> in document.head
+   * @param {string} href
+   */
+  applyBaseToHead(href) {
+    const normalized = normalizeBaseUrl(href);
+    if (!normalized) {
+      this.removeBaseFromHead();
+      return;
+    }
+
+    let baseEl = document.head.querySelector("base");
+    const prev = baseEl ? baseEl.getAttribute("href") : "";
+
+    if (!baseEl) {
+      baseEl = document.createElement("base");
+      document.head.insertBefore(baseEl, document.head.firstChild);
+    }
+    baseEl.setAttribute("href", normalized);
+
+    this.dispatchEvent(
+      new CustomEvent("base-url-change", {
+        bubbles: true,
+        composed: true,
+        detail: { baseUrl: normalized, previous: prev, action: "applied" },
+      })
+    );
+  }
+
+  /**
+   * Removes <base> tag from document.head
+   */
+  removeBaseFromHead() {
+    const baseEl = document.head.querySelector("base");
+    const prev = baseEl ? baseEl.getAttribute("href") : "";
+    if (baseEl) {
+      baseEl.remove();
+    }
+    this.dispatchEvent(
+      new CustomEvent("base-url-change", {
+        bubbles: true,
+        composed: true,
+        detail: { baseUrl: "", previous: prev, action: "removed" },
+      })
+    );
+  }
+
+  /**
+   * Shows a brief feedback message
+   */
+  _showStatus(msg, type = "info", duration = 3500) {
+    this._statusMessage = msg;
+    this._statusType = type;
+    const msgEl = this.shadowRoot.getElementById("status-banner");
+    if (msgEl) {
+      msgEl.textContent = msg;
+      msgEl.className = `woosh-status-banner visible ${type}`;
+    }
+    if (this._statusTimeout) clearTimeout(this._statusTimeout);
+    this._statusTimeout = setTimeout(() => {
+      this._statusMessage = "";
+      if (msgEl) msgEl.className = "woosh-status-banner";
+    }, duration);
+  }
+
+  /**
+   * Scans relative assets on the page to display resolution diagnostics
+   */
+  _getRelativeAssets() {
+    const assets = [];
+    const baseHref = this.getHeadBaseHref() || window.location.href;
+
+    // Check images
+    document.querySelectorAll("img[src]").forEach((img) => {
+      const raw = img.getAttribute("src");
+      if (raw && !raw.startsWith("data:") && !raw.startsWith("blob:") && !raw.startsWith("//")) {
+        try {
+          const resolved = new URL(raw, baseHref).href;
+          assets.push({ type: "image", raw, resolved });
+        } catch {}
+      }
+    });
+
+    // Check stylesheets
+    document.querySelectorAll('link[rel="stylesheet"][href]').forEach((link) => {
+      const raw = link.getAttribute("href");
+      if (raw && !raw.startsWith("//")) {
+        try {
+          const resolved = new URL(raw, baseHref).href;
+          assets.push({ type: "stylesheet", raw, resolved });
+        } catch {}
+      }
+    });
+
+    // Check scripts
+    document.querySelectorAll("script[src]").forEach((s) => {
+      const raw = s.getAttribute("src");
+      if (raw && !raw.startsWith("//") && !raw.includes("node_modules")) {
+        try {
+          const resolved = new URL(raw, baseHref).href;
+          assets.push({ type: "script", raw, resolved });
+        } catch {}
+      }
+    });
+
+    // Check relative links
+    document.querySelectorAll("a[href]").forEach((a) => {
+      const raw = a.getAttribute("href");
+      if (raw && !raw.startsWith("#") && !raw.startsWith("javascript:") && !raw.startsWith("mailto:") && !raw.startsWith("tel:") && !raw.startsWith("//")) {
+        try {
+          const resolved = new URL(raw, baseHref).href;
+          assets.push({ type: "link", raw, resolved });
+        } catch {}
+      }
+    });
+
+    // Deduplicate
+    const seen = new Set();
+    return assets.filter((item) => {
+      const key = `${item.type}:${item.raw}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    }).slice(0, 20);
+  }
+
+  /**
+   * Public API: Toggle visibility or expand/collapse
+   */
+  toggle() {
+    this._isCollapsed = !this._isCollapsed;
+    this.render();
+    this.setupListeners();
+  }
+
+  show() {
+    this._isCollapsed = false;
+    this.render();
+    this.setupListeners();
+  }
+
+  hide() {
+    this._isCollapsed = true;
+    this.render();
+    this.setupListeners();
+  }
+
+  render() {
+    const activeBase = this.getHeadBaseHref();
+    const siteUrl = this._configuredSiteUrl || "";
+    const isFloating = this._mode === "floating";
+    const currentPagePath = window.location.pathname.split("/").pop() || "index.html";
+
+    // If floating and collapsed, hide completely
+    if (isFloating && this._isCollapsed) {
+      this.shadowRoot.innerHTML = ``;
+      return;
+    }
+
+    this.shadowRoot.innerHTML = `
+      <style>
+        :host {
+          --background-main: #f1f5f9;
+          --background-alt: #ffffff;
+          --text-main: #0f172a;
+          --text-alt: #334155;
+          --text-link: #0369a1;
+          --text-h: #0f172a;
+          --text-muted: #64748b;
+          --accent: #4338ca;
+          --accent-hover: #3730a3;
+          --accent-glow: rgba(67, 56, 202, 0.25);
+          --danger: #b91c1c;
+          --success: #065f46;
+          --warning: #b45309;
+          --border: #cbd5e1;
+          --radius: 12px;
+          --font-ui: 'Iosevka Custom', monospace;
+          --transition: 300ms cubic-bezier(0.4, 0, 0.2, 1);
+
+          display: block;
+          font-family: var(--font-ui);
+          color: var(--text-main);
+          box-sizing: border-box;
+          font-size: 14px;
+          line-height: 1.5;
+        }
+
+        :host-context([data-theme="dark"]) {
+          --background-main: #0d1117;
+          --background-alt: #161b22;
+          --text-main: #c9d1d9;
+          --text-alt: #8b949e;
+          --text-link: #58a6ff;
+          --text-h: #f0f6fc;
+          --text-muted: #8b949e;
+          --accent: #bc85ff;
+          --accent-hover: #d2a8ff;
+          --accent-glow: rgba(188, 133, 255, 0.2);
+          --danger: #ff7675;
+          --success: #55efc4;
+          --warning: #fab1a0;
+          --border: #30363d;
+        }
+
+        * {
+          box-sizing: border-box;
+        }
+
+        /* Fullscreen Overlay Backdrop (matches #woosh-meta-overlay) */
+        .woosh-overlay {
+          position: fixed;
+          inset: 0;
+          background: rgba(13, 17, 23, 0.8);
+          backdrop-filter: blur(12px) saturate(180%);
+          z-index: 9995;
+          display: flex;
+          flex-direction: column;
+          padding: 24px;
+          overflow-y: auto;
+        }
+
+        /* Modal Dialog (matches #woosh-meta-modal) */
+        .woosh-modal {
+          background: var(--background-alt);
+          border: 1px solid var(--border);
+          border-radius: 20px;
+          padding: 32px;
+          max-width: 720px;
+          width: 90%;
+          margin: auto;
+          box-shadow: 0 30px 60px rgba(0, 0, 0, 0.4);
+          animation: woosh-modal-slide 400ms cubic-bezier(0.34, 1.56, 0.64, 1);
+          color: var(--text-main);
+          display: flex;
+          flex-direction: column;
+        }
+
+        /* Inline Card Mode */
+        .woosh-card-inline {
+          background: var(--background-alt);
+          border: 1px solid var(--border);
+          border-radius: 16px;
+          padding: 24px;
+          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+          color: var(--text-main);
+        }
+
+        @keyframes woosh-modal-slide {
+          from {
+            transform: translateY(30px);
+            opacity: 0;
+          }
+          to {
+            transform: translateY(0);
+            opacity: 1;
+          }
+        }
+
+        /* Header (matches Meta modal header) */
+        .modal-header {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          margin-bottom: 20px;
+        }
+        .modal-header h2 {
+          color: var(--text-h);
+          font-size: 1.25em;
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          margin: 0;
+          font-family: var(--font-ui);
+        }
+
+        .scrollable-body {
+          max-height: 60vh;
+          overflow-y: auto;
+          padding-right: 8px;
+        }
+
+        /* Status Banner */
+        .woosh-status-banner {
+          display: none;
+          padding: 10px 14px;
+          border-radius: 8px;
+          font-size: 13px;
+          font-weight: 500;
+          margin-bottom: 16px;
+        }
+        .woosh-status-banner.visible {
+          display: block;
+        }
+        .woosh-status-banner.info {
+          background: rgba(67, 56, 202, 0.12);
+          border: 1px solid var(--accent);
+          color: var(--text-main);
+        }
+        .woosh-status-banner.success {
+          background: rgba(85, 239, 196, 0.15);
+          border: 1px solid var(--success);
+          color: var(--success);
+        }
+        .woosh-status-banner.error {
+          background: rgba(255, 118, 117, 0.15);
+          border: 1px solid var(--danger);
+          color: var(--danger);
+        }
+
+        /* Info Badge Bar */
+        .woosh-info-bar {
+          background: rgba(255, 255, 255, 0.03);
+          border: 1px solid var(--border);
+          border-radius: 10px;
+          padding: 12px 16px;
+          margin-bottom: 18px;
+          font-size: 13px;
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+        }
+        .info-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          flex-wrap: wrap;
+        }
+        .info-label {
+          color: var(--text-muted);
+          font-weight: 600;
+        }
+        .info-value {
+          font-family: var(--font-ui);
+          font-weight: 600;
+          word-break: break-all;
+        }
+        .info-value.active {
+          color: var(--success);
+        }
+        .info-value.empty {
+          color: var(--text-muted);
+          font-style: italic;
+        }
+
+        .link-chip {
+          color: var(--text-link);
+          background: rgba(3, 105, 161, 0.1);
+          border: 1px dashed var(--text-link);
+          padding: 3px 8px;
+          border-radius: 6px;
+          cursor: pointer;
+          font-family: var(--font-ui);
+          font-size: 12px;
+          text-decoration: underline;
+        }
+        .link-chip:hover {
+          background: rgba(3, 105, 161, 0.2);
+        }
+
+        /* Collapsible Section (matches .woosh-meta-section) */
+        .woosh-meta-section {
+          border: 1px solid var(--border);
+          border-radius: 12px;
+          margin-bottom: 16px;
+          overflow: hidden;
+        }
+        .woosh-meta-section > summary {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          padding: 12px 16px;
+          font-weight: 700;
+          font-size: 13px;
+          text-transform: uppercase;
+          letter-spacing: 0.5px;
+          color: var(--text-muted);
+          background: rgba(255, 255, 255, 0.03);
+          cursor: pointer;
+          user-select: none;
+          list-style: none;
+          transition: background 200ms;
+        }
+        .woosh-meta-section > summary::-webkit-details-marker {
+          display: none;
+        }
+        .woosh-meta-section > summary::before {
+          content: '\\25B6';
+          font-size: 10px;
+          transition: transform 200ms;
+        }
+        .woosh-meta-section[open] > summary::before {
+          transform: rotate(90deg);
+        }
+        .woosh-meta-section > summary:hover {
+          background: rgba(255, 255, 255, 0.06);
+        }
+        .woosh-meta-section-body {
+          padding: 16px;
+          display: flex;
+          flex-direction: column;
+          gap: 14px;
+        }
+
+        /* Form Controls (matches .woosh-form-group) */
+        .woosh-form-group {
+          margin-bottom: 14px;
+        }
+        label {
+          display: block;
+          margin-bottom: 6px;
+          font-weight: 600;
+          font-size: 13px;
+          color: var(--text-main);
+          font-family: var(--font-ui);
+        }
+        .woosh-help-text {
+          font-size: 12px;
+          color: var(--text-muted);
+          margin-top: 5px;
+          margin-bottom: 0;
+          line-height: 1.4;
+        }
+        input[type="text"], input[type="url"], select, textarea {
+          width: 100%;
+          padding: 10px 14px;
+          border: 1px solid var(--border);
+          border-radius: 8px;
+          background: var(--background-main);
+          color: var(--text-main);
+          font-family: var(--font-ui);
+          font-size: 13px;
+          box-sizing: border-box;
+          transition: border-color var(--transition), box-shadow var(--transition);
+        }
+        input:focus, select:focus, textarea:focus {
+          outline: none;
+          border-color: var(--accent);
+          box-shadow: 0 0 0 3px var(--accent-glow);
+        }
+
+        /* Button Styling (matches .woosh-btn) */
+        .woosh-btn {
+          padding: 10px 16px;
+          border: 1px solid var(--border);
+          border-radius: var(--radius);
+          background: var(--background-alt);
+          color: var(--text-main);
+          cursor: pointer;
+          font-family: var(--font-ui);
+          font-weight: 600;
+          font-size: 13px;
+          min-height: 40px;
+          transition: all var(--transition);
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          white-space: nowrap;
+          user-select: none;
+        }
+        .woosh-btn:hover {
+          background: var(--accent);
+          color: #fff;
+          border-color: var(--accent);
+          transform: translateY(-1px);
+          box-shadow: 0 4px 12px var(--accent-glow);
+        }
+        .woosh-btn.active, .woosh-btn.btn-primary {
+          background: var(--accent);
+          color: #fff;
+          border-color: var(--accent);
+        }
+        .woosh-btn.active:hover, .woosh-btn.btn-primary:hover {
+          background: var(--accent-hover);
+        }
+        .woosh-btn.btn-danger {
+          color: var(--danger);
+          border-color: var(--danger);
+        }
+        .woosh-btn.btn-danger:hover {
+          background: var(--danger);
+          color: #fff;
+        }
+        .btn-row {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 8px;
+        }
+
+        /* Modal Actions Footer (matches #woosh-meta-actions) */
+        .modal-actions {
+          margin-top: 20px;
+          display: flex;
+          gap: 10px;
+          justify-content: flex-end;
+          border-top: 1px solid var(--border);
+          padding-top: 16px;
+        }
+
+        /* Preview Sandbox Frame */
+        .preview-container {
+          display: none;
+          flex-direction: column;
+          gap: 8px;
+          margin-top: 10px;
+        }
+        .preview-container.open {
+          display: flex;
+        }
+        .preview-iframe {
+          width: 100%;
+          height: 240px;
+          background: #ffffff;
+          border: 1px solid var(--border);
+          border-radius: 8px;
+        }
+
+        /* Relative Asset Inspector Table */
+        .inspector-list {
+          display: none;
+          max-height: 190px;
+          overflow-y: auto;
+          background: var(--background-main);
+          border: 1px solid var(--border);
+          border-radius: 8px;
+          padding: 8px;
+          font-size: 11px;
+          font-family: var(--font-ui);
+          margin-top: 10px;
+        }
+        .inspector-list.open {
+          display: block;
+        }
+        .inspector-item {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          padding: 6px 8px;
+          border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+          gap: 8px;
+        }
+        .inspector-item:last-child {
+          border-bottom: none;
+        }
+        .item-type {
+          font-size: 10px;
+          padding: 2px 6px;
+          border-radius: 4px;
+          text-transform: uppercase;
+          font-weight: 700;
+        }
+        .type-image { background: rgba(67, 56, 202, 0.15); color: var(--accent); }
+        .type-stylesheet { background: rgba(188, 133, 255, 0.15); color: var(--text-link); }
+        .type-script { background: rgba(251, 191, 36, 0.15); color: var(--warning); }
+        .type-link { background: rgba(85, 239, 196, 0.15); color: var(--success); }
+        .item-raw { color: var(--text-muted); max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .item-resolved { color: var(--text-main); max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      </style>
+
+      <div class="${isFloating ? 'woosh-overlay' : 'woosh-card-inline'}" id="panel-wrapper">
+        <div class="${isFloating ? 'woosh-modal' : ''}" id="modal-container">
+          
+          <!-- Header with close button -->
+          <div class="modal-header">
+            <h2>
+              <span style="font-size: 1.2em;">🌐</span>
+              <span>Base URL Page Tester</span>
+            </h2>
+            ${isFloating ? `
+              <button type="button" class="woosh-btn" id="btn-close-modal" title="Close" aria-label="Close" style="min-height: 36px; min-width: 36px; padding: 4px 10px; font-size: 14px; border-radius: 8px;">✕</button>
+            ` : ''}
+          </div>
+
+          <div class="scrollable-body">
+            <!-- Dynamic feedback banner -->
+            <div id="status-banner" class="woosh-status-banner"></div>
+
+            <!-- Active Base & Site URL Status Card -->
+            <div class="woosh-info-bar">
+              <div class="info-row">
+                <span class="info-label">Live &lt;base&gt; in &lt;head&gt;:</span>
+                <span class="info-value ${activeBase ? 'active' : 'empty'}">${activeBase ? escapeHtml(activeBase) : 'None (standard relative paths)'}</span>
+              </div>
+              <div class="info-row">
+                <span class="info-label">Configured Site URL:</span>
+                ${
+                  siteUrl
+                    ? `<span class="link-chip" id="link-fill-siteurl" title="Click to autofill into input">${escapeHtml(siteUrl)}</span>`
+                    : `<span class="info-value empty">None (configure in sitemap)</span>`
+                }
+              </div>
+            </div>
+
+            <!-- Section 1: Live Base URL Configuration -->
+            <details class="woosh-meta-section" open>
+              <summary>Base URL Configuration</summary>
+              <div class="woosh-meta-section-body">
+                <div class="woosh-form-group">
+                  <label for="input-base-url">Base URL (&lt;base href="..."&gt;)</label>
+                  <input 
+                    type="url" 
+                    id="input-base-url" 
+                    value="${escapeHtml(this._currentInput)}" 
+                    placeholder="https://example.com/ or /"
+                    spellcheck="false"
+                  />
+                  <p class="woosh-help-text">Requires a trailing slash (e.g. <code>https://example.com/</code> or <code>/</code>). Injected into the document &lt;head&gt; to resolve all relative paths.</p>
+                </div>
+
+                <div class="btn-row">
+                  <button type="button" class="woosh-btn active" id="btn-apply-live" title="Inject or update <base href> in page <head>">
+                    Apply to Live Page
+                  </button>
+                  ${
+                    siteUrl
+                      ? `<button type="button" class="woosh-btn" id="btn-use-siteurl" title="Fill with configured siteurl">
+                          Default Site URL
+                        </button>`
+                      : ""
+                  }
+                  <button type="button" class="woosh-btn" id="btn-use-origin" title="Fill with current window origin">
+                    Window Origin
+                  </button>
+                  <button type="button" class="woosh-btn btn-danger" id="btn-clear-base" title="Remove <base> tag from head">
+                    Clear &lt;base&gt;
+                  </button>
+                </div>
+              </div>
+            </details>
+
+            <!-- Section 2: Test Pages Separately & Diagnostics -->
+            <details class="woosh-meta-section" open>
+              <summary>Test Pages Separately &amp; Asset Diagnostics</summary>
+              <div class="woosh-meta-section-body">
+                <div class="woosh-form-group">
+                  <label for="input-test-page">Target Page to Test</label>
+                  <input type="text" id="input-test-page" value="${escapeHtml(currentPagePath)}" placeholder="index.html or subpage/index.html" />
+                  <p class="woosh-help-text">Select a page to verify relative asset resolution and isolation with the test base URL.</p>
+                </div>
+
+                <div class="btn-row">
+                  <button type="button" class="woosh-btn" id="btn-open-separate-window" title="Open page in a separate tab with test base URL">
+                    ↗ Open in Test Window
+                  </button>
+                  <button type="button" class="woosh-btn" id="btn-toggle-preview" title="Toggle embedded preview sandbox">
+                    ${this._previewActive ? "Hide Sandbox" : "Sandbox Preview"}
+                  </button>
+                  <button type="button" class="woosh-btn" id="btn-toggle-inspector" title="Inspect how relative assets resolve">
+                    ${this._inspectorActive ? "Hide Assets" : "Inspect Assets"}
+                  </button>
+                </div>
+
+                <!-- Sandbox Preview Frame -->
+                <div class="preview-container ${this._previewActive ? "open" : ""}" id="preview-wrapper">
+                  <iframe class="preview-iframe" id="preview-frame" src="about:blank"></iframe>
+                </div>
+
+                <!-- Relative Asset Inspector List -->
+                <div class="inspector-list ${this._inspectorActive ? "open" : ""}" id="inspector-list">
+                  <!-- Dynamically populated -->
+                </div>
+              </div>
+            </details>
+          </div>
+
+          <!-- Modal Actions Footer -->
+          <div class="modal-actions">
+            ${isFloating ? `
+              <button type="button" class="woosh-btn" id="btn-modal-cancel">Close</button>
+            ` : ''}
+            <button type="button" class="woosh-btn active" id="btn-footer-apply">Apply to Live Page</button>
+          </div>
+
+        </div>
+      </div>
+    `;
+  }
+
+  setupListeners() {
+    const root = this.shadowRoot;
+
+    // Stop click/mousedown propagation on modal container to avoid accidental close
+    const modalContainer = root.getElementById("modal-container");
+    if (modalContainer) {
+      modalContainer.addEventListener("mousedown", (e) => e.stopPropagation());
+      modalContainer.addEventListener("click", (e) => e.stopPropagation());
+    }
+
+    // Close buttons (header ✕ and footer Close)
+    const closeModal = () => this.hide();
+    root.getElementById("btn-close-modal")?.addEventListener("click", closeModal);
+    root.getElementById("btn-modal-cancel")?.addEventListener("click", closeModal);
+
+    // Input change
+    const baseInput = root.getElementById("input-base-url");
+    if (baseInput) {
+      baseInput.addEventListener("input", (e) => {
+        this._currentInput = e.target.value;
+      });
+      baseInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          root.getElementById("btn-apply-live")?.click();
+        }
+      });
+    }
+
+    // Autofill from siteurl link or button
+    const fillSiteUrl = () => {
+      if (this._configuredSiteUrl) {
+        this._currentInput = this._configuredSiteUrl;
+        if (baseInput) baseInput.value = this._configuredSiteUrl;
+        this._showStatus(`Filled with configured siteurl: ${this._configuredSiteUrl}`, "info");
+      }
+    };
+    root.getElementById("link-fill-siteurl")?.addEventListener("click", fillSiteUrl);
+    root.getElementById("btn-use-siteurl")?.addEventListener("click", fillSiteUrl);
+
+    // Origin button
+    root.getElementById("btn-use-origin")?.addEventListener("click", () => {
+      const origin = normalizeBaseUrl(window.location.origin);
+      this._currentInput = origin;
+      if (baseInput) baseInput.value = origin;
+      this._showStatus(`Filled with window origin: ${origin}`, "info");
+    });
+
+    // Apply to live page handler
+    const applyLive = () => {
+      const val = baseInput ? baseInput.value.trim() : this._currentInput;
+      let statusMsg = "Cleared <base> tag from <head>";
+      let statusType = "info";
+
+      if (!val) {
+        this.removeBaseFromHead();
+        this._currentInput = "";
+      } else {
+        const normalized = normalizeBaseUrl(val);
+        this.applyBaseToHead(normalized);
+        this._currentInput = normalized;
+        statusMsg = `Applied <base href="${normalized}"> to <head>`;
+        statusType = "success";
+      }
+
+      this.render();
+      this.setupListeners();
+      this._showStatus(statusMsg, statusType);
+    };
+
+    root.getElementById("btn-apply-live")?.addEventListener("click", applyLive);
+    root.getElementById("btn-footer-apply")?.addEventListener("click", applyLive);
+
+    // Clear base tag
+    root.getElementById("btn-clear-base")?.addEventListener("click", () => {
+      this.removeBaseFromHead();
+      this.render();
+      this.setupListeners();
+      this._showStatus("Removed <base> tag from <head>", "info");
+    });
+
+    // Open in separate test window
+    root.getElementById("btn-open-separate-window")?.addEventListener("click", () => {
+      const pageInput = root.getElementById("input-test-page");
+      const targetPage = pageInput?.value.trim() || "index.html";
+      const targetBase = baseInput?.value.trim() || this.getHeadBaseHref() || this._configuredSiteUrl;
+
+      const testUrl = new URL(targetPage, window.location.href);
+      if (targetBase) {
+        testUrl.searchParams.set("woosh_base_test", normalizeBaseUrl(targetBase));
+      }
+      window.open(testUrl.href, "_blank");
+      this._showStatus(`Opened separate test window for ${targetPage}`, "success");
+    });
+
+    // Toggle Preview Sandbox
+    root.getElementById("btn-toggle-preview")?.addEventListener("click", async () => {
+      this._previewActive = !this._previewActive;
+      const previewWrapper = root.getElementById("preview-wrapper");
+      const previewFrame = root.getElementById("preview-frame");
+      const toggleBtn = root.getElementById("btn-toggle-preview");
+
+      if (toggleBtn) {
+        toggleBtn.textContent = this._previewActive ? "Hide Sandbox" : "Sandbox Preview";
+      }
+
+      if (this._previewActive && previewFrame && previewWrapper) {
+        previewWrapper.classList.add("open");
+        const pageInput = root.getElementById("input-test-page");
+        const targetPage = pageInput?.value.trim() || "index.html";
+        const targetBase = normalizeBaseUrl(baseInput?.value.trim() || this.getHeadBaseHref() || this._configuredSiteUrl);
+
+        try {
+          this._showStatus(`Loading sandbox preview for ${targetPage}...`, "info");
+          const res = await fetch(targetPage);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          let html = await res.text();
+
+          // Inject base tag right after <head> in preview HTML
+          if (targetBase) {
+            if (html.includes("<base ")) {
+              html = html.replace(/<base[^>]*>/i, `<base href="${targetBase}">`);
+            } else if (html.includes("<head>")) {
+              html = html.replace("<head>", `<head>\n<base href="${targetBase}">`);
+            } else {
+              html = `<base href="${targetBase}">` + html;
+            }
+          }
+
+          previewFrame.srcdoc = html;
+          this._showStatus(`Sandbox preview loaded with base: ${targetBase}`, "success");
+        } catch (err) {
+          console.error("Preview load error:", err);
+          this._showStatus(`Could not load preview: ${err.message}`, "error");
+        }
+      } else if (previewWrapper) {
+        previewWrapper.classList.remove("open");
+      }
+    });
+
+    // Toggle Asset Inspector
+    root.getElementById("btn-toggle-inspector")?.addEventListener("click", () => {
+      this._inspectorActive = !this._inspectorActive;
+      const listEl = root.getElementById("inspector-list");
+      const toggleBtn = root.getElementById("btn-toggle-inspector");
+
+      if (toggleBtn) {
+        toggleBtn.textContent = this._inspectorActive ? "Hide Assets" : "Inspect Assets";
+      }
+
+      if (this._inspectorActive && listEl) {
+        listEl.classList.add("open");
+        const assets = this._getRelativeAssets();
+        if (assets.length === 0) {
+          listEl.innerHTML = `<div style="padding: 8px; color: var(--text-muted);">No relative assets detected on this page.</div>`;
+        } else {
+          listEl.innerHTML = assets
+            .map(
+              (item) => `
+            <div class="inspector-item">
+              <span class="item-type type-${escapeHtml(item.type)}">${escapeHtml(item.type)}</span>
+              <span class="item-raw" title="${escapeHtml(item.raw)}">${escapeHtml(item.raw)}</span>
+              <span style="color: var(--text-muted);">➔</span>
+              <span class="item-resolved" title="${escapeHtml(item.resolved)}">${escapeHtml(item.resolved)}</span>
+            </div>
+          `
+            )
+            .join("");
+        }
+      } else if (listEl) {
+        listEl.classList.remove("open");
+      }
+    });
+  }
+}
+
+/**
+ * Subclass alias for <base-url> custom element tag.
+ */
+export class BaseUrlTag extends BaseUrlEditor {}
+
+if (typeof customElements !== "undefined") {
+  if (!customElements.get("base-url-editor")) {
+    customElements.define("base-url-editor", BaseUrlEditor);
+  }
+  if (!customElements.get("base-url")) {
+    customElements.define("base-url", BaseUrlTag);
+  }
+}
+
+if (typeof document !== "undefined") {
+  onWooshEvent(WOOSH_EVENTS.OPEN_BASE_EDITOR, () => {
+    let editor = document.querySelector("base-url-editor, base-url");
+    if (!editor) {
+      editor = document.createElement("base-url-editor");
+      editor.setAttribute("mode", "floating");
+      editor.setAttribute("data-woosh-artifact", "true");
+      document.body.appendChild(editor);
+    }
+    if (typeof editor.show === "function") editor.show();
+    else if (typeof editor.toggle === "function") editor.toggle();
+  });
+}
+
+registerWooshPlugin({
+  id: "cms-base-url-editor",
+  category: "cms",
+  tagName: "base-url-editor",
+  description: "Floating/inline <base href> tester and asset resolver.",
+});

@@ -1,0 +1,126 @@
+/**
+ * @file GitPersisterPlugin.js
+ * @module woosh/cms/plugins/GitPersisterPlugin
+ * @description Headless CMS Web Component plugin (`<woosh-git-persister>`) implementing
+ * atomic single-commit Git repository persistence (GitHub, GitLab, Codeberg/Forgejo/Gitea,
+ * or Plain Git via dedicated Git Worker / VPS) communicating strictly via DOM events.
+ *
+ * Uses the same shared ECDSA P-256 publisher keypair (`cfWorkerAuth.js`) as the CF Worker
+ * and automatically skips committing when disabled (default) or unconfigured.
+ *
+ * @customElement woosh-git-persister
+ * @listens woosh:query-publish-targets - Advertises Git target readiness to Publish Modal.
+ * @listens woosh:persist-commit - Performs single atomic commit of page + dependents on Persist/Promote.
+ * @listens woosh:publish-batch-target - Performs single atomic commit of selected batch files.
+ * @license AGPL-3.0-only
+ */
+
+import { removePendingChanges, normalizeSiteRelativePath } from "../../lib/persistStore.js";
+import { loadCfWorkerPrefs, ensureUnlockedKeypair } from "../lib/cfWorkerAuth.js";
+import { loadGitWorkerPrefs, commitToGitWorker } from "../lib/gitWorkerClient.js";
+import {
+  WOOSH_EVENTS,
+  onWooshEvent,
+  registerWooshPlugin,
+} from "../../lib/engine.js";
+
+/**
+ * Headless Git Repository Persistence Web Component plugin.
+ * @extends HTMLElement
+ */
+export class GitPersisterPlugin extends HTMLElement {
+  constructor() {
+    super();
+    this._unsubs = [];
+  }
+
+  connectedCallback() {
+    this.setAttribute("data-woosh-artifact", "true");
+    this.style.display = "none";
+    this._bindEvents();
+  }
+
+  disconnectedCallback() {
+    this._unsubs.forEach((fn) => fn());
+    this._unsubs = [];
+  }
+
+  _bindEvents() {
+    this._unsubs.forEach((fn) => fn());
+    this._unsubs = [];
+
+    this._unsubs.push(
+      onWooshEvent(WOOSH_EVENTS.QUERY_PUBLISH_TARGETS, (e) => {
+        const targets = e.detail?.targets;
+        if (!Array.isArray(targets)) return;
+        const gitPrefs = loadGitWorkerPrefs();
+        const ready = Boolean(gitPrefs.enabled && gitPrefs.endpoint);
+        targets.push({
+          id: "git",
+          label: "Git Repo (1 atomic commit)",
+          ready,
+          supportsCommitMessage: true,
+          summaryLine: gitPrefs.enabled
+            ? `Git Repo: ${gitPrefs.provider} (${gitPrefs.repo || gitPrefs.endpoint || "configured"} @ ${gitPrefs.branch})`
+            : "Git Repo: Disabled (enable in Git Worker Prefs)",
+        });
+      }),
+
+      onWooshEvent(WOOSH_EVENTS.PERSIST_COMMIT, (e) => {
+        const d = e.detail || {};
+        const batchFiles = Array.isArray(d.batchFiles) ? d.batchFiles : [];
+        const gitPrefs = loadGitWorkerPrefs();
+        if (!gitPrefs.enabled || !gitPrefs.useOnPersist || !gitPrefs.endpoint || batchFiles.length === 0) {
+          return;
+        }
+
+        d.waitUntil?.(
+          (async () => {
+            try {
+              const activeKp = await ensureUnlockedKeypair({
+                promptTitle: "Unlock Keypair to Commit to Git",
+              });
+              const pagePath = normalizeSiteRelativePath(d.path || location.pathname);
+              const verb = d.action === "promote-draft" ? "Publish draft" : "Update";
+              const info = await commitToGitWorker({
+                files: batchFiles,
+                message: `${verb} ${pagePath} (${batchFiles.length} file${batchFiles.length === 1 ? "" : "s"})`,
+                keypair: activeKp,
+              });
+              const cfPrefs = loadCfWorkerPrefs();
+              if (!cfPrefs.endpoint) {
+                await removePendingChanges(batchFiles.map((f) => f.path));
+              }
+              d.results?.push({ target: "git", info });
+            } catch (gitErr) {
+              d.reportWarning?.("git-worker", gitErr.message);
+            }
+          })()
+        );
+      }),
+
+      onWooshEvent(WOOSH_EVENTS.PUBLISH_BATCH_TARGET, (e) => {
+        const d = e.detail || {};
+        if (d.targetId !== "git" || typeof d.setPromise !== "function") return;
+        d.setPromise(
+          commitToGitWorker({
+            files: d.files || [],
+            message: d.message,
+            keypair: d.keypair,
+          })
+        );
+      })
+    );
+  }
+}
+
+if (typeof customElements !== "undefined" && !customElements.get("woosh-git-persister")) {
+  customElements.define("woosh-git-persister", GitPersisterPlugin);
+}
+
+registerWooshPlugin({
+  id: "cms-git-persister",
+  category: "cms",
+  tagName: "woosh-git-persister",
+  description: "Atomic multi-file Git commit persister via dedicated Git Worker.",
+});

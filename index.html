@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Home</title>
+        <meta name="description" content="">
+
+        <!--
+        Uncomment to re-include SEO metadata, theme initialization, icons, and site stylesheet:
+
+        <meta name="keywords" content="">
+        <meta name="author" content="">
+        <meta property="og:type" content="website">
+        <meta property="og:url" content="">
+        <meta property="og:title" content="">
+        <meta property="og:description" content="">
+        <meta property="og:image" content="">
+        <meta property="twitter:card" content="summary_large_image">
+        <meta property="twitter:title" content="">
+        <meta property="twitter:description" content="">
+        <link rel="canonical" href="">
+        <link rel="up" href="/" title="Home">
+        <script type="application/ld+json" id="woosh-jsonld-graph">
+        {
+          "@context": "https://schema.org",
+          "@type": "WebPage",
+          "headline": "",
+          "description": "",
+          "inLanguage": "en"
+        }
+        </script>
+        <link rel="icon" href="/favicon.ico">
+        <meta name="color-scheme" content="light dark">
+        <script>
+            try {
+                const store = JSON.parse(localStorage.getItem("site-theme") || "{}");
+                const t = store.theme || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+                if (t) document.documentElement.dataset.theme = t;
+            } catch(e) {}
+        </script>
+        <link rel="stylesheet" href="/_WOOSH_/smartpage/site/blank/style.css">
+        -->
+
+        <!-- Single Woosh CMS entry-point script -->
+        <script type="module" src="/_WOOSH_/woosh.js"></script>
+    </head>
+
+    <body>
+        <!--
+        <a href="#main-content" class="skip-link">Skip to main content</a>
+        <header>
+            <a href="/" class="logo" aria-label="Home">
+                <img src="/_WOOSH_/smartpage/site/blank/logo.svg" alt="Woosh Logo">
+            </a>
+            <input class="menu-btn" type="checkbox" id="menu-btn">
+            <label class="menu-icon" for="menu-btn" aria-label="Toggle navigation menu">
+                <span></span>
+            </label>
+            <nav>
+                <include-html src="/_WOOSH_/smartpage/site/assets/nav.html" shadow="none"></include-html>
+                <noscript><a href="/_WOOSH_/sitemap.html">Site Navigation Map</a></noscript>
+            </nav>
+        </header>
+        -->
+
+        <main id="main-content">
+            <!--
+            <section class="hero-section">
+                <auto-page-title></auto-page-title>
+            </section>
+            <div class="content-layout">
+                <article>
+                    <p>
+                        <auto-breadcrumbs root-label="Home"></auto-breadcrumbs>
+                    </p>
+            -->
+            <block-editor id="woosh-editable-content">
+                <p><a href="/_WOOSH_/smartpage/site/index.html">Woosh Operates On Standard HTML</a></p>
+            </block-editor>
+            <!--
+                </article>
+                <include-html src="/_WOOSH_/smartpage/site/assets/sidebar.html" shadow="none"></include-html>
+            </div>
+            -->
+        </main>
+
+        <!--
+        <footer>
+            <include-html src="/_WOOSH_/smartpage/site/assets/footer.html"></include-html>
+        </footer>
+        <seo-auditor></seo-auditor>
+        -->
+    </body>
+</html>

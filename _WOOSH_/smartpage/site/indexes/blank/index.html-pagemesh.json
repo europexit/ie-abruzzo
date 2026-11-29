@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "url": "/blank/index.html",
+  "title": "Blank Page",
+  "description": "",
+  "lang": "en",
+  "lastmod": "2026-11-13T12:00:00.000Z",
+  "sections": [
+    {
+      "id": "main-content",
+      "heading": "Blank Page",
+      "text": "",
+      "anchor": "#main-content"
+    }
+  ],
+  "terms": {
+    "blank": {
+      "tf": 1,
+      "headings": [
+        "Blank Page"
+      ],
+      "positions": [
+        0
+      ]
+    },
+    "page": {
+      "tf": 1,
+      "headings": [
+        "Blank Page"
+      ],
+      "positions": [
+        1
+      ]
+    }
+  },
+  "totalWords": 2
+}

@@ -1,0 +1,1156 @@
+/**
+ * @file SeoAuditor.js
+ * @module woosh/plugins/site/SeoAuditor
+ * @description Pure, zero-dependency Vanilla Web Component (`<seo-auditor>`) and standalone
+ * SEO analysis utilities (`runSeoAudit`, `formatSeoReportMarkdown`, `escapeHtml`).
+ *
+ * Designed as a generic, framework-agnostic Web Component that works on any plain HTML page
+ * with zero coupling to the Woosh Base Engine or CMS. Visibility is controlled declaratively
+ * via `enabled`, `active`, or `?seo=true` (and programmatically via `.active`, `.openPanel()`,
+ * `.closePanel()`, and `.refreshAudit()`), allowing external adapters such as
+ * `/_WOOSH_/plugins/woosh/SeoAuditorAdapter.js` to integrate Woosh DOM events without
+ * modifying this component.
+ *
+ * @customElement seo-auditor
+ * @fires CustomEvent#seo-audit - Dispatched on the element whenever an audit executes (`detail: audit`).
+ * @fires CustomEvent#seo-panel-open - Dispatched when the audit modal opens.
+ * @fires CustomEvent#seo-panel-close - Dispatched when the audit modal closes.
+ *
+ * @example
+ * <!-- Standalone vanilla usage (no Woosh runtime required) -->
+ * <script type="module" src="/_WOOSH_/plugins/site/SeoAuditor.js"></script>
+ * <seo-auditor enabled floating></seo-auditor>
+ *
+ * @license AGPL-3.0-only
+ */
+
+/**
+ * Escapes HTML special characters for safe template interpolation.
+ *
+ * @param {string} str - Raw string value.
+ * @returns {string} HTML-escaped string.
+ */
+export function escapeHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+/**
+ * Executes a full on-page SEO inspection across `<head>`, headings, social tags,
+ * Schema.org JSON-LD, images, technical directives, and anchor phrasing.
+ *
+ * @param {Document} [doc=document] - Target HTML document to inspect.
+ * @returns {{
+ *   score: number,
+ *   passedCount: number,
+ *   warnCount: number,
+ *   errorCount: number,
+ *   checks: Array<{ cat: string, name: string, status: "pass"|"warn"|"error"|"info", detail: string, impact: number }>,
+ *   suggestions: Array<{ severity: "error"|"warn"|"info", text: string }>,
+ *   url: string,
+ *   timestamp: string
+ * }} Complete audit summary, score (0–100), checks, and prioritized suggestions.
+ */
+export function runSeoAudit(doc = typeof document !== "undefined" ? document : null) {
+  if (!doc) {
+    throw new Error("runSeoAudit requires a DOM Document.");
+  }
+
+  const checks = [];
+  const suggestions = [];
+
+  // ── 1. Page Title ──────────────────────────────────────────────────────────
+  const titleEl = doc.querySelector("title");
+  const titleText = (titleEl ? titleEl.textContent : doc.title || "").trim();
+  const titleLen = titleText.length;
+
+  if (!titleText) {
+    checks.push({
+      cat: "Meta",
+      name: "Page Title",
+      status: "error",
+      detail: "Missing <title> tag or title is empty.",
+      impact: 15,
+    });
+    suggestions.push({
+      severity: "error",
+      text: "Add a concise, descriptive <title> tag between 30 and 60 characters with primary keywords.",
+    });
+  } else if (titleLen < 30) {
+    checks.push({
+      cat: "Meta",
+      name: "Page Title",
+      status: "warn",
+      detail: `Title is too short (${titleLen} chars): "${titleText}"`,
+      impact: 5,
+    });
+    suggestions.push({
+      severity: "warn",
+      text: `Expand the page title (currently ${titleLen} chars). Search engines display up to 60 characters.`,
+    });
+  } else if (titleLen > 65) {
+    checks.push({
+      cat: "Meta",
+      name: "Page Title",
+      status: "warn",
+      detail: `Title is too long (${titleLen} chars, may truncate): "${titleText}"`,
+      impact: 5,
+    });
+    suggestions.push({
+      severity: "warn",
+      text: `Shorten the page title (currently ${titleLen} chars) to 60 chars or less to prevent truncation in search result snippets.`,
+    });
+  } else {
+    checks.push({
+      cat: "Meta",
+      name: "Page Title",
+      status: "pass",
+      detail: `Optimal length (${titleLen} chars): "${titleText}"`,
+      impact: 0,
+    });
+  }
+
+  // ── 2. Meta Description ────────────────────────────────────────────────────
+  const descMeta = doc.querySelector('meta[name="description"]');
+  const descText = (descMeta ? descMeta.getAttribute("content") || "" : "").trim();
+  const descLen = descText.length;
+
+  if (!descText) {
+    checks.push({
+      cat: "Meta",
+      name: "Meta Description",
+      status: "error",
+      detail: 'Missing <meta name="description"> tag.',
+      impact: 15,
+    });
+    suggestions.push({
+      severity: "error",
+      text: 'Add a compelling <meta name="description"> (120–160 chars) summarizing the page value proposition.',
+    });
+  } else if (descLen < 100) {
+    checks.push({
+      cat: "Meta",
+      name: "Meta Description",
+      status: "warn",
+      detail: `Meta description is short (${descLen} chars): "${descText}"`,
+      impact: 5,
+    });
+    suggestions.push({
+      severity: "warn",
+      text: `Expand the meta description (currently ${descLen} chars). 120–160 characters provides ideal snippet context.`,
+    });
+  } else if (descLen > 165) {
+    checks.push({
+      cat: "Meta",
+      name: "Meta Description",
+      status: "warn",
+      detail: `Meta description is long (${descLen} chars, may truncate in SERPs).`,
+      impact: 3,
+    });
+    suggestions.push({
+      severity: "warn",
+      text: `Trim the meta description (currently ${descLen} chars) to under 160 characters so it fits within Google search snippets.`,
+    });
+  } else {
+    checks.push({
+      cat: "Meta",
+      name: "Meta Description",
+      status: "pass",
+      detail: `Optimal length (${descLen} chars).`,
+      impact: 0,
+    });
+  }
+
+  // ── 3. Canonical Link ──────────────────────────────────────────────────────
+  const canonicalLink = doc.querySelector('link[rel="canonical"]');
+  const canonicalHref = canonicalLink ? canonicalLink.getAttribute("href") : null;
+
+  if (!canonicalHref) {
+    checks.push({
+      cat: "Meta",
+      name: "Canonical Link",
+      status: "warn",
+      detail: 'Missing <link rel="canonical"> link tag.',
+      impact: 8,
+    });
+    suggestions.push({
+      severity: "warn",
+      text: 'Specify a canonical URL (<link rel="canonical" href="...">) to prevent duplicate content issues.',
+    });
+  } else {
+    const isAbsolute = /^https?:\/\//i.test(canonicalHref);
+    checks.push({
+      cat: "Meta",
+      name: "Canonical Link",
+      status: isAbsolute ? "pass" : "warn",
+      detail: isAbsolute
+        ? `Valid canonical URL: ${canonicalHref}`
+        : `Canonical URL is relative (${canonicalHref}); absolute URLs are recommended.`,
+      impact: isAbsolute ? 0 : 3,
+    });
+    if (!isAbsolute) {
+      suggestions.push({
+        severity: "warn",
+        text: "Convert your canonical link to an absolute URL with domain and protocol.",
+      });
+    }
+  }
+
+  // ── 4. Headings Structure (H1 - H6) ─────────────────────────────────────────
+  const h1List = doc.querySelectorAll("h1");
+  const h2Count = doc.querySelectorAll("h2").length;
+  const h3Count = doc.querySelectorAll("h3").length;
+  const h4Count = doc.querySelectorAll("h4").length;
+
+  if (h1List.length === 0) {
+    checks.push({
+      cat: "Structure",
+      name: "Main Heading (H1)",
+      status: "error",
+      detail: "No <h1> element found on the page.",
+      impact: 12,
+    });
+    suggestions.push({
+      severity: "error",
+      text: "Add a single primary <h1> element containing the target topic or page keyword.",
+    });
+  } else if (h1List.length > 1) {
+    checks.push({
+      cat: "Structure",
+      name: "Main Heading (H1)",
+      status: "warn",
+      detail: `Found ${h1List.length} <h1> tags. A single <h1> per page is standard practice.`,
+      impact: 5,
+    });
+    suggestions.push({
+      severity: "warn",
+      text: "Consider having only one <h1> per page and using <h2> for secondary section titles.",
+    });
+  } else {
+    const h1Text = h1List[0].textContent.trim();
+    checks.push({
+      cat: "Structure",
+      name: "Main Heading (H1)",
+      status: "pass",
+      detail: `Single <h1> present: "${h1Text.substring(0, 50)}${h1Text.length > 50 ? "..." : ""}"`,
+      impact: 0,
+    });
+  }
+
+  checks.push({
+    cat: "Structure",
+    name: "Subheadings Hierarchy",
+    status: h2Count > 0 ? "pass" : "info",
+    detail: `Heading distribution: H1: ${h1List.length}, H2: ${h2Count}, H3: ${h3Count}, H4: ${h4Count}`,
+    impact: 0,
+  });
+
+  // ── 5. OpenGraph Tags ──────────────────────────────────────────────────────
+  const ogTitle = doc.querySelector('meta[property="og:title"]')?.getAttribute("content");
+  const ogDesc = doc.querySelector('meta[property="og:description"]')?.getAttribute("content");
+  const ogImage = doc.querySelector('meta[property="og:image"]')?.getAttribute("content");
+  const ogType = doc.querySelector('meta[property="og:type"]')?.getAttribute("content");
+
+  const missingOg = [];
+  if (!ogTitle) missingOg.push("og:title");
+  if (!ogDesc) missingOg.push("og:description");
+  if (!ogImage) missingOg.push("og:image");
+  if (!ogType) missingOg.push("og:type");
+
+  if (missingOg.length === 0) {
+    checks.push({
+      cat: "Social",
+      name: "OpenGraph Metadata",
+      status: "pass",
+      detail: "All primary OpenGraph tags present (title, description, image, type).",
+      impact: 0,
+    });
+  } else if (missingOg.length >= 3) {
+    checks.push({
+      cat: "Social",
+      name: "OpenGraph Metadata",
+      status: "warn",
+      detail: `Missing OpenGraph tags: ${missingOg.join(", ")}`,
+      impact: 8,
+    });
+    suggestions.push({
+      severity: "warn",
+      text: `Add missing OpenGraph tags (${missingOg.join(", ")}) for rich preview cards when shared on Facebook, LinkedIn, Slack, etc.`,
+    });
+  } else {
+    checks.push({
+      cat: "Social",
+      name: "OpenGraph Metadata",
+      status: "warn",
+      detail: `Partially configured. Missing: ${missingOg.join(", ")}`,
+      impact: 4,
+    });
+  }
+
+  // ── 6. Twitter Card Tags ───────────────────────────────────────────────────
+  const twCard = doc.querySelector('meta[name="twitter:card"]')?.getAttribute("content");
+  const twTitle = doc.querySelector('meta[name="twitter:title"]')?.getAttribute("content");
+
+  if (twCard) {
+    checks.push({
+      cat: "Social",
+      name: "Twitter Card",
+      status: "pass",
+      detail: `Twitter card defined (${twCard}) with ${twTitle ? "custom title" : "standard title"}.`,
+      impact: 0,
+    });
+  } else {
+    checks.push({
+      cat: "Social",
+      name: "Twitter Card",
+      status: "info",
+      detail: "No twitter:card tag found (platforms will fall back to OpenGraph).",
+      impact: 2,
+    });
+    suggestions.push({
+      severity: "info",
+      text: 'Add <meta name="twitter:card" content="summary_large_image"> for optimal display on X/Twitter.',
+    });
+  }
+
+  // ── 7. Structured Data (Schema.org JSON-LD) ────────────────────────────────
+  const jsonLdScripts = doc.querySelectorAll('script[type="application/ld+json"]');
+  if (jsonLdScripts.length === 0) {
+    checks.push({
+      cat: "Schema",
+      name: "Structured Data (JSON-LD)",
+      status: "warn",
+      detail: "No Schema.org JSON-LD script tags found.",
+      impact: 10,
+    });
+    suggestions.push({
+      severity: "warn",
+      text: "Add Schema.org JSON-LD structured data (e.g., WebSite, WebPage, Article, Organization) for Google Rich Snippets.",
+    });
+  } else {
+    let validCount = 0;
+    const detectedTypes = [];
+
+    jsonLdScripts.forEach((script) => {
+      try {
+        const parsed = JSON.parse(script.textContent || "{}");
+        validCount++;
+        if (parsed["@type"]) detectedTypes.push(parsed["@type"]);
+        if (Array.isArray(parsed["@graph"])) {
+          parsed["@graph"].forEach((item) => {
+            if (item["@type"]) detectedTypes.push(item["@type"]);
+          });
+        }
+      } catch (_) {}
+    });
+
+    if (validCount > 0) {
+      checks.push({
+        cat: "Schema",
+        name: "Structured Data (JSON-LD)",
+        status: "pass",
+        detail: `Valid JSON-LD detected (${validCount} block(s)). Types: ${detectedTypes.join(", ") || "Custom"}`,
+        impact: 0,
+      });
+    } else {
+      checks.push({
+        cat: "Schema",
+        name: "Structured Data (JSON-LD)",
+        status: "error",
+        detail: "JSON-LD script tag contains invalid or unparseable JSON syntax.",
+        impact: 8,
+      });
+      suggestions.push({
+        severity: "error",
+        text: 'Fix syntax error inside <script type="application/ld+json">.',
+      });
+    }
+  }
+
+  // ── 8. Images and Alt Attributes ───────────────────────────────────────────
+  const images = Array.from(doc.querySelectorAll("img"));
+  const missingAlt = images.filter((img) => !img.hasAttribute("alt"));
+  const emptyAlt = images.filter((img) => img.getAttribute("alt") === "");
+
+  if (images.length === 0) {
+    checks.push({
+      cat: "Images",
+      name: "Image Optimization",
+      status: "info",
+      detail: "No <img> elements found on the page.",
+      impact: 0,
+    });
+  } else if (missingAlt.length > 0) {
+    checks.push({
+      cat: "Images",
+      name: "Image Alt Attributes",
+      status: "warn",
+      detail: `${missingAlt.length} of ${images.length} image(s) completely lack an 'alt' attribute.`,
+      impact: Math.min(10, missingAlt.length * 3),
+    });
+    suggestions.push({
+      severity: "warn",
+      text: `Provide informative alt attributes on all ${missingAlt.length} images lacking alt text to improve accessibility and image SEO.`,
+    });
+  } else {
+    checks.push({
+      cat: "Images",
+      name: "Image Alt Attributes",
+      status: "pass",
+      detail: `All ${images.length} images have 'alt' attributes (${emptyAlt.length} decorative empty alt).`,
+      impact: 0,
+    });
+  }
+
+  // ── 9. Technical & Mobile (Language, Viewport, Robots) ──────────────────────
+  const htmlLang = doc.documentElement?.getAttribute("lang");
+  if (!htmlLang) {
+    checks.push({
+      cat: "Technical",
+      name: "HTML Lang Attribute",
+      status: "warn",
+      detail: "Missing 'lang' attribute on <html> element.",
+      impact: 5,
+    });
+    suggestions.push({
+      severity: "warn",
+      text: 'Add a lang attribute to your <html> tag (e.g. <html lang="it"> or <html lang="en">).',
+    });
+  } else {
+    checks.push({
+      cat: "Technical",
+      name: "HTML Lang Attribute",
+      status: "pass",
+      detail: `Language declared: lang="${htmlLang}"`,
+      impact: 0,
+    });
+  }
+
+  const viewportMeta = doc.querySelector('meta[name="viewport"]');
+  if (!viewportMeta) {
+    checks.push({
+      cat: "Technical",
+      name: "Mobile Viewport",
+      status: "error",
+      detail: 'Missing <meta name="viewport"> tag. Critical for mobile indexing.',
+      impact: 15,
+    });
+    suggestions.push({
+      severity: "error",
+      text: 'Add <meta name="viewport" content="width=device-width, initial-scale=1.0"> for mobile friendliness.',
+    });
+  } else {
+    checks.push({
+      cat: "Technical",
+      name: "Mobile Viewport",
+      status: "pass",
+      detail: "Mobile responsive viewport meta tag configured.",
+      impact: 0,
+    });
+  }
+
+  const robotsMeta = doc.querySelector('meta[name="robots"]')?.getAttribute("content");
+  if (robotsMeta && robotsMeta.toLowerCase().includes("noindex")) {
+    checks.push({
+      cat: "Technical",
+      name: "Robots Meta Tag",
+      status: "warn",
+      detail: `Warning: page contains 'noindex' directive: "${robotsMeta}"`,
+      impact: 10,
+    });
+    suggestions.push({
+      severity: "warn",
+      text: "Page is currently marked as 'noindex'. Ensure this is intentional before publishing to public search engines.",
+    });
+  } else {
+    checks.push({
+      cat: "Technical",
+      name: "Robots Indexing",
+      status: "pass",
+      detail: "Search engines are permitted to index this page.",
+      impact: 0,
+    });
+  }
+
+  // ── 10. Links Quality & Anchor Text ────────────────────────────────────────
+  const links = Array.from(doc.querySelectorAll("a[href]"));
+  const genericWords = ["click here", "clicca qui", "here", "qui", "read more", "leggi di più", "link", "more"];
+  const genericAnchors = links.filter((a) => {
+    const text = a.textContent.trim().toLowerCase();
+    return genericWords.includes(text);
+  });
+
+  if (genericAnchors.length > 0) {
+    checks.push({
+      cat: "Links",
+      name: "Anchor Text Quality",
+      status: "warn",
+      detail: `${genericAnchors.length} link(s) use generic anchor text (e.g. "click here", "read more").`,
+      impact: 4,
+    });
+    suggestions.push({
+      severity: "warn",
+      text: "Replace generic anchor text with descriptive keywords describing the linked destination.",
+    });
+  } else {
+    checks.push({
+      cat: "Links",
+      name: "Anchor Text Quality",
+      status: "pass",
+      detail: `Analyzed ${links.length} links; descriptive anchor phrasing used.`,
+      impact: 0,
+    });
+  }
+
+  // ── Score Computation ──────────────────────────────────────────────────────
+  let totalDeductions = 0;
+  let passedCount = 0;
+  let warnCount = 0;
+  let errorCount = 0;
+
+  checks.forEach((c) => {
+    if (c.status === "pass") passedCount++;
+    if (c.status === "warn") {
+      warnCount++;
+      totalDeductions += c.impact;
+    }
+    if (c.status === "error") {
+      errorCount++;
+      totalDeductions += c.impact;
+    }
+  });
+
+  const score = Math.max(0, Math.min(100, 100 - totalDeductions));
+
+  return {
+    score,
+    passedCount,
+    warnCount,
+    errorCount,
+    checks,
+    suggestions,
+    url: typeof window !== "undefined" ? window.location.href : "",
+    timestamp: new Date().toLocaleTimeString(),
+  };
+}
+
+/**
+ * Formats an audit object produced by {@link runSeoAudit} as copyable Markdown.
+ *
+ * @param {ReturnType<typeof runSeoAudit>} audit - Audit results object.
+ * @param {string} [pathname] - Target path shown in report heading.
+ * @returns {string} Formatted Markdown report.
+ */
+export function formatSeoReportMarkdown(
+  audit,
+  pathname = typeof window !== "undefined" ? window.location.pathname : "/"
+) {
+  if (!audit) return "";
+  return [
+    `# SEO Audit Report for ${pathname}`,
+    `Score: ${audit.score}/100`,
+    `Passed: ${audit.passedCount} | Warnings: ${audit.warnCount} | Errors: ${audit.errorCount}`,
+    ``,
+    `## Suggestions:`,
+    ...audit.suggestions.map((s, i) => `${i + 1}. [${s.severity.toUpperCase()}] ${s.text}`),
+    ``,
+    `## Detailed Checks:`,
+    ...audit.checks.map((c) => `- [${c.status.toUpperCase()}] ${c.name} (${c.cat}): ${c.detail}`),
+  ].join("\n");
+}
+
+/**
+ * Standalone interactive on-page SEO auditing Web Component.
+ * @extends HTMLElement
+ */
+export class SeoAuditor extends HTMLElement {
+  static get observedAttributes() {
+    return ["enabled", "active", "floating"];
+  }
+
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._isOpen = false;
+    this._externalActive = false;
+    this._lastAudit = null;
+    this._keydownHandler = null;
+  }
+
+  /**
+   * Programmatic active state used by external adapters (e.g., Woosh Edit Mode)
+   * or via the standard `active` HTML attribute.
+   * @returns {boolean}
+   */
+  get active() {
+    if (this._externalActive) return true;
+    return this.hasAttribute("active") && this.getAttribute("active") !== "false";
+  }
+
+  /** @param {boolean} val */
+  set active(val) {
+    const next = Boolean(val);
+    if (this._externalActive !== next) {
+      this._externalActive = next;
+      this.render();
+    }
+  }
+
+  /** @returns {boolean} Whether the modal audit dialog is currently open. */
+  get isOpen() {
+    return this._isOpen;
+  }
+
+  /** @returns {ReturnType<typeof runSeoAudit>|null} Most recent audit results. */
+  get lastAudit() {
+    return this._lastAudit;
+  }
+
+  connectedCallback() {
+    this.render();
+    this._setupEvents();
+  }
+
+  disconnectedCallback() {
+    if (this._keydownHandler) {
+      window.removeEventListener("keydown", this._keydownHandler);
+      this._keydownHandler = null;
+    }
+  }
+
+  attributeChangedCallback() {
+    this.render();
+  }
+
+  /**
+   * Evaluates whether the component trigger should be displayed in standalone mode:
+   * visible when `enabled` / `active` attribute/property is set, or `?seo=true` is present.
+   * @protected
+   * @returns {boolean}
+   */
+  _shouldBeVisible() {
+    if (this.hasAttribute("enabled") && this.getAttribute("enabled") !== "false") {
+      return true;
+    }
+    if (this.active) {
+      return true;
+    }
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("seo") === "true") {
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  _setupEvents() {
+    if (!this._keydownHandler) {
+      this._keydownHandler = (e) => {
+        if (e.key === "Escape" && this._isOpen) {
+          this.closePanel();
+        }
+      };
+      window.addEventListener("keydown", this._keydownHandler);
+    }
+  }
+
+  /**
+   * Opens the audit panel and executes a fresh scan.
+   */
+  openPanel() {
+    this._isOpen = true;
+    this._lastAudit = this.runAudit();
+    this.render();
+    this.dispatchEvent(new CustomEvent("seo-panel-open", { bubbles: true, composed: true }));
+  }
+
+  /**
+   * Closes the audit modal dialog.
+   */
+  closePanel() {
+    if (!this._isOpen) return;
+    this._isOpen = false;
+    this.render();
+    this.dispatchEvent(new CustomEvent("seo-panel-close", { bubbles: true, composed: true }));
+  }
+
+  /**
+   * Re-runs the audit and re-renders the UI if the audit panel is currently open.
+   * Useful for external event adapters (e.g., after a CMS save event).
+   */
+  refreshAudit() {
+    if (this._isOpen) {
+      this._lastAudit = this.runAudit();
+      this.render();
+    }
+  }
+
+  /**
+   * Runs {@link runSeoAudit} on `document` and emits `seo-audit`.
+   * @returns {ReturnType<typeof runSeoAudit>}
+   */
+  runAudit() {
+    const result = runSeoAudit(document);
+    this._lastAudit = result;
+    this.dispatchEvent(
+      new CustomEvent("seo-audit", {
+        bubbles: true,
+        composed: true,
+        detail: result,
+      })
+    );
+    return result;
+  }
+
+  render() {
+    if (!this._shouldBeVisible()) {
+      this.shadowRoot.innerHTML = "";
+      this.style.display = "none";
+      return;
+    }
+
+    this.style.display = "";
+    const isFloating = this.hasAttribute("floating") || this.getAttribute("position") === "fixed";
+
+    this.shadowRoot.innerHTML = `
+      <style>
+        :host {
+          display: inline-block;
+          font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+          font-size: 14px;
+          line-height: 1.4;
+          box-sizing: border-box;
+          color: #1e293b;
+        }
+
+        *, *::before, *::after {
+          box-sizing: border-box;
+        }
+
+        .seo-trigger-wrapper {
+          display: inline-block;
+        }
+
+        .seo-trigger-wrapper.floating {
+          position: fixed;
+          bottom: 20px;
+          right: 20px;
+          z-index: 99990;
+        }
+
+        .seo-trigger-btn {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          padding: 6px 12px;
+          font-size: 13px;
+          font-weight: 500;
+          color: #0f172a;
+          background-color: #f1f5f9;
+          border: 1px solid #cbd5e1;
+          border-radius: 6px;
+          cursor: pointer;
+          text-decoration: none;
+          transition: background-color 0.15s ease, border-color 0.15s ease;
+          box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+
+        .seo-trigger-btn:hover {
+          background-color: #e2e8f0;
+          border-color: #94a3b8;
+          color: #0284c7;
+        }
+
+        .seo-trigger-wrapper.floating .seo-trigger-btn {
+          padding: 8px 14px;
+          background-color: #ffffff;
+          border-color: #0284c7;
+          color: #0284c7;
+          box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+
+        .seo-modal-overlay {
+          position: fixed;
+          top: 0;
+          left: 0;
+          right: 0;
+          bottom: 0;
+          background: rgba(15, 23, 42, 0.6);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          z-index: 99999;
+          padding: 16px;
+        }
+
+        .seo-panel {
+          background: #ffffff;
+          border: 1px solid #cbd5e1;
+          border-radius: 8px;
+          width: 100%;
+          max-width: 680px;
+          max-height: 88vh;
+          display: flex;
+          flex-direction: column;
+          box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2), 0 10px 10px -5px rgba(0, 0, 0, 0.1);
+          overflow: hidden;
+        }
+
+        .seo-header {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          padding: 14px 18px;
+          background: #f8fafc;
+          border-bottom: 1px solid #e2e8f0;
+        }
+
+        .seo-title-group {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+        }
+
+        .seo-title {
+          margin: 0;
+          font-size: 16px;
+          font-weight: 600;
+          color: #0f172a;
+        }
+
+        .score-badge {
+          display: inline-flex;
+          align-items: center;
+          padding: 2px 8px;
+          border-radius: 4px;
+          font-size: 12px;
+          font-weight: 700;
+        }
+
+        .score-good { background: #dcfce7; color: #15803d; border: 1px solid #86efac; }
+        .score-fair { background: #fef9c3; color: #854d0e; border: 1px solid #fde047; }
+        .score-poor { background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; }
+
+        .seo-header-actions {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+        }
+
+        .btn-icon {
+          background: #ffffff;
+          border: 1px solid #cbd5e1;
+          border-radius: 4px;
+          padding: 4px 8px;
+          font-size: 12px;
+          cursor: pointer;
+          color: #475569;
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+        }
+
+        .btn-icon:hover {
+          background: #f1f5f9;
+          color: #0f172a;
+        }
+
+        .btn-close {
+          background: transparent;
+          border: none;
+          font-size: 18px;
+          cursor: pointer;
+          color: #64748b;
+          padding: 2px 6px;
+          border-radius: 4px;
+        }
+
+        .btn-close:hover {
+          background: #fee2e2;
+          color: #ef4444;
+        }
+
+        .seo-body {
+          padding: 16px 18px;
+          overflow-y: auto;
+          display: flex;
+          flex-direction: column;
+          gap: 16px;
+        }
+
+        .seo-summary-bar {
+          display: flex;
+          gap: 10px;
+          background: #f8fafc;
+          padding: 10px 14px;
+          border-radius: 6px;
+          border: 1px solid #e2e8f0;
+          font-size: 13px;
+        }
+
+        .stat-item {
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+          font-weight: 500;
+        }
+
+        .stat-passed { color: #16a34a; }
+        .stat-warn { color: #d97706; }
+        .stat-error { color: #dc2626; }
+
+        .suggestions-box {
+          border: 1px solid #fde047;
+          background: #fefce8;
+          border-radius: 6px;
+          padding: 12px 14px;
+        }
+
+        .suggestions-title {
+          font-weight: 600;
+          font-size: 13px;
+          color: #854d0e;
+          margin-bottom: 6px;
+          display: flex;
+          align-items: center;
+          gap: 6px;
+        }
+
+        .suggestions-list {
+          margin: 0;
+          padding-left: 20px;
+          display: flex;
+          flex-direction: column;
+          gap: 4px;
+        }
+
+        .suggestions-list li {
+          font-size: 13px;
+          color: #713f12;
+        }
+
+        .suggestions-list li.sugg-error {
+          color: #991b1b;
+          font-weight: 500;
+        }
+
+        .checks-section h4 {
+          margin: 0 0 8px 0;
+          font-size: 14px;
+          font-weight: 600;
+          color: #334155;
+        }
+
+        .checks-list {
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+        }
+
+        .check-card {
+          display: flex;
+          align-items: flex-start;
+          gap: 10px;
+          padding: 8px 12px;
+          border-radius: 6px;
+          background: #ffffff;
+          border: 1px solid #e2e8f0;
+          font-size: 13px;
+        }
+
+        .check-card.check-pass { border-left: 4px solid #16a34a; }
+        .check-card.check-warn { border-left: 4px solid #d97706; background: #fffbeb; }
+        .check-card.check-error { border-left: 4px solid #dc2626; background: #fef2f2; }
+        .check-card.check-info { border-left: 4px solid #0284c7; }
+
+        .check-icon {
+          font-weight: 700;
+          font-size: 14px;
+          margin-top: 1px;
+        }
+
+        .icon-pass { color: #16a34a; }
+        .icon-warn { color: #d97706; }
+        .icon-error { color: #dc2626; }
+        .icon-info { color: #0284c7; }
+
+        .check-content {
+          flex: 1;
+        }
+
+        .check-header {
+          display: flex;
+          justify-content: space-between;
+          font-weight: 600;
+          margin-bottom: 2px;
+        }
+
+        .check-cat {
+          font-size: 11px;
+          text-transform: uppercase;
+          color: #64748b;
+          letter-spacing: 0.5px;
+        }
+
+        .check-detail {
+          color: #475569;
+          word-break: break-word;
+        }
+
+        .seo-footer {
+          padding: 10px 18px;
+          background: #f8fafc;
+          border-top: 1px solid #e2e8f0;
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          font-size: 12px;
+          color: #64748b;
+        }
+      </style>
+
+      <div class="seo-trigger-wrapper ${isFloating ? "floating" : ""}">
+        <button type="button" class="seo-trigger-btn" id="btn-trigger" aria-haspopup="dialog" aria-expanded="${this._isOpen}">
+          🔍 <span>SEO Analysis</span>
+        </button>
+      </div>
+
+      ${this._isOpen ? this._renderModalHtml() : ""}
+    `;
+
+    this._bindDomListeners();
+  }
+
+  _renderModalHtml() {
+    const a = this._lastAudit || this.runAudit();
+    const scoreClass = a.score >= 85 ? "score-good" : a.score >= 60 ? "score-fair" : "score-poor";
+    const scoreLabel = a.score >= 85 ? "Good" : a.score >= 60 ? "Needs Work" : "Poor";
+
+    return `
+      <div class="seo-modal-overlay" id="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="seo-modal-title">
+        <div class="seo-panel">
+          <div class="seo-header">
+            <div class="seo-title-group">
+              <h3 class="seo-title" id="seo-modal-title">SEO Audit &amp; Suggestions</h3>
+              <span class="score-badge ${scoreClass}">${a.score}/100 • ${scoreLabel}</span>
+            </div>
+            <div class="seo-header-actions">
+              <button type="button" class="btn-icon" id="btn-rescan" title="Re-run SEO analysis">🔄 Re-scan</button>
+              <button type="button" class="btn-icon" id="btn-copy" title="Copy markdown summary">📋 Copy</button>
+              <button type="button" class="btn-close" id="btn-close" aria-label="Close SEO Panel">✕</button>
+            </div>
+          </div>
+
+          <div class="seo-body">
+            <div class="seo-summary-bar">
+              <span class="stat-item stat-passed">✔ ${a.passedCount} Passed</span>
+              <span class="stat-item stat-warn">⚠ ${a.warnCount} Warnings</span>
+              <span class="stat-item stat-error">✖ ${a.errorCount} Errors</span>
+            </div>
+
+            ${
+              a.suggestions.length > 0
+                ? `
+              <div class="suggestions-box">
+                <div class="suggestions-title">💡 Actionable Improvements (${a.suggestions.length})</div>
+                <ul class="suggestions-list">
+                  ${a.suggestions
+                    .map((s) => `<li class="${s.severity === "error" ? "sugg-error" : ""}">${escapeHtml(s.text)}</li>`)
+                    .join("")}
+                </ul>
+              </div>
+            `
+                : `<div class="suggestions-box" style="background:#f0fdf4; border-color:#86efac;">
+                <div class="suggestions-title" style="color:#15803d;">✔ Excellent SEO Hygiene</div>
+                <div style="font-size: 13px; color: #166534;">All primary on-page SEO parameters are configured effectively.</div>
+              </div>`
+            }
+
+            <div class="checks-section">
+              <h4>Inspection Results (${a.checks.length})</h4>
+              <div class="checks-list">
+                ${a.checks
+                  .map((c) => {
+                    const icon = c.status === "pass" ? "✔" : c.status === "warn" ? "⚠" : c.status === "error" ? "✖" : "ℹ";
+                    return `
+                      <div class="check-card check-${escapeHtml(c.status)}">
+                        <span class="check-icon icon-${escapeHtml(c.status)}">${icon}</span>
+                        <div class="check-content">
+                          <div class="check-header">
+                            <span>${escapeHtml(c.name)}</span>
+                            <span class="check-cat">${escapeHtml(c.cat)}</span>
+                          </div>
+                          <div class="check-detail">${escapeHtml(c.detail)}</div>
+                        </div>
+                      </div>
+                    `;
+                  })
+                  .join("")}
+              </div>
+            </div>
+          </div>
+
+          <div class="seo-footer">
+            <span>Target: ${escapeHtml(window.location.pathname)}</span>
+            <span>Audited at ${escapeHtml(a.timestamp)}</span>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  _bindDomListeners() {
+    const triggerBtn = this.shadowRoot.getElementById("btn-trigger");
+    if (triggerBtn) {
+      triggerBtn.addEventListener("click", () => this.openPanel());
+    }
+
+    if (this._isOpen) {
+      const closeBtn = this.shadowRoot.getElementById("btn-close");
+      if (closeBtn) closeBtn.addEventListener("click", () => this.closePanel());
+
+      const backdrop = this.shadowRoot.getElementById("modal-backdrop");
+      if (backdrop) {
+        backdrop.addEventListener("click", (e) => {
+          if (e.target === backdrop) this.closePanel();
+        });
+      }
+
+      const rescanBtn = this.shadowRoot.getElementById("btn-rescan");
+      if (rescanBtn) {
+        rescanBtn.addEventListener("click", () => {
+          this._lastAudit = this.runAudit();
+          this.render();
+        });
+      }
+
+      const copyBtn = this.shadowRoot.getElementById("btn-copy");
+      if (copyBtn) {
+        copyBtn.addEventListener("click", () => {
+          const a = this._lastAudit;
+          if (!a) return;
+          const report = formatSeoReportMarkdown(a, window.location.pathname);
+
+          navigator.clipboard
+            .writeText(report)
+            .then(() => {
+              copyBtn.textContent = "✔ Copied!";
+              setTimeout(() => {
+                copyBtn.textContent = "📋 Copy";
+              }, 1500);
+            })
+            .catch(() => {});
+        });
+      }
+    }
+  }
+}
+
+if (typeof customElements !== "undefined" && !customElements.get("seo-auditor")) {
+  customElements.define("seo-auditor", SeoAuditor);
+}

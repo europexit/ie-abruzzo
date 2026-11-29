@@ -7,6 +7,9 @@
  * @license AGPL-3.0-only
  */
 
+const returnKeyHandled = new WeakSet();
+const shorthandHandled = new WeakSet();
+
 /**
  * Prevents unintentional form submission when pressing the Enter key on inputs.
  * @param {HTMLFormElement} form
@@ -15,6 +18,8 @@ export function ignoreReturnKey(form) {
   if (!form) return;
   const inputs = form.querySelectorAll("input");
   inputs.forEach((input) => {
+    if (returnKeyHandled.has(input)) return;
+    returnKeyHandled.add(input);
     input.addEventListener("keydown", (event) => {
       if (event.key === "Enter" && input.type !== "submit" && input.type !== "button") {
         event.preventDefault();
@@ -30,27 +35,37 @@ export function ignoreReturnKey(form) {
  */
 export function formToJson(form) {
   if (!form) return {};
-  const emptyK = /\{"":(.*?)\}/g;
   const formData = new FormData(form);
   const data = {};
   for (const [key, value] of formData.entries()) {
-    const keys = key.split(/\]\[|\[|\]/);
+    const isArrayPush = key.endsWith("[]");
+    const keys = key.split(/\]\[|\[|\]/).filter((part) => part !== "");
+    if (keys.length === 0) continue;
+
     let obj = data;
-    keys.forEach((k, i) => {
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
       if (i === keys.length - 1) {
-        if (obj[k]) {
+        if (isArrayPush) {
+          obj[k] = Array.isArray(obj[k])
+            ? [...obj[k], value]
+            : Object.prototype.hasOwnProperty.call(obj, k)
+              ? [obj[k], value]
+              : [value];
+        } else if (Object.prototype.hasOwnProperty.call(obj, k)) {
           obj[k] = [].concat(obj[k], value);
         } else {
           obj[k] = value;
         }
-      } else if (!obj[k]) {
-        obj[k] = {};
+      } else {
+        if (!obj[k] || typeof obj[k] !== "object" || Array.isArray(obj[k])) {
+          obj[k] = {};
+        }
+        obj = obj[k];
       }
-      obj = obj[k];
-    });
+    }
   }
-  const cleanData = JSON.stringify(data).replaceAll(emptyK, "$1");
-  return JSON.parse(cleanData);
+  return data;
 }
 
 /**
@@ -68,7 +83,9 @@ export function JsonToForm(rec, form, prefix = "") {
 
   elements.forEach((i) => {
     const rawKey = i.id || i.name || "";
-    const key = rawKey.replace(prefix, "").replace(/\[([^\]]+)\]/, "$1");
+    const withoutPrefix =
+      prefix && rawKey.startsWith(prefix) ? rawKey.slice(prefix.length) : rawKey;
+    const key = withoutPrefix.replace(/\[([^\]]+)\]/, "$1");
     if (Object.prototype.hasOwnProperty.call(rec, key)) {
       if (i.type === "checkbox") {
         i.checked = Boolean(rec[key]);
@@ -191,7 +208,8 @@ export function parseShorthandDate(input) {
  * @param {HTMLInputElement} input
  */
 export function attachShorthandDateHandler(input) {
-  if (!input) return;
+  if (!input || shorthandHandled.has(input)) return;
+  shorthandHandled.add(input);
   input.addEventListener("blur", () => {
     const val = input.value.trim();
     if (!val) return;

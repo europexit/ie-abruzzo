@@ -1,50 +1,46 @@
 /**
- * Tests if a storage object is available and writable.
- * @param {Storage} storage - The storage object to test.
- * @returns {boolean} True if the storage is available, false otherwise.
+ * @file nsstore.js
+ * @description Creates namespaced, encapsulated key-value storage interfaces over localStorage, sessionStorage, or in-memory fallback.
+ * Prevents storage namespace pollution by grouping related keys under a single JSON-serialized namespace key.
+ *
+ * @license AGPL-3.0-only
  */
-const testStorage = (storage) => {
-  const testKey = '__storage_test__';
-  try {
-    storage.setItem(testKey, testKey);
-    storage.removeItem(testKey);
-    return true;
-  } catch (e) {
-    return false;
-  }
-};
+
+import { testStorage, createStorageAccessors } from "./utils.js";
+
+/**
+ * In-memory fallback map if Web Storage is disabled, restricted, or throws.
+ */
+const memoryStorageFallback = new Map();
 
 /**
  * Creates a namespaced storage interface.
+ * All keys stored in this interface are nested inside a single root storage key (the namespace).
+ * 
  * @param {Object} options - Configuration options.
- * @param {Storage} [options.storage] - The storage to use (localStorage, sessionStorage, etc.).
- * @param {string} [options.namespace] - The namespace to use for storage keys.
- * @returns {Object} The storage interface.
+ * @param {Storage} [options.storage] - The storage to use (localStorage, sessionStorage, etc.). Defaults to sessionStorage.
+ * @param {string} [options.namespace='nsstore'] - The namespace to use for storage keys.
+ * @returns {Object} The namespaced storage interface.
  */
 const createNSStore = (options = {}) => {
   const {
-    storage = sessionStorage,
+    storage = (typeof sessionStorage !== 'undefined' ? sessionStorage : null),
     namespace = 'nsstore'
   } = options;
-  
-  /**
-   * Gets the stored data.
-   * @returns {Object} The stored data.
-   */
-  const getStore = () => {
-    const data = storage.getItem(namespace);
-    return data ? JSON.parse(data) : {};
-  };
-  
-  /**
-   * Saves data to storage.
-   * @param {Object} data - The data to store.
-   */
-  const setStore = (data) => {
-    storage.setItem(namespace, JSON.stringify(data));
-  };
-  
+
+  const storageAvailable = testStorage(storage, '__storage_test__');
+  const { getStore, setStore, clearStore } = createStorageAccessors({
+    storage,
+    storageAvailable,
+    namespace,
+    fallbackMap: memoryStorageFallback,
+    warnPrefix: '[createNSStore]',
+  });
+
   return {
+    namespace,
+    storage,
+
     /**
      * Gets a value from storage.
      * @param {string} key - The key to get.
@@ -52,9 +48,19 @@ const createNSStore = (options = {}) => {
      */
     getItem: (key) => {
       const store = getStore();
-      return key in store ? store[key] : null;
+      return (key in store && store[key] !== undefined) ? store[key] : null;
     },
-    
+
+    /**
+     * Checks if a key exists in storage.
+     * @param {string} key - The key to check.
+     * @returns {boolean} True if the key exists.
+     */
+    hasItem: (key) => {
+      const store = getStore();
+      return key in store;
+    },
+
     /**
      * Sets a value in storage.
      * @param {string} key - The key to set.
@@ -65,7 +71,7 @@ const createNSStore = (options = {}) => {
       store[key] = value;
       setStore(store);
     },
-    
+
     /**
      * Removes a value from storage.
      * @param {string} key - The key to remove.
@@ -77,22 +83,35 @@ const createNSStore = (options = {}) => {
         setStore(store);
       }
     },
-    
+
     /**
      * Clears all data in the namespace.
      */
     clear: () => {
-      storage.removeItem(namespace);
+      clearStore();
     },
-    
+
     /**
      * Gets all stored data.
      * @returns {Object} All stored key-value pairs.
      */
     getAll: () => {
       return { ...getStore() };
+    },
+
+    /**
+     * Returns an array of all keys stored in this namespace.
+     * @returns {string[]}
+     */
+    keys: () => {
+      return Object.keys(getStore());
     }
   };
 };
 
-export { testStorage, createNSStore }
+if (typeof window !== 'undefined') {
+  window.createNSStore = createNSStore;
+  window.testStorage = testStorage;
+}
+
+export { testStorage, createNSStore };

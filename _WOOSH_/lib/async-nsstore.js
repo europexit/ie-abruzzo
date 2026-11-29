@@ -1,37 +1,39 @@
 /**
+ * @file async-nsstore.js
+ * @description Creates a namespaced, encapsulated key-value storage interface with Web Locks,
+ * shared read locks, exclusive write locks, atomic updates, timeouts, and automatic retries.
+ * Prevents storage namespace pollution and race conditions across multiple tabs and asynchronous operations.
+ *
+ * @license AGPL-3.0-only
+ */
+
+import { testStorage, createStorageAccessors } from "./utils.js";
+
+/**
+ * In-memory fallback map if Web Storage is disabled, restricted, or throws.
+ */
+const memoryStorageFallback = new Map();
+
+/**
  * Creates a namespaced storage interface with Web Locks, timeouts, and automatic retries.
  * @param {Object} options - Configuration options.
  * @param {Storage} [options.storage] - The storage to use (localStorage, sessionStorage, etc.).
- * @param {string} [options.namespace] - The namespace to use for storage keys.
+ * @param {string} [options.namespace='nsstore'] - The namespace to use for storage keys.
  * @param {number} [options.timeout=2000] - Timeout in milliseconds for a single lock attempt.
  * @param {number} [options.retries=3] - Number of retry attempts before throwing an error.
  * @param {number} [options.retryDelay=200] - Delay in milliseconds between retry attempts.
  * @returns {Object} The storage interface with lock, timeout, and retry protection.
- * @example
- * // Quick check with 0 retries (fail immediately if lock isn't granted in 300ms)
- * const quickData = await store.getItem('session_token', { 
- *   timeout: 300, 
- *   retries: 0 
- * });
- * // Patient update for critical data with aggressive retries
- * await store.update((data) => {
- *   data.syncCount = (data.syncCount || 0) + 1;
- *   return data;
- * }, { 
- *   timeout: 2000, 
- *   retries: 5, 
- *   retryDelay: 300 
- * });
-*/
+ */
 const createNSStore = (options = {}) => {
   const {
-    storage = sessionStorage,
+    storage = (typeof sessionStorage !== 'undefined' ? sessionStorage : null),
     namespace = 'nsstore',
     timeout = 2000,
     retries = 3,
     retryDelay = 200
   } = options;
 
+  const storageAvailable = testStorage(storage, '__storage_test_async__');
   const lockName = `lock:${namespace}`;
 
   /**
@@ -44,6 +46,10 @@ const createNSStore = (options = {}) => {
    * Attempts to acquire a single lock with an AbortSignal timeout.
    */
   const acquireLockOnce = async (callback, lockOptions, opTimeout) => {
+    if (typeof navigator === 'undefined' || !navigator.locks) {
+      return await callback();
+    }
+
     if (opTimeout <= 0) {
       return await navigator.locks.request(lockName, lockOptions, async () => {
         return await callback();
@@ -73,7 +79,7 @@ const createNSStore = (options = {}) => {
    * Wraps lock acquisition in a retry loop.
    */
   const withLock = async (callback, lockOptions = {}, config = {}) => {
-    if (!('locks' in navigator)) {
+    if (typeof navigator === 'undefined' || !('locks' in navigator)) {
       return await callback();
     }
 
@@ -91,7 +97,6 @@ const createNSStore = (options = {}) => {
 
         // If it was a timeout/AbortError and we still have attempts left, retry after delay
         if (err.name === 'AbortError' && attempt <= maxRetries) {
-          // Optional: Apply jittered backoff delay (delay * attempt)
           const backoff = delay * attempt + Math.random() * 50;
           await sleep(backoff);
           continue;
@@ -100,7 +105,7 @@ const createNSStore = (options = {}) => {
         // If max retries reached or error was unhandled (non-timeout), rethrow formatted error
         if (err.name === 'AbortError') {
           throw new Error(
-            `[createNSStore] Failed to acquire lock for namespace "${namespace}" after ${attempt} attempts (timeout: ${opTimeout}ms each).`
+            `[async createNSStore] Failed to acquire lock for namespace "${namespace}" after ${attempt} attempts (timeout: ${opTimeout}ms each).`
           );
         }
         throw err;
@@ -108,16 +113,18 @@ const createNSStore = (options = {}) => {
     }
   };
 
-  const getStore = () => {
-    const data = storage.getItem(namespace);
-    return data ? JSON.parse(data) : {};
-  };
-
-  const setStore = (data) => {
-    storage.setItem(namespace, JSON.stringify(data));
-  };
+  const { getStore, setStore, clearStore } = createStorageAccessors({
+    storage,
+    storageAvailable,
+    namespace,
+    fallbackMap: memoryStorageFallback,
+    warnPrefix: '[async createNSStore]',
+  });
 
   return {
+    namespace,
+    storage,
+
     /**
      * Gets a value from storage using a shared lock.
      * @param {string} key - The key to get.
@@ -127,7 +134,23 @@ const createNSStore = (options = {}) => {
       return withLock(
         () => {
           const store = getStore();
-          return key in store ? store[key] : null;
+          return (key in store && store[key] !== undefined) ? store[key] : null;
+        },
+        { mode: 'shared' },
+        retryConfig
+      );
+    },
+
+    /**
+     * Checks if a key exists in storage using a shared lock.
+     * @param {string} key - The key to check.
+     * @param {Object} [retryConfig] - Custom { timeout, retries, retryDelay } override.
+     */
+    hasItem: async (key, retryConfig) => {
+      return withLock(
+        () => {
+          const store = getStore();
+          return key in store;
         },
         { mode: 'shared' },
         retryConfig
@@ -178,7 +201,7 @@ const createNSStore = (options = {}) => {
     clear: async (retryConfig) => {
       return withLock(
         async () => {
-          storage.removeItem(namespace);
+          clearStore();
         },
         {},
         retryConfig
@@ -193,6 +216,20 @@ const createNSStore = (options = {}) => {
       return withLock(
         () => {
           return { ...getStore() };
+        },
+        { mode: 'shared' },
+        retryConfig
+      );
+    },
+
+    /**
+     * Returns all keys stored in this namespace.
+     * @param {Object} [retryConfig] - Custom { timeout, retries, retryDelay } override.
+     */
+    keys: async (retryConfig) => {
+      return withLock(
+        () => {
+          return Object.keys(getStore());
         },
         { mode: 'shared' },
         retryConfig
@@ -219,4 +256,8 @@ const createNSStore = (options = {}) => {
   };
 };
 
-export { createNSStore };
+if (typeof window !== 'undefined') {
+  window.createAsyncNSStore = createNSStore;
+}
+
+export { testStorage, createNSStore };
