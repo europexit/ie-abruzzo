@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Privacy Policy - WOOSH CMS</title>
+    <meta name="description" content="Client-side privacy model of WOOSH CMS.">
+    <link rel="canonical" href="http://localhost:3000/_WOOSH_/site/privacy.html">
+    <link rel="up" href="/" title="Home">
+    <link rel="icon" type="image/x-icon" href="/favicon.ico">
+    <link rel="icon" type="image/svg+xml" href="/favicon.ico">
+    <meta name="color-scheme" content="light dark">
+    <script>
+        try {
+            const store = JSON.parse(localStorage.getItem("site-theme") || "{}");
+            const t = store.theme || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+            if (t) document.documentElement.dataset.theme = t;
+        } catch(e) {}
+    </script>
+    <link rel="stylesheet" href="/_WOOSH_/site/blank/style.css">
+    <script type="module" src="/_WOOSH_/woosh.js"></script>
+</head>
+<body>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+    <header>
+        <a href="/_WOOSH_/site/index.html" class="logo" aria-label="WOOSH CMS Home"><img src="/_WOOSH_/site/blank/logo.svg" alt="Woosh Logo"></a>
+        <input class="menu-btn" type="checkbox" id="menu-btn">
+        <label class="menu-icon" for="menu-btn" aria-label="Toggle navigation menu"><span></span></label>
+        <nav>
+            <include-html src="/_WOOSH_/site/assets/nav.html" shadow="none"></include-html>
+            <noscript><a href="/_WOOSH_/sitemap.html">Static Navigation Map</a></noscript>
+        </nav>
+    </header>
+    <main id="main-content">
+        <section class="hero-section"><auto-page-title></auto-page-title></section>
+        <div class="content-layout">
+            <article>
+                <p><auto-breadcrumbs root-label="Home"></auto-breadcrumbs></p>
+                <block-editor id="woosh-editable-content">
+                    <h2>Client-Side Privacy Model</h2>
+                    <p>
+                        WOOSH CMS operates without a backend database, tracking cookies, or telemetry endpoints. Standard visitors receive static files and client-side Web Components without authoring UI loaded.
+                    </p>
+                    <p>
+                        When you enable Edit Mode in <code>/_WOOSH_/CMS/config.html</code>, undo history, version snapshots, theme preference, and optional directory handles are stored strictly inside your own browser (<code>localStorage</code>, <code>sessionStorage</code>, and IndexedDB <code>woosh-fs-db</code>) or written directly to the local directory you explicitly select via the File System Access API.
+                    </p>
+                </block-editor>
+            </article>
+            <include-html src="/_WOOSH_/site/assets/sidebar.html" shadow="none"></include-html>
+        </div>
+    </main>
+    <footer><include-html src="/_WOOSH_/site/assets/footer.html"></include-html></footer>
+    <seo-auditor></seo-auditor>
+</body>
+</html>

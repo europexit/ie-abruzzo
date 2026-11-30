@@ -1,0 +1,6627 @@
+{
+  "version": 1,
+  "url": "/docs/manual.html",
+  "title": "User Manual - WOOSH CMS",
+  "description": "Complete user manual for configuring, editing HTML/Markdown blocks, managing forms, auditing SEO, and publishing pages in WOOSH CMS.",
+  "lang": "en",
+  "lastmod": "2026-11-30T13:43:04.191Z",
+  "sections": [
+    {
+      "id": "section-1",
+      "heading": "1. Installation, Serving & Initial Setup",
+      "text": "Woosh requires no build step, no external packages, and no npm install. All Web Components, libraries, fonts, icons, and the built-in Node.js server live inside the self-contained _WOOSH_/ directory. Install onto any target site: Copy the _WOOSH_/ directory into the root folder of your website, and ",
+      "anchor": "#main-content"
+    },
+    {
+      "id": "section-2",
+      "heading": "2. The WOOSH Floating Toolbar",
+      "text": "When Edit Mode is enabled, a draggable floating bar appears at the bottom/corner of each page: Control Shortcut Action Edit Ctrl/Cmd+E Toggles inline block editing on #woosh-editable-content and activates editable mode on <form-editor>. Import — Loads a local .html/.htm file, strips LibreOffice/MS O",
+      "anchor": "#main-content"
+    },
+    {
+      "id": "section-3",
+      "heading": "3. Editing HTML & Markdown Blocks (<block-editor>)",
+      "text": "Click Edit in the toolbar (Ctrl+E), then click any block inside <block-editor id=\"woosh-editable-content\">. Use the floating block textarea to edit raw HTML directly, or click MD to toggle bidirectional CommonMark Markdown editing (powered by markdown.js). Press Ctrl+Enter (or Enter in single-line H",
+      "anchor": "#main-content"
+    },
+    {
+      "id": "section-4",
+      "heading": "4. Managing Forms (<form-editor>)",
+      "text": "Any <form> anywhere in the HTML document (inside or outside <block-editor>) becomes discoverable by adding the data-woosh-form attribute: <form data-woosh-form action=\"/submit\" method=\"post\"> <label>Email <input type=\"email\" name=\"email\" required></label> <button type=\"submit\">Send</button> </form> ",
+      "anchor": "#main-content"
+    },
+    {
+      "id": "section-5",
+      "heading": "5. SEO Auditing & Sitemap Maintenance",
+      "text": "SEO Auditor: When Edit Mode is active (or <seo-auditor enabled> is present), click the SEO audit button to inspect title length, meta description, canonical tag, Open Graph, headings hierarchy, image alt attributes, and JSON-LD completeness. Sitemap Re-arranger: Open Sitemap to organize folder trees",
+      "anchor": "#main-content"
+    },
+    {
+      "id": "save-workflow-integration",
+      "heading": "6. Extending Woosh with Custom JavaScript Events (Add-Ons & Save Workflow)",
+      "text": "Standard DOM CustomEvents are the primary, recommended way to build add-ons, custom validators, HTML post-processors, and companion artifact generators in Woosh. Rather than maintaining a custom plugin registry or editing core files inside CMS/engine/WooshEngine.js, Woosh dispatches cheap, bubbling,",
+      "anchor": "#save-workflow-integration"
+    },
+    {
+      "id": "section-7",
+      "heading": "How the Event Extension & Barrier Model Works",
+      "text": "Zero-Coupling Listeners: Load add-on scripts via <script type=\"module\"> and subscribe with document.addEventListener(\"woosh:...\", handler) or window.addEventListener(...). Cancellable Guards (e.preventDefault()): All woosh:before-* events and woosh:serialized are created with cancelable: true. Calli",
+      "anchor": "#main-content"
+    },
+    {
+      "id": "section-8",
+      "heading": "Inspecting the Orig Flag (<html data-woosh-orig>)",
+      "text": "External components often render rich DOM (charts, diagrams, syntax highlighting, math) that should remain unexpanded source tags when preserving authoring templates (Orig = true), or be pre-rendered into static HTML when exporting (Orig = false). While Edit Mode is active, <woosh-ui> keeps the root",
+      "anchor": "#main-content"
+    },
+    {
+      "id": "section-9",
+      "heading": "Save & Publish Execution Pipeline Order",
+      "text": "Barrier Pre-Arming & Pre-Action Guard: Arms all matching completion-event barriers from the Lifecycle Registry before firing woosh:before-save or woosh:before-publish (preventing fast-response races), then awaits all barriers, handlers, and waitUntil() promises. Conflict Check & Draft Updates: Check",
+      "anchor": "#main-content"
+    },
+    {
+      "id": "section-10",
+      "heading": "Add-On Lifecycle Events Reference",
+      "text": "All CMS lifecycle events below are dispatched on document with { bubbles: true, composed: true } and include wooshUi plus waitUntil(promise) (where async completion applies) inside event.detail.",
+      "anchor": "#main-content"
+    },
+    {
+      "id": "section-11",
+      "heading": "Example 1: Race-Safe Companion Script Invoked by register.js",
+      "text": "When an external Web Component takes time to render asynchronously (or already has its own completion event such as diagram:rendered), register a companion hook in a module under /_WOOSH_/plugins/woosh/ (imported automatically by /_WOOSH_/plugins/register.js). Woosh arms the completion-event barrier",
+      "anchor": "#main-content"
+    },
+    {
+      "id": "section-12",
+      "heading": "Example 2: Ad-Hoc Event Add-On (Validate, Transform & Companion File)",
+      "text": "Load this script on your site (for example inside /assets/addons.js) to enforce pre-save rules, check data-woosh-orig, stamp serialized HTML, and write a companion JSON file alongside the page whenever direct folder access is active: import { saveFileSmart } from \"/_WOOSH_/lib/fileIO.js\"; // 1. Pre-",
+      "anchor": "#main-content"
+    },
+    {
+      "id": "section-13",
+      "heading": "Example 3: Reacting to Orig Toggle, Metadata Events & Programmatic Saves",
+      "text": "External scripts can observe live data-woosh-orig changes, track metadata updates, or trigger saves directly through the toolbar element: // Watch live Orig flag changes on <html data-woosh-orig=\"true|false\"> const origObserver = new MutationObserver(() => { const isOrig = document.documentElement.d",
+      "anchor": "#main-content"
+    },
+    {
+      "id": "skipping-unused-components",
+      "heading": "7. Skipping Unused Components",
+      "text": "Every built-site Web Component plugin is imported centrally in /_WOOSH_/plugins/register.js. If your website does not use components such as <page-mesh-search>, <slide-show>, or <social-share-buttons>, comment out their imports in register.js (or load individual component scripts directly on public ",
+      "anchor": "#skipping-unused-components"
+    }
+  ],
+  "terms": {
+    "user": {
+      "tf": 4,
+      "headings": [
+        "User Manual - WOOSH CMS"
+      ],
+      "positions": [
+        0,
+        5,
+        24,
+        1275
+      ]
+    },
+    "manual": {
+      "tf": 4,
+      "headings": [
+        "User Manual - WOOSH CMS"
+      ],
+      "positions": [
+        1,
+        6,
+        25,
+        1588
+      ]
+    },
+    "woosh": {
+      "tf": 40,
+      "headings": [
+        "User Manual - WOOSH CMS",
+        "2. The WOOSH Floating Toolbar",
+        "6. Extending Woosh with Custom JavaScript Events (Add-Ons & Save Workflow)",
+        "Inspecting the Orig Flag (<html data-woosh-orig>)"
+      ],
+      "positions": [
+        2,
+        18,
+        58,
+        181,
+        193,
+        202,
+        266,
+        289,
+        369,
+        435,
+        481,
+        567,
+        572,
+        608,
+        731,
+        756,
+        769,
+        819,
+        839,
+        939,
+        959,
+        991,
+        1015,
+        1026,
+        1084,
+        1381,
+        1557,
+        1560,
+        1564,
+        1672,
+        1678,
+        1687,
+        1693,
+        1888,
+        1924,
+        2064,
+        2084,
+        2102,
+        2130,
+        2174
+      ]
+    },
+    "cm": {
+      "tf": 10,
+      "headings": [
+        "User Manual - WOOSH CMS"
+      ],
+      "positions": [
+        3,
+        19,
+        174,
+        185,
+        251,
+        258,
+        766,
+        797,
+        1037,
+        1175
+      ]
+    },
+    "complet": {
+      "tf": 13,
+      "headings": [],
+      "positions": [
+        4,
+        699,
+        820,
+        880,
+        928,
+        1052,
+        1190,
+        1257,
+        1637,
+        1663,
+        1680,
+        1744,
+        1808
+      ]
+    },
+    "configur": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        7,
+        236
+      ]
+    },
+    "edit": {
+      "tf": 28,
+      "headings": [
+        "3. Editing HTML & Markdown Blocks (<block-editor>)"
+      ],
+      "positions": [
+        8,
+        51,
+        178,
+        269,
+        282,
+        288,
+        290,
+        293,
+        366,
+        383,
+        465,
+        472,
+        482,
+        488,
+        498,
+        523,
+        537,
+        617,
+        635,
+        646,
+        658,
+        672,
+        762,
+        988,
+        1388,
+        1400,
+        1402,
+        1925
+      ]
+    },
+    "html": {
+      "tf": 36,
+      "headings": [
+        "3. Editing HTML & Markdown Blocks (<block-editor>)",
+        "Inspecting the Orig Flag (<html data-woosh-orig>)"
+      ],
+      "positions": [
+        9,
+        98,
+        300,
+        345,
+        410,
+        420,
+        466,
+        490,
+        507,
+        524,
+        557,
+        633,
+        726,
+        750,
+        870,
+        957,
+        984,
+        1091,
+        1110,
+        1247,
+        1263,
+        1319,
+        1348,
+        1356,
+        1433,
+        1437,
+        1454,
+        1460,
+        1472,
+        1499,
+        1735,
+        1892,
+        1942,
+        2100,
+        2123,
+        2148
+      ]
+    },
+    "markdown": {
+      "tf": 3,
+      "headings": [
+        "3. Editing HTML & Markdown Blocks (<block-editor>)"
+      ],
+      "positions": [
+        10,
+        467,
+        497
+      ]
+    },
+    "block": {
+      "tf": 22,
+      "headings": [
+        "3. Editing HTML & Markdown Blocks (<block-editor>)"
+      ],
+      "positions": [
+        11,
+        287,
+        468,
+        469,
+        476,
+        478,
+        486,
+        514,
+        527,
+        532,
+        544,
+        547,
+        561,
+        614,
+        618,
+        634,
+        921,
+        945,
+        1156,
+        1399,
+        1438,
+        1862
+      ]
+    },
+    "manag": {
+      "tf": 2,
+      "headings": [
+        "4. Managing Forms (<form-editor>)"
+      ],
+      "positions": [
+        12,
+        551
+      ]
+    },
+    "form": {
+      "tf": 35,
+      "headings": [
+        "4. Managing Forms (<form-editor>)"
+      ],
+      "positions": [
+        13,
+        295,
+        360,
+        362,
+        367,
+        370,
+        552,
+        553,
+        555,
+        568,
+        570,
+        573,
+        592,
+        595,
+        597,
+        602,
+        605,
+        609,
+        613,
+        616,
+        621,
+        625,
+        629,
+        640,
+        643,
+        663,
+        1545,
+        1553,
+        1556,
+        1558,
+        1561,
+        1565,
+        1568,
+        1572,
+        1580
+      ]
+    },
+    "audit": {
+      "tf": 3,
+      "headings": [
+        "5. SEO Auditing & Sitemap Maintenance"
+      ],
+      "positions": [
+        14,
+        667,
+        681
+      ]
+    },
+    "seo": {
+      "tf": 8,
+      "headings": [
+        "5. SEO Auditing & Sitemap Maintenance"
+      ],
+      "positions": [
+        15,
+        316,
+        666,
+        670,
+        675,
+        680,
+        1425,
+        2136
+      ]
+    },
+    "publish": {
+      "tf": 19,
+      "headings": [
+        "Save & Publish Execution Pipeline Order"
+      ],
+      "positions": [
+        16,
+        429,
+        441,
+        1040,
+        1061,
+        1080,
+        1086,
+        1137,
+        1148,
+        1196,
+        1231,
+        1241,
+        1283,
+        1285,
+        1302,
+        1306,
+        1722,
+        1788,
+        2027
+      ]
+    },
+    "page": {
+      "tf": 42,
+      "headings": [],
+      "positions": [
+        17,
+        53,
+        99,
+        102,
+        151,
+        154,
+        182,
+        278,
+        311,
+        314,
+        338,
+        373,
+        385,
+        431,
+        449,
+        456,
+        603,
+        709,
+        715,
+        719,
+        787,
+        1234,
+        1244,
+        1287,
+        1310,
+        1368,
+        1410,
+        1423,
+        1466,
+        1469,
+        1487,
+        1490,
+        1505,
+        1630,
+        1642,
+        1797,
+        1898,
+        1935,
+        2134,
+        2161,
+        2194,
+        2211
+      ]
+    },
+    "doc": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        20
+      ]
+    },
+    "hub": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        21
+      ]
+    },
+    "gener": {
+      "tf": 7,
+      "headings": [],
+      "positions": [
+        22,
+        755,
+        816,
+        1133,
+        1352,
+        1628,
+        2156
+      ]
+    },
+    "design": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        23
+      ]
+    },
+    "compon": {
+      "tf": 22,
+      "headings": [
+        "7. Skipping Unused Components"
+      ],
+      "positions": [
+        26,
+        67,
+        402,
+        801,
+        812,
+        817,
+        900,
+        936,
+        962,
+        1157,
+        1535,
+        1541,
+        1657,
+        1684,
+        1710,
+        1854,
+        2179,
+        2184,
+        2193,
+        2207,
+        2216,
+        2219
+      ]
+    },
+    "refer": {
+      "tf": 4,
+      "headings": [
+        "Add-On Lifecycle Events Reference"
+      ],
+      "positions": [
+        27,
+        813,
+        1174,
+        2217
+      ]
+    },
+    "safeti": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        28
+      ]
+    },
+    "remind": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        29
+      ]
+    },
+    "alpha": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        30
+      ]
+    },
+    "softwar": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        31
+      ]
+    },
+    "direct": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        32,
+        1900,
+        2029
+      ]
+    },
+    "disk": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        33,
+        227,
+        729,
+        1106,
+        1944
+      ]
+    },
+    "write": {
+      "tf": 12,
+      "headings": [],
+      "positions": [
+        34,
+        195,
+        225,
+        418,
+        1109,
+        1126,
+        1355,
+        1507,
+        1893,
+        1972,
+        2037,
+        2067
+      ]
+    },
+    "via": {
+      "tf": 8,
+      "headings": [],
+      "positions": [
+        35,
+        308,
+        641,
+        833,
+        889,
+        906,
+        1111,
+        1619
+      ]
+    },
+    "file": {
+      "tf": 18,
+      "headings": [
+        "Example 2: Ad-Hoc Event Add-On (Validate, Transform & Companion File)"
+      ],
+      "positions": [
+        36,
+        42,
+        302,
+        346,
+        428,
+        462,
+        727,
+        764,
+        856,
+        1343,
+        1443,
+        1459,
+        1524,
+        1874,
+        1896,
+        1974,
+        2005,
+        2052
+      ]
+    },
+    "system": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        37
+      ]
+    },
+    "access": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        38,
+        1902,
+        2031
+      ]
+    },
+    "api": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        39
+      ]
+    },
+    "overwrit": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        40
+      ]
+    },
+    "exist": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        41
+      ]
+    },
+    "connect": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        43,
+        2043
+      ]
+    },
+    "folder": {
+      "tf": 9,
+      "headings": [],
+      "positions": [
+        44,
+        49,
+        88,
+        146,
+        339,
+        459,
+        706,
+        1901,
+        2030
+      ]
+    },
+    "alwai": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        45,
+        1790,
+        1801,
+        2054
+      ]
+    },
+    "keep": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        46,
+        261,
+        399,
+        631,
+        993
+      ]
+    },
+    "git": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        47,
+        131
+      ]
+    },
+    "commit": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        48,
+        509,
+        1142
+      ]
+    },
+    "backup": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        50
+      ]
+    },
+    "live": {
+      "tf": 6,
+      "headings": [],
+      "positions": [
+        52,
+        74,
+        329,
+        1001,
+        2082,
+        2096
+      ]
+    },
+    "instal": {
+      "tf": 3,
+      "headings": [
+        "1. Installation, Serving & Initial Setup"
+      ],
+      "positions": [
+        54,
+        65,
+        80
+      ]
+    },
+    "serv": {
+      "tf": 2,
+      "headings": [
+        "1. Installation, Serving & Initial Setup"
+      ],
+      "positions": [
+        55,
+        145
+      ]
+    },
+    "initi": {
+      "tf": 2,
+      "headings": [
+        "1. Installation, Serving & Initial Setup"
+      ],
+      "positions": [
+        56,
+        1384
+      ]
+    },
+    "setup": {
+      "tf": 1,
+      "headings": [
+        "1. Installation, Serving & Initial Setup"
+      ],
+      "positions": [
+        57
+      ]
+    },
+    "requir": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        59,
+        585,
+        1915
+      ]
+    },
+    "build": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        60,
+        745,
+        1229
+      ]
+    },
+    "step": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        61,
+        378
+      ]
+    },
+    "extern": {
+      "tf": 8,
+      "headings": [],
+      "positions": [
+        62,
+        895,
+        961,
+        1655,
+        1705,
+        1708,
+        1726,
+        2079
+      ]
+    },
+    "packag": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        63
+      ]
+    },
+    "npm": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        64
+      ]
+    },
+    "web": {
+      "tf": 8,
+      "headings": [],
+      "positions": [
+        66,
+        107,
+        401,
+        899,
+        1656,
+        1709,
+        2183,
+        2215
+      ]
+    },
+    "librari": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        68
+      ]
+    },
+    "font": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        69
+      ]
+    },
+    "icon": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        70
+      ]
+    },
+    "built": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        71,
+        112,
+        262,
+        785,
+        2181
+      ]
+    },
+    "node.j": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        72
+      ]
+    },
+    "server": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        73,
+        108,
+        116
+      ]
+    },
+    "insid": {
+      "tf": 11,
+      "headings": [],
+      "positions": [
+        75,
+        163,
+        477,
+        539,
+        559,
+        615,
+        765,
+        1192,
+        1690,
+        1879,
+        2060
+      ]
+    },
+    "self": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        76
+      ]
+    },
+    "contain": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        77,
+        534,
+        550,
+        1035
+      ]
+    },
+    "_woosh_": {
+      "tf": 22,
+      "headings": [],
+      "positions": [
+        78,
+        85,
+        95,
+        103,
+        119,
+        164,
+        173,
+        238,
+        250,
+        252,
+        254,
+        423,
+        802,
+        912,
+        917,
+        1127,
+        1670,
+        1675,
+        1691,
+        1696,
+        1906,
+        2188
+      ]
+    },
+    "directori": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        79,
+        86,
+        220,
+        2044
+      ]
+    },
+    "onto": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        81
+      ]
+    },
+    "target": {
+      "tf": 6,
+      "headings": [],
+      "positions": [
+        82,
+        610,
+        1461,
+        1555,
+        1817,
+        1818
+      ]
+    },
+    "site": {
+      "tf": 11,
+      "headings": [],
+      "positions": [
+        83,
+        104,
+        121,
+        222,
+        229,
+        245,
+        263,
+        1704,
+        1877,
+        2182,
+        2220
+      ]
+    },
+    "copi": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        84,
+        100,
+        528,
+        1510
+      ]
+    },
+    "root": {
+      "tf": 6,
+      "headings": [],
+      "positions": [
+        87,
+        122,
+        125,
+        197,
+        223,
+        994
+      ]
+    },
+    "websit": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        89,
+        2191
+      ]
+    },
+    "includ": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        90,
+        1184
+      ]
+    },
+    "script": {
+      "tf": 9,
+      "headings": [
+        "Example 1: Race-Safe Companion Script Invoked by register.js"
+      ],
+      "positions": [
+        91,
+        97,
+        832,
+        834,
+        911,
+        1652,
+        1876,
+        2080,
+        2208
+      ]
+    },
+    "type": {
+      "tf": 6,
+      "headings": [],
+      "positions": [
+        92,
+        321,
+        581,
+        588,
+        835,
+        1764
+      ]
+    },
+    "modul": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        93,
+        259,
+        836,
+        1669,
+        1711
+      ]
+    },
+    "src": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        94
+      ]
+    },
+    "woosh.j": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        96,
+        253,
+        2213
+      ]
+    },
+    "starter": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        101
+      ]
+    },
+    "blank": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        105
+      ]
+    },
+    "start": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        106,
+        1209,
+        1284,
+        1326
+      ]
+    },
+    "pick": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        109
+      ]
+    },
+    "either": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        110
+      ]
+    },
+    "option": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        111,
+        160,
+        187,
+        1763,
+        1845
+      ]
+    },
+    "zero": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        113,
+        805,
+        827,
+        1036
+      ]
+    },
+    "depend": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        114,
+        2223
+      ]
+    },
+    "node": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        115,
+        118
+      ]
+    },
+    "run": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        117,
+        931,
+        1094,
+        1124,
+        1832
+      ]
+    },
+    "server.j": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        120,
+        255
+      ]
+    },
+    "support": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        123,
+        1646
+      ]
+    },
+    "port": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        124
+      ]
+    },
+    "also": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        126,
+        776
+      ]
+    },
+    "enabl": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        127,
+        177,
+        271,
+        677
+      ]
+    },
+    "local": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        128,
+        188,
+        218,
+        299
+      ]
+    },
+    "cf": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        129
+      ]
+    },
+    "worker": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        130,
+        132,
+        139,
+        200,
+        208
+      ]
+    },
+    "test": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        133,
+        359
+      ]
+    },
+    "sandbox": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        134
+      ]
+    },
+    "automat": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        135,
+        260,
+        1674
+      ]
+    },
+    "asset": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        136,
+        1880
+      ]
+    },
+    "discoveri": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        137
+      ]
+    },
+    "servic": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        138,
+        199,
+        207
+      ]
+    },
+    "precach": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        140,
+        168
+      ]
+    },
+    "plain": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        141
+      ]
+    },
+    "static": {
+      "tf": 12,
+      "headings": [],
+      "positions": [
+        142,
+        159,
+        170,
+        244,
+        409,
+        983,
+        1021,
+        1033,
+        1715,
+        1734,
+        1749,
+        2122
+      ]
+    },
+    "http": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        143,
+        205
+      ]
+    },
+    "host": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        144,
+        171,
+        211
+      ]
+    },
+    "nginx": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        147
+      ]
+    },
+    "apach": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        148
+      ]
+    },
+    "caddi": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        149
+      ]
+    },
+    "github": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        150
+      ]
+    },
+    "s3": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        152
+      ]
+    },
+    "cloudflar": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        153
+      ]
+    },
+    "python3": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        155
+      ]
+    },
+    "http.server": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        156
+      ]
+    },
+    "everyth": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        157
+      ]
+    },
+    "work": {
+      "tf": 6,
+      "headings": [
+        "How the Event Extension & Barrier Model Works"
+      ],
+      "positions": [
+        158,
+        265,
+        818,
+        826,
+        953,
+        2059
+      ]
+    },
+    "add": {
+      "tf": 11,
+      "headings": [
+        "6. Extending Woosh with Custom JavaScript Events (Add-Ons & Save Workflow)",
+        "Add-On Lifecycle Events Reference",
+        "Example 2: Ad-Hoc Event Add-On (Validate, Transform & Companion File)"
+      ],
+      "positions": [
+        161,
+        442,
+        543,
+        645,
+        735,
+        746,
+        831,
+        866,
+        1171,
+        1870,
+        2066
+      ]
+    },
+    "manifest.json": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        162,
+        1997,
+        2002
+      ]
+    },
+    "cach": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        165,
+        190
+      ]
+    },
+    "list": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        166,
+        365,
+        1090
+      ]
+    },
+    "startup": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        167
+      ]
+    },
+    "url": {
+      "tf": 7,
+      "headings": [],
+      "positions": [
+        169,
+        350,
+        386,
+        1595,
+        1598,
+        1603,
+        1986
+      ]
+    },
+    "open": {
+      "tf": 11,
+      "headings": [],
+      "positions": [
+        172,
+        313,
+        334,
+        348,
+        596,
+        624,
+        690,
+        703,
+        1552,
+        1563,
+        1578
+      ]
+    },
+    "config.html": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        175
+      ]
+    },
+    "toggl": {
+      "tf": 9,
+      "headings": [
+        "Example 3: Reacting to Orig Toggle, Metadata Events & Programmatic Saves"
+      ],
+      "positions": [
+        176,
+        285,
+        361,
+        494,
+        655,
+        718,
+        1008,
+        1397,
+        2074
+      ]
+    },
+    "mode": {
+      "tf": 9,
+      "headings": [],
+      "positions": [
+        179,
+        270,
+        294,
+        508,
+        673,
+        989,
+        1389,
+        1394,
+        2117
+      ]
+    },
+    "everi": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        180,
+        779,
+        925,
+        2180
+      ]
+    },
+    "load": {
+      "tf": 6,
+      "headings": [],
+      "positions": [
+        183,
+        298,
+        830,
+        1853,
+        1875,
+        2205
+      ]
+    },
+    "float": {
+      "tf": 4,
+      "headings": [
+        "2. The WOOSH Floating Toolbar"
+      ],
+      "positions": [
+        184,
+        267,
+        273,
+        485
+      ]
+    },
+    "toolbar": {
+      "tf": 8,
+      "headings": [
+        "2. The WOOSH Floating Toolbar"
+      ],
+      "positions": [
+        186,
+        268,
+        473,
+        593,
+        1212,
+        1327,
+        1385,
+        2093
+      ]
+    },
+    "preview": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        189,
+        332,
+        352,
+        660,
+        1604
+      ]
+    },
+    "click": {
+      "tf": 12,
+      "headings": [],
+      "positions": [
+        191,
+        216,
+        234,
+        471,
+        475,
+        492,
+        542,
+        594,
+        612,
+        620,
+        679,
+        1420
+      ]
+    },
+    "regener": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        192,
+        422,
+        1123,
+        1313,
+        2153
+      ]
+    },
+    "sw.j": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        194,
+        203
+      ]
+    },
+    "download": {
+      "tf": 15,
+      "headings": [],
+      "positions": [
+        196,
+        415,
+        427,
+        1107,
+        1197,
+        1232,
+        1242,
+        1325,
+        1328,
+        1339,
+        1344,
+        1492,
+        1724,
+        2034,
+        2050
+      ]
+    },
+    "scope": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        198,
+        1793
+      ]
+    },
+    "directli": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        201,
+        491,
+        2092,
+        2209
+      ]
+    },
+    "custom": {
+      "tf": 8,
+      "headings": [
+        "6. Extending Woosh with Custom JavaScript Events (Add-Ons & Save Workflow)"
+      ],
+      "positions": [
+        204,
+        732,
+        748,
+        759,
+        1617,
+        1996,
+        2001,
+        2013
+      ]
+    },
+    "header": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        206
+      ]
+    },
+    "allow": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        209
+      ]
+    },
+    "need": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        210,
+        2221
+      ]
+    },
+    "recommend": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        212,
+        743
+      ]
+    },
+    "chromium": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        213
+      ]
+    },
+    "base": {
+      "tf": 8,
+      "headings": [],
+      "positions": [
+        214,
+        347,
+        349,
+        354,
+        1594,
+        1597,
+        1602,
+        1850
+      ]
+    },
+    "browser": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        215,
+        393,
+        1342,
+        1645,
+        2041
+      ]
+    },
+    "select": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        217,
+        651,
+        1639
+      ]
+    },
+    "master": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        219
+      ]
+    },
+    "choos": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        221
+      ]
+    },
+    "save": {
+      "tf": 42,
+      "headings": [
+        "6. Extending Woosh with Custom JavaScript Events (Add-Ons & Save Workflow)",
+        "Save & Publish Execution Pipeline Order",
+        "Example 3: Reacting to Orig Toggle, Metadata Events & Programmatic Saves"
+      ],
+      "positions": [
+        224,
+        235,
+        388,
+        414,
+        737,
+        782,
+        947,
+        950,
+        1039,
+        1059,
+        1135,
+        1146,
+        1166,
+        1194,
+        1208,
+        1210,
+        1213,
+        1230,
+        1240,
+        1254,
+        1270,
+        1311,
+        1525,
+        1591,
+        1720,
+        1758,
+        1783,
+        1786,
+        1865,
+        1884,
+        1910,
+        1913,
+        1920,
+        1933,
+        1956,
+        1970,
+        2023,
+        2048,
+        2058,
+        2078,
+        2091,
+        2164
+      ]
+    },
+    "straight": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        226
+      ]
+    },
+    "fill": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        228
+      ]
+    },
+    "metadata": {
+      "tf": 5,
+      "headings": [
+        "Example 3: Reacting to Orig Toggle, Metadata Events & Programmatic Saves"
+      ],
+      "positions": [
+        230,
+        315,
+        2075,
+        2088,
+        2144
+      ]
+    },
+    "global": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        231
+      ]
+    },
+    "json": {
+      "tf": 8,
+      "headings": [],
+      "positions": [
+        232,
+        664,
+        697,
+        1643,
+        1895,
+        2004,
+        2008,
+        2009
+      ]
+    },
+    "ld": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        233,
+        698
+      ]
+    },
+    "persist": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        237,
+        872,
+        1108
+      ]
+    },
+    "sitemap.html": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        239,
+        424,
+        1128
+      ]
+    },
+    "product": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        240
+      ]
+    },
+    "harden": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        241
+      ]
+    },
+    "deploi": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        242
+      ]
+    },
+    "read": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        243,
+        656,
+        1000,
+        1685
+      ]
+    },
+    "publicli": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        246
+      ]
+    },
+    "mai": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        247,
+        1819
+      ]
+    },
+    "safe": {
+      "tf": 2,
+      "headings": [
+        "Example 1: Race-Safe Companion Script Invoked by register.js"
+      ],
+      "positions": [
+        248,
+        1650
+      ]
+    },
+    "delet": {
+      "tf": 12,
+      "headings": [],
+      "positions": [
+        249,
+        450,
+        531,
+        649,
+        1235,
+        1245,
+        1370,
+        1503,
+        1506,
+        1521,
+        1522,
+        1948
+      ]
+    },
+    "skip": {
+      "tf": 5,
+      "headings": [
+        "7. Skipping Unused Components"
+      ],
+      "positions": [
+        256,
+        1796,
+        1847,
+        2177,
+        2218
+      ]
+    },
+    "miss": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        257,
+        1917
+      ]
+    },
+    "featur": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        264
+      ]
+    },
+    "draggabl": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        272
+      ]
+    },
+    "bar": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        274,
+        516
+      ]
+    },
+    "appear": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        275
+      ]
+    },
+    "bottom": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        276,
+        549
+      ]
+    },
+    "corner": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        277
+      ]
+    },
+    "control": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        279,
+        711
+      ]
+    },
+    "shortcut": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        280,
+        1387
+      ]
+    },
+    "action": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        281,
+        515,
+        574,
+        1048,
+        1239
+      ]
+    },
+    "ctrl": {
+      "tf": 7,
+      "headings": [],
+      "positions": [
+        283,
+        376,
+        416,
+        474,
+        502,
+        1211,
+        1401
+      ]
+    },
+    "cmd": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        284,
+        377,
+        417
+      ]
+    },
+    "inlin": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        286,
+        1398
+      ]
+    },
+    "content": {
+      "tf": 6,
+      "headings": [],
+      "positions": [
+        291,
+        382,
+        437,
+        483,
+        1916,
+        1926
+      ]
+    },
+    "activ": {
+      "tf": 6,
+      "headings": [],
+      "positions": [
+        292,
+        674,
+        720,
+        990,
+        1120,
+        1903
+      ]
+    },
+    "editor": {
+      "tf": 23,
+      "headings": [
+        "3. Editing HTML & Markdown Blocks (<block-editor>)",
+        "4. Managing Forms (<form-editor>)"
+      ],
+      "positions": [
+        296,
+        336,
+        351,
+        363,
+        470,
+        479,
+        554,
+        562,
+        598,
+        619,
+        622,
+        626,
+        1439,
+        1546,
+        1554,
+        1562,
+        1566,
+        1569,
+        1581,
+        1585,
+        1599,
+        1922,
+        1927
+      ]
+    },
+    "import": {
+      "tf": 13,
+      "headings": [],
+      "positions": [
+        297,
+        809,
+        875,
+        1367,
+        1431,
+        1451,
+        1673,
+        1695,
+        1699,
+        1703,
+        1904,
+        2186,
+        2203
+      ]
+    },
+    "htm": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        301
+      ]
+    },
+    "strip": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        303,
+        1024
+      ]
+    },
+    "libreoffic": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        304
+      ]
+    },
+    "ms": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        305
+      ]
+    },
+    "offic": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        306,
+        1432
+      ]
+    },
+    "clutter": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        307
+      ]
+    },
+    "oocleanup.j": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        309
+      ]
+    },
+    "insert": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        310,
+        545,
+        1436,
+        1455
+      ]
+    },
+    "meta": {
+      "tf": 6,
+      "headings": [],
+      "positions": [
+        312,
+        433,
+        686,
+        1082,
+        1424,
+        2135
+      ]
+    },
+    "overlai": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        317,
+        1386
+      ]
+    },
+    "titl": {
+      "tf": 6,
+      "headings": [],
+      "positions": [
+        318,
+        684,
+        1477,
+        1495,
+        1988,
+        2145
+      ]
+    },
+    "descript": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        319,
+        687,
+        2003
+      ]
+    },
+    "imag": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        320,
+        694
+      ]
+    },
+    "lang": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        322
+      ]
+    },
+    "author": {
+      "tf": 7,
+      "headings": [],
+      "positions": [
+        323,
+        781,
+        951,
+        977,
+        1365,
+        1396,
+        1419
+      ]
+    },
+    "date": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        324,
+        1961,
+        1992
+      ]
+    },
+    "canon": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        325,
+        688
+      ]
+    },
+    "opengraph": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        326
+      ]
+    },
+    "twitter": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        327
+      ]
+    },
+    "rel": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        328
+      ]
+    },
+    "schema.org": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        330
+      ]
+    },
+    "graph": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        331,
+        691
+      ]
+    },
+    "sitemap": {
+      "tf": 16,
+      "headings": [
+        "5. SEO Auditing & Sitemap Maintenance"
+      ],
+      "positions": [
+        333,
+        335,
+        447,
+        463,
+        668,
+        700,
+        704,
+        1077,
+        1121,
+        1312,
+        1357,
+        1582,
+        1584,
+        1589,
+        2150,
+        2158
+      ]
+    },
+    "reorder": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        337,
+        526,
+        648,
+        708
+      ]
+    },
+    "restor": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        340,
+        662
+      ]
+    },
+    "comment": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        341,
+        721,
+        2202
+      ]
+    },
+    "draft": {
+      "tf": 8,
+      "headings": [],
+      "positions": [
+        342,
+        438,
+        455,
+        722,
+        1073,
+        1286,
+        1303,
+        1489
+      ]
+    },
+    "discov": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        343,
+        728
+      ]
+    },
+    "unlist": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        344,
+        725
+      ]
+    },
+    "inject": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        353
+      ]
+    },
+    "href": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        355
+      ]
+    },
+    "tag": {
+      "tf": 6,
+      "headings": [],
+      "positions": [
+        356,
+        403,
+        518,
+        689,
+        975,
+        2120
+      ]
+    },
+    "multi": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        357
+      ]
+    },
+    "environ": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        358
+      ]
+    },
+    "panel": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        364,
+        1576
+      ]
+    },
+    "data": {
+      "tf": 14,
+      "headings": [
+        "Inspecting the Orig Flag (<html data-woosh-orig>)"
+      ],
+      "positions": [
+        368,
+        566,
+        571,
+        607,
+        659,
+        958,
+        1014,
+        1025,
+        1574,
+        1686,
+        1887,
+        2083,
+        2101,
+        2129
+      ]
+    },
+    "element": {
+      "tf": 10,
+      "headings": [],
+      "positions": [
+        371,
+        541,
+        995,
+        1754,
+        1799,
+        1807,
+        1820,
+        1838,
+        1839,
+        2094
+      ]
+    },
+    "anywher": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        372,
+        556
+      ]
+    },
+    "undo": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        374
+      ]
+    },
+    "redo": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        375
+      ]
+    },
+    "backward": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        379
+      ]
+    },
+    "forward": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        380
+      ]
+    },
+    "store": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        381
+      ]
+    },
+    "current": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        384,
+        452,
+        461
+      ]
+    },
+    "snap": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        387
+      ]
+    },
+    "name": {
+      "tf": 8,
+      "headings": [],
+      "positions": [
+        389,
+        434,
+        583,
+        1083,
+        1201,
+        1373,
+        1539,
+        1618
+      ]
+    },
+    "point": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        390
+      ]
+    },
+    "time": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        391,
+        902,
+        999,
+        1160,
+        1659
+      ]
+    },
+    "snapshot": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        392
+      ]
+    },
+    "version": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        394
+      ]
+    },
+    "histori": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        395
+      ]
+    },
+    "orig": {
+      "tf": 19,
+      "headings": [
+        "Inspecting the Orig Flag (<html data-woosh-orig>)",
+        "Example 3: Reacting to Orig Toggle, Metadata Events & Programmatic Saves"
+      ],
+      "positions": [
+        396,
+        955,
+        960,
+        979,
+        986,
+        1016,
+        1027,
+        1031,
+        1688,
+        1736,
+        1841,
+        1889,
+        1958,
+        2073,
+        2085,
+        2097,
+        2103,
+        2115,
+        2131
+      ]
+    },
+    "check": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        397,
+        1072,
+        1075,
+        1886
+      ]
+    },
+    "default": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        398,
+        934,
+        1765
+      ]
+    },
+    "dynam": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        400,
+        712
+      ]
+    },
+    "intact": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        404
+      ]
+    },
+    "uncheck": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        405
+      ]
+    },
+    "export": {
+      "tf": 6,
+      "headings": [],
+      "positions": [
+        406,
+        985,
+        1022,
+        1034,
+        1644,
+        1733
+      ]
+    },
+    "pre": {
+      "tf": 6,
+      "headings": [],
+      "positions": [
+        407,
+        981,
+        1045,
+        1047,
+        1883,
+        1909
+      ]
+    },
+    "render": {
+      "tf": 7,
+      "headings": [],
+      "positions": [
+        408,
+        903,
+        964,
+        982,
+        1660,
+        1716,
+        1730
+      ]
+    },
+    "traffic": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        411
+      ]
+    },
+    "heavi": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        412
+      ]
+    },
+    "section": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        413
+      ]
+    },
+    "clean": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        419,
+        1020,
+        1413,
+        1453
+      ]
+    },
+    "trigger": {
+      "tf": 6,
+      "headings": [],
+      "positions": [
+        421,
+        1341,
+        1683,
+        1741,
+        2090,
+        2163
+      ]
+    },
+    "sitemap.xml": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        425,
+        1129,
+        1358
+      ]
+    },
+    "feed.xml": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        426,
+        1130,
+        1359
+      ]
+    },
+    "shown": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        430
+      ]
+    },
+    "mark": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        432,
+        601,
+        606,
+        639,
+        1456
+      ]
+    },
+    "statu": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        436,
+        440,
+        1085,
+        1288,
+        1304
+      ]
+    },
+    "flip": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        439,
+        1305
+      ]
+    },
+    "link": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        443
+      ]
+    },
+    "parent": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        444,
+        1088,
+        1289,
+        1307
+      ]
+    },
+    "index": {
+      "tf": 7,
+      "headings": [],
+      "positions": [
+        445,
+        713,
+        716,
+        1089,
+        1290,
+        1308,
+        1635
+      ]
+    },
+    "updat": {
+      "tf": 10,
+      "headings": [],
+      "positions": [
+        446,
+        1074,
+        1081,
+        1087,
+        1309,
+        1418,
+        1583,
+        2089,
+        2141,
+        2143
+      ]
+    },
+    "new": {
+      "tf": 8,
+      "headings": [],
+      "positions": [
+        448,
+        454,
+        546,
+        1233,
+        1468,
+        1960,
+        1991,
+        2108
+      ]
+    },
+    "clone": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        451,
+        1028,
+        1471,
+        1488
+      ]
+    },
+    "structur": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        453
+      ]
+    },
+    "sister": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        457,
+        1479
+      ]
+    },
+    "child": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        458,
+        1481
+      ]
+    },
+    "remov": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        460
+      ]
+    },
+    "entri": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        464,
+        723
+      ]
+    },
+    "id": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        480,
+        1713,
+        1767,
+        1776
+      ]
+    },
+    "us": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        484,
+        513,
+        793,
+        915,
+        2192
+      ]
+    },
+    "textarea": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        487,
+        652
+      ]
+    },
+    "raw": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        489,
+        632
+      ]
+    },
+    "md": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        493
+      ]
+    },
+    "bidirect": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        495
+      ]
+    },
+    "commonmark": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        496
+      ]
+    },
+    "power": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        499
+      ]
+    },
+    "markdown.j": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        500
+      ]
+    },
+    "press": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        501
+      ]
+    },
+    "enter": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        503,
+        504,
+        533
+      ]
+    },
+    "singl": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        505
+      ]
+    },
+    "line": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        506
+      ]
+    },
+    "chang": {
+      "tf": 16,
+      "headings": [],
+      "positions": [
+        510,
+        517,
+        1009,
+        1078,
+        1118,
+        1291,
+        1395,
+        1408,
+        1559,
+        1575,
+        1596,
+        1605,
+        1609,
+        1621,
+        2086,
+        2099
+      ]
+    },
+    "esc": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        511
+      ]
+    },
+    "cancel": {
+      "tf": 7,
+      "headings": [],
+      "positions": [
+        512,
+        842,
+        849,
+        1102,
+        1203,
+        1375,
+        1640
+      ]
+    },
+    "h2": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        519
+      ]
+    },
+    "ul": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        520
+      ]
+    },
+    "div": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        521
+      ]
+    },
+    "etc": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        522
+      ]
+    },
+    "attribut": {
+      "tf": 7,
+      "headings": [],
+      "positions": [
+        525,
+        569,
+        696,
+        996,
+        1011,
+        1038,
+        2126
+      ]
+    },
+    "duplic": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        529,
+        647
+      ]
+    },
+    "past": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        530
+      ]
+    },
+    "clickabl": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        535
+      ]
+    },
+    "breadcrumb": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        536
+      ]
+    },
+    "children": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        538
+      ]
+    },
+    "nest": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        540
+      ]
+    },
+    "cursor": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        548
+      ]
+    },
+    "document": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        558,
+        775,
+        1179,
+        1548,
+        1821
+      ]
+    },
+    "outsid": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        560
+      ]
+    },
+    "becom": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        563
+      ]
+    },
+    "discover": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        564
+      ]
+    },
+    "ad": {
+      "tf": 2,
+      "headings": [
+        "Example 2: Ad-Hoc Event Add-On (Validate, Transform & Companion File)"
+      ],
+      "positions": [
+        565,
+        1867
+      ]
+    },
+    "submit": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        575,
+        589
+      ]
+    },
+    "method": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        576
+      ]
+    },
+    "post": {
+      "tf": 7,
+      "headings": [],
+      "positions": [
+        577,
+        751,
+        1134,
+        1136,
+        1141,
+        1969,
+        2057
+      ]
+    },
+    "label": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        578,
+        586
+      ]
+    },
+    "email": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        579,
+        582,
+        584
+      ]
+    },
+    "input": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        580,
+        650
+      ]
+    },
+    "button": {
+      "tf": 7,
+      "headings": [],
+      "positions": [
+        587,
+        591,
+        623,
+        654,
+        682,
+        1403,
+        2201
+      ]
+    },
+    "send": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        590
+      ]
+    },
+    "show": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        599,
+        2198
+      ]
+    },
+    "chooser": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        600
+      ]
+    },
+    "autoselect": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        604
+      ]
+    },
+    "blockeditor": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        611
+      ]
+    },
+    "preselect": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        627
+      ]
+    },
+    "exact": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        628
+      ]
+    },
+    "still": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        630
+      ]
+    },
+    "avail": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        636
+      ]
+    },
+    "capabl": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        637
+      ]
+    },
+    "switch": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        638,
+        1616
+      ]
+    },
+    "selector": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        642,
+        1725,
+        1789,
+        1795
+      ]
+    },
+    "view": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        644
+      ]
+    },
+    "fieldset": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        653
+      ]
+    },
+    "vs": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        657,
+        2032
+      ]
+    },
+    "serial": {
+      "tf": 10,
+      "headings": [],
+      "positions": [
+        661,
+        869,
+        1092,
+        1098,
+        1195,
+        1214,
+        1329,
+        1891,
+        1941,
+        2116
+      ]
+    },
+    "valu": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        665
+      ]
+    },
+    "mainten": {
+      "tf": 1,
+      "headings": [
+        "5. SEO Auditing & Sitemap Maintenance"
+      ],
+      "positions": [
+        669
+      ]
+    },
+    "auditor": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        671,
+        676
+      ]
+    },
+    "present": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        678
+      ]
+    },
+    "inspect": {
+      "tf": 2,
+      "headings": [
+        "Inspecting the Orig Flag (<html data-woosh-orig>)"
+      ],
+      "positions": [
+        683,
+        954
+      ]
+    },
+    "length": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        685,
+        1929
+      ]
+    },
+    "head": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        692
+      ]
+    },
+    "hierarchi": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        693
+      ]
+    },
+    "alt": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        695
+      ]
+    },
+    "re": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        701,
+        1771
+      ]
+    },
+    "arrang": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        702
+      ]
+    },
+    "organ": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        705
+      ]
+    },
+    "tree": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        707
+      ]
+    },
+    "sequenc": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        710
+      ]
+    },
+    "peer": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        714,
+        1480
+      ]
+    },
+    "order": {
+      "tf": 3,
+      "headings": [
+        "Save & Publish Execution Pipeline Order"
+      ],
+      "positions": [
+        717,
+        1043,
+        1590
+      ]
+    },
+    "regist": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        724,
+        886,
+        1666,
+        1772
+      ]
+    },
+    "extend": {
+      "tf": 1,
+      "headings": [
+        "6. Extending Woosh with Custom JavaScript Events (Add-Ons & Save Workflow)"
+      ],
+      "positions": [
+        730
+      ]
+    },
+    "javascript": {
+      "tf": 1,
+      "headings": [
+        "6. Extending Woosh with Custom JavaScript Events (Add-Ons & Save Workflow)"
+      ],
+      "positions": [
+        733
+      ]
+    },
+    "event": {
+      "tf": 23,
+      "headings": [
+        "6. Extending Woosh with Custom JavaScript Events (Add-Ons & Save Workflow)",
+        "How the Event Extension & Barrier Model Works",
+        "Add-On Lifecycle Events Reference",
+        "Example 2: Ad-Hoc Event Add-On (Validate, Transform & Companion File)",
+        "Example 3: Reacting to Orig Toggle, Metadata Events & Programmatic Saves"
+      ],
+      "positions": [
+        734,
+        794,
+        822,
+        846,
+        908,
+        929,
+        1053,
+        1173,
+        1177,
+        1199,
+        1200,
+        1371,
+        1372,
+        1537,
+        1538,
+        1622,
+        1664,
+        1681,
+        1809,
+        1815,
+        1828,
+        1869,
+        2076
+      ]
+    },
+    "on": {
+      "tf": 3,
+      "headings": [
+        "6. Extending Woosh with Custom JavaScript Events (Add-Ons & Save Workflow)"
+      ],
+      "positions": [
+        736,
+        747,
+        867
+      ]
+    },
+    "workflow": {
+      "tf": 1,
+      "headings": [
+        "6. Extending Woosh with Custom JavaScript Events (Add-Ons & Save Workflow)"
+      ],
+      "positions": [
+        738
+      ]
+    },
+    "standard": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        739,
+        1018
+      ]
+    },
+    "dom": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        740,
+        907,
+        966,
+        1029,
+        1732
+      ]
+    },
+    "customev": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        741,
+        774
+      ]
+    },
+    "primari": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        742
+      ]
+    },
+    "wai": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        744
+      ]
+    },
+    "valid": {
+      "tf": 2,
+      "headings": [
+        "Example 2: Ad-Hoc Event Add-On (Validate, Transform & Companion File)"
+      ],
+      "positions": [
+        749,
+        1871
+      ]
+    },
+    "processor": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        752
+      ]
+    },
+    "companion": {
+      "tf": 11,
+      "headings": [
+        "Example 1: Race-Safe Companion Script Invoked by register.js",
+        "Example 2: Ad-Hoc Event Add-On (Validate, Transform & Companion File)"
+      ],
+      "positions": [
+        753,
+        882,
+        910,
+        926,
+        1534,
+        1651,
+        1667,
+        1873,
+        1894,
+        1973,
+        2036
+      ]
+    },
+    "artifact": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        754
+      ]
+    },
+    "rather": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        757
+      ]
+    },
+    "maintain": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        758
+      ]
+    },
+    "plugin": {
+      "tf": 9,
+      "headings": [],
+      "positions": [
+        760,
+        803,
+        913,
+        1671,
+        1676,
+        1692,
+        1697,
+        2185,
+        2189
+      ]
+    },
+    "registri": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        761,
+        1056
+      ]
+    },
+    "core": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        763
+      ]
+    },
+    "engin": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        767
+      ]
+    },
+    "wooshengine.j": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        768
+      ]
+    },
+    "dispatch": {
+      "tf": 8,
+      "headings": [],
+      "positions": [
+        770,
+        1100,
+        1116,
+        1144,
+        1168,
+        1178,
+        1547,
+        1829
+      ]
+    },
+    "cheap": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        771
+      ]
+    },
+    "bubbl": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        772,
+        777,
+        1180
+      ]
+    },
+    "compos": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        773,
+        1182
+      ]
+    },
+    "window": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        778,
+        1822
+      ]
+    },
+    "stage": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        780
+      ]
+    },
+    "pipelin": {
+      "tf": 3,
+      "headings": [
+        "Save & Publish Execution Pipeline Order"
+      ],
+      "positions": [
+        783,
+        1042,
+        1198
+      ]
+    },
+    "even": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        784
+      ]
+    },
+    "extens": {
+      "tf": 2,
+      "headings": [
+        "How the Event Extension & Barrier Model Works"
+      ],
+      "positions": [
+        786,
+        823
+      ]
+    },
+    "mesh": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        788,
+        1631,
+        2195
+      ]
+    },
+    "search": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        789,
+        1632,
+        1634,
+        2196
+      ]
+    },
+    "seoauditor": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        790
+      ]
+    },
+    "seoauditoradapt": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        791
+      ]
+    },
+    "pair": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        792
+      ]
+    },
+    "stai": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        795
+      ]
+    },
+    "decoupl": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        796
+      ]
+    },
+    "shell": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        798
+      ]
+    },
+    "exclud": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        799,
+        1274
+      ]
+    },
+    "adapt": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        800
+      ]
+    },
+    "register.j": {
+      "tf": 7,
+      "headings": [
+        "Example 1: Race-Safe Companion Script Invoked by register.js"
+      ],
+      "positions": [
+        804,
+        914,
+        1654,
+        1677,
+        1698,
+        2190,
+        2204
+      ]
+    },
+    "dead": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        806
+      ]
+    },
+    "hook": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        807,
+        1668,
+        1775,
+        1848
+      ]
+    },
+    "dangl": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        808
+      ]
+    },
+    "remain": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        810,
+        972
+      ]
+    },
+    "see": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        811,
+        2214
+      ]
+    },
+    "split": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        814
+      ]
+    },
+    "convert": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        815
+      ]
+    },
+    "walkthrough": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        821
+      ]
+    },
+    "barrier": {
+      "tf": 12,
+      "headings": [
+        "How the Event Extension & Barrier Model Works"
+      ],
+      "positions": [
+        824,
+        883,
+        930,
+        1044,
+        1054,
+        1067,
+        1099,
+        1138,
+        1143,
+        1682,
+        1717,
+        1833
+      ]
+    },
+    "model": {
+      "tf": 1,
+      "headings": [
+        "How the Event Extension & Barrier Model Works"
+      ],
+      "positions": [
+        825
+      ]
+    },
+    "coupl": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        828
+      ]
+    },
+    "listen": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        829,
+        885
+      ]
+    },
+    "subscrib": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        837
+      ]
+    },
+    "document.addeventlisten": {
+      "tf": 7,
+      "headings": [],
+      "positions": [
+        838,
+        1918,
+        1945,
+        2021,
+        2025,
+        2139,
+        2154
+      ]
+    },
+    "handler": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        840,
+        927,
+        1068,
+        1824
+      ]
+    },
+    "window.addeventlisten": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        841
+      ]
+    },
+    "guard": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        843,
+        1049,
+        1911,
+        2035
+      ]
+    },
+    "e.preventdefault": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        844,
+        852,
+        1930
+      ]
+    },
+    "woosh:befor": {
+      "tf": 15,
+      "headings": [],
+      "positions": [
+        845,
+        874,
+        1058,
+        1060,
+        1207,
+        1282,
+        1324,
+        1430,
+        1464,
+        1502,
+        1719,
+        1721,
+        1723,
+        1782,
+        1919
+      ]
+    },
+    "woosh:seri": {
+      "tf": 6,
+      "headings": [],
+      "positions": [
+        847,
+        862,
+        1101,
+        1225,
+        1784,
+        1946
+      ]
+    },
+    "creat": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        848,
+        1243,
+        1465,
+        1486
+      ]
+    },
+    "true": {
+      "tf": 9,
+      "headings": [],
+      "positions": [
+        850,
+        980,
+        1012,
+        1181,
+        1183,
+        1802,
+        1937,
+        2104,
+        2127
+      ]
+    },
+    "call": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        851
+      ]
+    },
+    "abort": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        853,
+        1912
+      ]
+    },
+    "oper": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        854
+      ]
+    },
+    "cleanli": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        855,
+        1689,
+        1914
+      ]
+    },
+    "written": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        857,
+        1491
+      ]
+    },
+    "modifi": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        858,
+        1940
+      ]
+    },
+    "flight": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        859
+      ]
+    },
+    "output": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        860,
+        1938
+      ]
+    },
+    "transform": {
+      "tf": 4,
+      "headings": [
+        "Example 2: Ad-Hoc Event Add-On (Validate, Transform & Companion File)"
+      ],
+      "positions": [
+        861,
+        1093,
+        1872,
+        1939
+      ]
+    },
+    "pass": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        863,
+        876
+      ]
+    },
+    "e.detail.sethtml": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        864,
+        1963
+      ]
+    },
+    "nexthtml": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        865,
+        878,
+        1250,
+        1447
+      ]
+    },
+    "rewrit": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        868
+      ]
+    },
+    "right": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        871
+      ]
+    },
+    "likewis": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        873
+      ]
+    },
+    "e.detail.setcleanedhtml": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        877
+      ]
+    },
+    "async": {
+      "tf": 10,
+      "headings": [],
+      "positions": [
+        879,
+        1189,
+        1204,
+        1376,
+        1743,
+        1826,
+        1830,
+        1968,
+        1982,
+        2169
+      ]
+    },
+    "e.detail.waituntil": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        881,
+        890,
+        1981,
+        2061
+      ]
+    },
+    "nativ": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        884
+      ]
+    },
+    "promis": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        887,
+        891,
+        1070,
+        1188,
+        2062
+      ]
+    },
+    "synchron": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        888,
+        997
+      ]
+    },
+    "prevent": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        892,
+        1062,
+        2040
+      ]
+    },
+    "race": {
+      "tf": 4,
+      "headings": [
+        "Example 1: Race-Safe Companion Script Invoked by register.js"
+      ],
+      "positions": [
+        893,
+        1065,
+        1649,
+        1746
+      ]
+    },
+    "condit": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        894
+      ]
+    },
+    "unmodifi": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        896
+      ]
+    },
+    "third": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        897
+      ]
+    },
+    "parti": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        898
+      ]
+    },
+    "take": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        901,
+        1658
+      ]
+    },
+    "asynchron": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        904,
+        1661,
+        2056
+      ]
+    },
+    "commun": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        905
+      ]
+    },
+    "invok": {
+      "tf": 2,
+      "headings": [
+        "Example 1: Race-Safe Companion Script Invoked by register.js"
+      ],
+      "positions": [
+        909,
+        1653
+      ]
+    },
+    "registerlifecyclehook": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        916,
+        1700,
+        1712,
+        1762,
+        2063
+      ]
+    },
+    "lib": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        918,
+        1701,
+        1907
+      ]
+    },
+    "lifecycleregistry.j": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        919,
+        1702
+      ]
+    },
+    "non": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        920,
+        944,
+        1155,
+        1861
+      ]
+    },
+    "timeout": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        922,
+        933
+      ]
+    },
+    "error": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        923,
+        1170,
+        1269,
+        1273,
+        1279
+      ]
+    },
+    "resili": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        924
+      ]
+    },
+    "bound": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        932
+      ]
+    },
+    "5000m": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        935
+      ]
+    },
+    "stall": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        937,
+        1761
+      ]
+    },
+    "throw": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        938,
+        1271
+      ]
+    },
+    "log": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        940,
+        1756,
+        1858
+      ]
+    },
+    "warn": {
+      "tf": 6,
+      "headings": [],
+      "positions": [
+        941,
+        1158,
+        1164,
+        1647,
+        1757,
+        1859
+      ]
+    },
+    "consol": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        942
+      ]
+    },
+    "surfac": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        943
+      ]
+    },
+    "notic": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        946,
+        1863
+      ]
+    },
+    "toast": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        948,
+        1153
+      ]
+    },
+    "finish": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        949,
+        1383,
+        2065
+      ]
+    },
+    "rsquo": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        952
+      ]
+    },
+    "flag": {
+      "tf": 2,
+      "headings": [
+        "Inspecting the Orig Flag (<html data-woosh-orig>)"
+      ],
+      "positions": [
+        956,
+        2098
+      ]
+    },
+    "often": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        963
+      ]
+    },
+    "rich": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        965
+      ]
+    },
+    "chart": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        967
+      ]
+    },
+    "diagram": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        968,
+        1706,
+        1714,
+        1727
+      ]
+    },
+    "syntax": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        969
+      ]
+    },
+    "highlight": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        970
+      ]
+    },
+    "math": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        971
+      ]
+    },
+    "unexpand": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        973
+      ]
+    },
+    "sourc": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        974,
+        1540,
+        2119
+      ]
+    },
+    "preserv": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        976
+      ]
+    },
+    "templat": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        978,
+        1228
+      ]
+    },
+    "fals": {
+      "tf": 9,
+      "headings": [],
+      "positions": [
+        987,
+        1006,
+        1032,
+        1737,
+        1739,
+        1792,
+        1953,
+        2105,
+        2113
+      ]
+    },
+    "ui": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        992,
+        1382,
+        2175
+      ]
+    },
+    "real": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        998
+      ]
+    },
+    "state": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        1002,
+        1115,
+        1411,
+        1577
+      ]
+    },
+    "const": {
+      "tf": 9,
+      "headings": [],
+      "positions": [
+        1003,
+        1921,
+        1950,
+        1954,
+        1977,
+        1983,
+        2010,
+        2106,
+        2110
+      ]
+    },
+    "isorig": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        1004,
+        1951,
+        1959,
+        2111,
+        2118
+      ]
+    },
+    "document.documentelement.dataset.wooshorig": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        1005,
+        1738,
+        1952,
+        2112
+      ]
+    },
+    "react": {
+      "tf": 4,
+      "headings": [
+        "Example 3: Reacting to Orig Toggle, Metadata Events & Programmatic Saves"
+      ],
+      "positions": [
+        1007,
+        2072,
+        2132,
+        2147
+      ]
+    },
+    "observ": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1010,
+        2081
+      ]
+    },
+    "attributefilt": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1013,
+        2128
+      ]
+    },
+    "document.documentel": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1017,
+        2125
+      ]
+    },
+    "mutationobserv": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1019,
+        2109
+      ]
+    },
+    "serializer.j": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1023,
+        1096
+      ]
+    },
+    "whenev": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        1030,
+        1899,
+        2133
+      ]
+    },
+    "execut": {
+      "tf": 1,
+      "headings": [
+        "Save & Publish Execution Pipeline Order"
+      ],
+      "positions": [
+        1041
+      ]
+    },
+    "arm": {
+      "tf": 7,
+      "headings": [],
+      "positions": [
+        1046,
+        1050,
+        1097,
+        1140,
+        1679,
+        1740,
+        1834
+      ]
+    },
+    "match": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        1051,
+        1798,
+        1814
+      ]
+    },
+    "lifecycl": {
+      "tf": 5,
+      "headings": [
+        "Add-On Lifecycle Events Reference"
+      ],
+      "positions": [
+        1055,
+        1172,
+        1176,
+        1366,
+        1780
+      ]
+    },
+    "fire": {
+      "tf": 7,
+      "headings": [],
+      "positions": [
+        1057,
+        1202,
+        1374,
+        1571,
+        1587,
+        1601,
+        1613
+      ]
+    },
+    "fast": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1063,
+        1742
+      ]
+    },
+    "respons": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1064
+      ]
+    },
+    "await": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        1066,
+        1810,
+        1994,
+        2019,
+        2172
+      ]
+    },
+    "waituntil": {
+      "tf": 31,
+      "headings": [],
+      "positions": [
+        1069,
+        1105,
+        1187,
+        1217,
+        1224,
+        1238,
+        1252,
+        1258,
+        1267,
+        1277,
+        1281,
+        1294,
+        1300,
+        1314,
+        1323,
+        1332,
+        1337,
+        1345,
+        1350,
+        1442,
+        1449,
+        1458,
+        1463,
+        1475,
+        1484,
+        1493,
+        1501,
+        1513,
+        1519,
+        1526,
+        1533
+      ]
+    },
+    "conflict": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1071,
+        1163
+      ]
+    },
+    "remot": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1076,
+        1162
+      ]
+    },
+    "checkonlinesitemapchang": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1079
+      ]
+    },
+    "_getcleanhtml": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1095,
+        1227
+      ]
+    },
+    "expos": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1103
+      ]
+    },
+    "sethtml": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1104,
+        1249
+      ]
+    },
+    "savefilesmart": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        1112,
+        1255,
+        1905,
+        1995
+      ]
+    },
+    "clear": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1113,
+        1606
+      ]
+    },
+    "dirti": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        1114,
+        1119,
+        1414,
+        1457
+      ]
+    },
+    "woosh:dirti": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1117,
+        1407
+      ]
+    },
+    "feed": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1122,
+        2152
+      ]
+    },
+    "generatesitemap": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        1125,
+        1256,
+        1354
+      ]
+    },
+    "emit": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1131
+      ]
+    },
+    "woosh:sitemap": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        1132,
+        1351,
+        2155
+      ]
+    },
+    "notif": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1139
+      ]
+    },
+    "woosh:aft": {
+      "tf": 12,
+      "headings": [],
+      "positions": [
+        1145,
+        1147,
+        1253,
+        1301,
+        1338,
+        1450,
+        1485,
+        1520,
+        1785,
+        1787,
+        2022,
+        2026
+      ]
+    },
+    "task": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        1149,
+        1159,
+        1971
+      ]
+    },
+    "settl": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1150
+      ]
+    },
+    "displai": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1151,
+        2068
+      ]
+    },
+    "confirm": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        1152,
+        1467,
+        1504,
+        2069
+      ]
+    },
+    "note": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1154
+      ]
+    },
+    "threw": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1161
+      ]
+    },
+    "unexpect": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1165,
+        1272
+      ]
+    },
+    "failur": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1167
+      ]
+    },
+    "woosh:sav": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1169,
+        1268
+      ]
+    },
+    "wooshui": {
+      "tf": 19,
+      "headings": [],
+      "positions": [
+        1185,
+        1223,
+        1251,
+        1266,
+        1280,
+        1299,
+        1322,
+        1336,
+        1349,
+        1390,
+        1406,
+        1416,
+        1429,
+        1448,
+        1462,
+        1483,
+        1500,
+        1518,
+        1532
+      ]
+    },
+    "plu": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1186
+      ]
+    },
+    "appli": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        1191,
+        1421,
+        2138
+      ]
+    },
+    "event.detail": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        1193,
+        1205,
+        1377,
+        1543
+      ]
+    },
+    "payload": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1206,
+        1378
+      ]
+    },
+    "ye": {
+      "tf": 7,
+      "headings": [],
+      "positions": [
+        1215,
+        1236,
+        1292,
+        1330,
+        1440,
+        1473,
+        1511
+      ]
+    },
+    "preventdefault": {
+      "tf": 7,
+      "headings": [],
+      "positions": [
+        1216,
+        1237,
+        1293,
+        1331,
+        1441,
+        1474,
+        1512
+      ]
+    },
+    "path": {
+      "tf": 11,
+      "headings": [],
+      "positions": [
+        1218,
+        1246,
+        1259,
+        1278,
+        1295,
+        1315,
+        1333,
+        1346,
+        1392,
+        1514,
+        1527
+      ]
+    },
+    "suggestednam": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1219,
+        1260
+      ]
+    },
+    "renderorigin": {
+      "tf": 6,
+      "headings": [],
+      "positions": [
+        1220,
+        1248,
+        1297,
+        1335,
+        1840,
+        1851
+      ]
+    },
+    "isedit": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        1221,
+        1391,
+        1404
+      ]
+    },
+    "config": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        1222,
+        1264,
+        1298,
+        1320
+      ]
+    },
+    "immedi": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1226,
+        1452
+      ]
+    },
+    "saveddirectli": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        1261,
+        1317,
+        1498,
+        1531
+      ]
+    },
+    "handl": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        1262,
+        1318,
+        1549,
+        2045
+      ]
+    },
+    "onlinechangecheck": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1265,
+        1321
+      ]
+    },
+    "aborterror": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1276
+      ]
+    },
+    "uphref": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1296,
+        1316
+      ]
+    },
+    "filenam": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1334,
+        1347
+      ]
+    },
+    "downloadasblob": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1340
+      ]
+    },
+    "end": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1353
+      ]
+    },
+    "count": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1360
+      ]
+    },
+    "sitemaphtmlpath": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1361
+      ]
+    },
+    "sitemapxmlpath": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1362
+      ]
+    },
+    "atompath": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1363
+      ]
+    },
+    "lastupd": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1364
+      ]
+    },
+    "creation": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1369
+      ]
+    },
+    "woosh:cm": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1379
+      ]
+    },
+    "readi": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1380
+      ]
+    },
+    "woosh:edit": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1393
+      ]
+    },
+    "editableel": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1405
+      ]
+    },
+    "unsav": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1409
+      ]
+    },
+    "transit": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1412
+      ]
+    },
+    "isdirti": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1415
+      ]
+    },
+    "woosh:meta": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1417,
+        2140
+      ]
+    },
+    "sync": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        1422,
+        1636,
+        2159
+      ]
+    },
+    "modal": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1426,
+        1470
+      ]
+    },
+    "field": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        1427,
+        1573,
+        2137
+      ]
+    },
+    "siteconfig": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1428
+      ]
+    },
+    "cleanup": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1434
+      ]
+    },
+    "cleanlibreofficehtml": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1435
+      ]
+    },
+    "rawhtml": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1444
+      ]
+    },
+    "cleanedhtml": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1445
+      ]
+    },
+    "setcleanedhtml": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1446
+      ]
+    },
+    "targetpath": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        1476,
+        1494,
+        1515,
+        1528
+      ]
+    },
+    "locationtyp": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1478,
+        1496
+      ]
+    },
+    "reluphref": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1482,
+        1497
+      ]
+    },
+    "todelet": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1508
+      ]
+    },
+    "marker": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1509,
+        1523
+      ]
+    },
+    "currentnam": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1516,
+        1529
+      ]
+    },
+    "newnam": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1517,
+        1530
+      ]
+    },
+    "workspac": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1536
+      ]
+    },
+    "purpos": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1542
+      ]
+    },
+    "woosh:open": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1544
+      ]
+    },
+    "formeditor.j": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1550,
+        1570
+      ]
+    },
+    "programmat": {
+      "tf": 3,
+      "headings": [
+        "Example 3: Reacting to Orig Toggle, Metadata Events & Programmatic Saves"
+      ],
+      "positions": [
+        1551,
+        2077,
+        2165
+      ]
+    },
+    "close": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1567,
+        1579
+      ]
+    },
+    "sitemapeditor.j": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1586
+      ]
+    },
+    "activecount": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1592
+      ]
+    },
+    "draftcount": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1593
+      ]
+    },
+    "baseurleditor.j": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1600
+      ]
+    },
+    "baseurl": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1607
+      ]
+    },
+    "theme": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        1608,
+        1610,
+        1620,
+        1624
+      ]
+    },
+    "switcher": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1611
+      ]
+    },
+    "themeswitcher.j": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1612
+      ]
+    },
+    "dark": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1614
+      ]
+    },
+    "light": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1615
+      ]
+    },
+    "attr": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1623
+      ]
+    },
+    "pms:sync": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1625
+      ]
+    },
+    "pms:select": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1626
+      ]
+    },
+    "pms:index": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1627
+      ]
+    },
+    "pms:unsupport": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1629
+      ]
+    },
+    "pagemeshsearch.j": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1633
+      ]
+    },
+    "result": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1638
+      ]
+    },
+    "per": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1641,
+        1816
+      ]
+    },
+    "exampl": {
+      "tf": 4,
+      "headings": [
+        "Example 1: Race-Safe Companion Script Invoked by register.js",
+        "Example 2: Ad-Hoc Event Add-On (Validate, Transform & Companion File)",
+        "Example 3: Reacting to Orig Toggle, Metadata Events & Programmatic Saves"
+      ],
+      "positions": [
+        1648,
+        1866,
+        1878,
+        2071
+      ]
+    },
+    "alreadi": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1662,
+        1852
+      ]
+    },
+    "diagram:rend": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1665,
+        1751
+      ]
+    },
+    "diagramcompanion.j": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1694
+      ]
+    },
+    "widget.j": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1707
+      ]
+    },
+    "phase": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        1718,
+        1777,
+        1781,
+        1836
+      ]
+    },
+    "widget": {
+      "tf": 6,
+      "headings": [],
+      "positions": [
+        1728,
+        1760,
+        1976,
+        2011,
+        2014,
+        2015
+      ]
+    },
+    "bake": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1729
+      ]
+    },
+    "svg": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1731
+      ]
+    },
+    "never": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1745
+      ]
+    },
+    "triggerev": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1747,
+        1823
+      ]
+    },
+    "diagram:prepar": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1748
+      ]
+    },
+    "waitforev": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1750,
+        1803
+      ]
+    },
+    "diagram:error": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1752
+      ]
+    },
+    "eventtarget": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1753,
+        1804
+      ]
+    },
+    "timeoutm": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1755,
+        1855
+      ]
+    },
+    "anywai": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1759
+      ]
+    },
+    "behavior": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1766
+      ]
+    },
+    "string": {
+      "tf": 7,
+      "headings": [],
+      "positions": [
+        1768,
+        1778,
+        1779,
+        1791,
+        1805,
+        1806,
+        1825
+      ]
+    },
+    "uniqu": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1769
+      ]
+    },
+    "identifi": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1770
+      ]
+    },
+    "replac": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1773
+      ]
+    },
+    "prior": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1774
+      ]
+    },
+    "css": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1794
+      ]
+    },
+    "unless": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1800
+      ]
+    },
+    "advanc": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1811
+      ]
+    },
+    "resolv": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1812
+      ]
+    },
+    "first": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1813
+      ]
+    },
+    "fn": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1827
+      ]
+    },
+    "callback": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1831
+      ]
+    },
+    "receiv": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1835
+      ]
+    },
+    "detail": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1837
+      ]
+    },
+    "ispend": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1842
+      ]
+    },
+    "predic": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1843
+      ]
+    },
+    "function": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        1844,
+        2018,
+        2170
+      ]
+    },
+    "filter": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1846
+      ]
+    },
+    "e.g": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1849
+      ]
+    },
+    "max": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1856
+      ]
+    },
+    "wait": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1857
+      ]
+    },
+    "flash": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1860,
+        2070
+      ]
+    },
+    "continu": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1864
+      ]
+    },
+    "hoc": {
+      "tf": 1,
+      "headings": [
+        "Example 2: Ad-Hoc Event Add-On (Validate, Transform & Companion File)"
+      ],
+      "positions": [
+        1868
+      ]
+    },
+    "addons.j": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1881
+      ]
+    },
+    "enforc": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1882
+      ]
+    },
+    "rule": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1885
+      ]
+    },
+    "stamp": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        1890,
+        1955,
+        1966
+      ]
+    },
+    "alongsid": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1897
+      ]
+    },
+    "fileio.j": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1908
+      ]
+    },
+    "document.queryselector": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        1923,
+        2012,
+        2173
+      ]
+    },
+    "editor.textcontent.trim": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1928
+      ]
+    },
+    "e.detail.wooshui": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1931
+      ]
+    },
+    "showflash": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1932
+      ]
+    },
+    "empti": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1934
+      ]
+    },
+    "bodi": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        1936,
+        1965,
+        1967
+      ]
+    },
+    "hit": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1943
+      ]
+    },
+    "e.detail.act": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1947
+      ]
+    },
+    "return": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        1949,
+        1980,
+        2039
+      ]
+    },
+    "addon": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1957
+      ]
+    },
+    "toisostr": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1962,
+        1993
+      ]
+    },
+    "e.detail.html.replac": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1964
+      ]
+    },
+    "refresh": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1975
+      ]
+    },
+    "oncommit": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        1978,
+        2024,
+        2028
+      ]
+    },
+    "e.detail.saveddirectli": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1979,
+        2038
+      ]
+    },
+    "manifest": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1984,
+        1999
+      ]
+    },
+    "buildcustommanifest": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1985
+      ]
+    },
+    "e.detail.path": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1987
+      ]
+    },
+    "document.titl": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1989
+      ]
+    },
+    "updatedat": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1990
+      ]
+    },
+    "json.stringifi": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1998
+      ]
+    },
+    "null": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2000
+      ]
+    },
+    "accept": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2006
+      ]
+    },
+    "applic": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2007
+      ]
+    },
+    "typeof": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2016
+      ]
+    },
+    "widget.refresh": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        2017,
+        2020
+      ]
+    },
+    "fallback": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2033
+      ]
+    },
+    "without": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        2042,
+        2212
+      ]
+    },
+    "pop": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2046
+      ]
+    },
+    "consecut": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2047
+      ]
+    },
+    "dialog": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2049
+      ]
+    },
+    "extra": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2051
+      ]
+    },
+    "unexpectedli": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2053
+      ]
+    },
+    "wrap": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2055
+      ]
+    },
+    "track": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2087
+      ]
+    },
+    "watch": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2095
+      ]
+    },
+    "origobserv": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2107
+      ]
+    },
+    "console.log": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        2114,
+        2142,
+        2157
+      ]
+    },
+    "expand": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2121
+      ]
+    },
+    "origobserver.observ": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2124
+      ]
+    },
+    "e.detail.fields.titl": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2146
+      ]
+    },
+    "xml": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2149
+      ]
+    },
+    "atom": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2151
+      ]
+    },
+    "e.detail.count": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2160
+      ]
+    },
+    "e.detail.lastupd": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2162
+      ]
+    },
+    "anoth": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2166
+      ]
+    },
+    "admin": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2167
+      ]
+    },
+    "tool": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2168
+      ]
+    },
+    "triggerwooshsav": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2171
+      ]
+    },
+    "savepag": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2176
+      ]
+    },
+    "unus": {
+      "tf": 1,
+      "headings": [
+        "7. Skipping Unused Components"
+      ],
+      "positions": [
+        2178
+      ]
+    },
+    "central": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2187
+      ]
+    },
+    "slide": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2197
+      ]
+    },
+    "social": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2199
+      ]
+    },
+    "share": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2200
+      ]
+    },
+    "individu": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2206
+      ]
+    },
+    "public": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2210
+      ]
+    },
+    "full": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2222
+      ]
+    },
+    "matrix": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2224
+      ]
+    }
+  },
+  "totalWords": 2225
+}

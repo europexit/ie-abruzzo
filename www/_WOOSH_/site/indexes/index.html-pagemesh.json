@@ -1,0 +1,1426 @@
+{
+  "version": 1,
+  "url": "/index.html",
+  "title": "WOOSH CMS",
+  "description": "Plain ES6 JavaScript, HTML5, and CSS-variables Web Components for webmasters building database-free multi-page websites with browser-native File System editing.",
+  "lang": "en",
+  "lastmod": "2026-11-30T13:43:04.124Z",
+  "sections": [
+    {
+      "id": "section-1",
+      "heading": "Web Components CMS for Standard Multi-Page Websites",
+      "text": "WOOSH CMS is a collection of standard Web Components built with plain ES6 JavaScript, HTML5, and CSS with CSS variables. It is designed for webmasters who know HTML and how to deploy static sites, providing a complete browser-based authoring and site management layer without bundlers, frameworks, or",
+      "anchor": "#main-content"
+    },
+    {
+      "id": "section-2",
+      "heading": "Core Capabilities",
+      "text": "",
+      "anchor": "#main-content"
+    },
+    {
+      "id": "section-3",
+      "heading": "Site Sections",
+      "text": "Docs — General Design, User Manual, and Reference for all current Web Components. News — Empty announcement stream ready for site updates. Blank Template — Content-less HTML5 starter page for authoring new pages. Site Configuration — Enable Edit Mode, connect a local site folder, edit global JSON-LD",
+      "anchor": "#main-content"
+    }
+  ],
+  "terms": {
+    "woosh": {
+      "tf": 5,
+      "headings": [
+        "WOOSH CMS"
+      ],
+      "positions": [
+        0,
+        34,
+        56,
+        107,
+        227
+      ]
+    },
+    "cm": {
+      "tf": 4,
+      "headings": [
+        "WOOSH CMS",
+        "Web Components CMS for Standard Multi-Page Websites"
+      ],
+      "positions": [
+        1,
+        35,
+        51,
+        57
+      ]
+    },
+    "plain": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        2,
+        63
+      ]
+    },
+    "es6": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        3,
+        64
+      ]
+    },
+    "javascript": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        4,
+        65
+      ]
+    },
+    "html5": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        5,
+        66,
+        279
+      ]
+    },
+    "css": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        6,
+        67,
+        68
+      ]
+    },
+    "variabl": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        7,
+        69
+      ]
+    },
+    "web": {
+      "tf": 5,
+      "headings": [
+        "Web Components CMS for Standard Multi-Page Websites"
+      ],
+      "positions": [
+        8,
+        49,
+        60,
+        168,
+        266
+      ]
+    },
+    "compon": {
+      "tf": 7,
+      "headings": [
+        "Web Components CMS for Standard Multi-Page Websites"
+      ],
+      "positions": [
+        9,
+        50,
+        61,
+        154,
+        169,
+        198,
+        267
+      ]
+    },
+    "webmast": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        10,
+        71
+      ]
+    },
+    "build": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        11
+      ]
+    },
+    "databas": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        12,
+        106,
+        109
+      ]
+    },
+    "free": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        13
+      ]
+    },
+    "multi": {
+      "tf": 2,
+      "headings": [
+        "Web Components CMS for Standard Multi-Page Websites"
+      ],
+      "positions": [
+        14,
+        53
+      ]
+    },
+    "page": {
+      "tf": 8,
+      "headings": [
+        "Web Components CMS for Standard Multi-Page Websites"
+      ],
+      "positions": [
+        15,
+        54,
+        99,
+        110,
+        135,
+        238,
+        281,
+        284
+      ]
+    },
+    "websit": {
+      "tf": 2,
+      "headings": [
+        "Web Components CMS for Standard Multi-Page Websites"
+      ],
+      "positions": [
+        16,
+        55
+      ]
+    },
+    "browser": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        17,
+        79,
+        142,
+        148,
+        299
+      ]
+    },
+    "nativ": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        18
+      ]
+    },
+    "file": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        19,
+        122,
+        128,
+        143,
+        152
+      ]
+    },
+    "system": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        20,
+        129,
+        144
+      ]
+    },
+    "edit": {
+      "tf": 7,
+      "headings": [],
+      "positions": [
+        21,
+        46,
+        95,
+        134,
+        211,
+        288,
+        294
+      ]
+    },
+    "statu": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        22
+      ]
+    },
+    "alpha": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        23
+      ]
+    },
+    "qualiti": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        24
+      ]
+    },
+    "licens": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        25,
+        30
+      ]
+    },
+    "gnu": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        26
+      ]
+    },
+    "affero": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        27
+      ]
+    },
+    "gener": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        28,
+        251,
+        260
+      ]
+    },
+    "public": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        29
+      ]
+    },
+    "v3.0": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        31
+      ]
+    },
+    "agpl": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        32
+      ]
+    },
+    "3.0": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        33
+      ]
+    },
+    "activ": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        36
+      ]
+    },
+    "earli": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        37
+      ]
+    },
+    "develop": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        38
+      ]
+    },
+    "alwai": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        39
+      ]
+    },
+    "maintain": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        40,
+        237
+      ]
+    },
+    "backup": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        41
+      ]
+    },
+    "local": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        42,
+        139,
+        291
+      ]
+    },
+    "site": {
+      "tf": 9,
+      "headings": [
+        "Site Sections"
+      ],
+      "positions": [
+        43,
+        76,
+        82,
+        93,
+        115,
+        257,
+        273,
+        285,
+        292
+      ]
+    },
+    "directori": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        44
+      ]
+    },
+    "write": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        45
+      ]
+    },
+    "directli": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        47,
+        119,
+        138
+      ]
+    },
+    "disk": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        48
+      ]
+    },
+    "standard": {
+      "tf": 2,
+      "headings": [
+        "Web Components CMS for Standard Multi-Page Websites"
+      ],
+      "positions": [
+        52,
+        59
+      ]
+    },
+    "collect": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        58
+      ]
+    },
+    "built": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        62
+      ]
+    },
+    "design": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        70,
+        261
+      ]
+    },
+    "know": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        72
+      ]
+    },
+    "html": {
+      "tf": 7,
+      "headings": [],
+      "positions": [
+        73,
+        121,
+        183,
+        195,
+        205,
+        207,
+        216
+      ]
+    },
+    "deploi": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        74
+      ]
+    },
+    "static": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        75,
+        100,
+        178,
+        182,
+        194
+      ]
+    },
+    "provid": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        77
+      ]
+    },
+    "complet": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        78
+      ]
+    },
+    "base": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        80
+      ]
+    },
+    "author": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        81,
+        282
+      ]
+    },
+    "manag": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        83,
+        298
+      ]
+    },
+    "layer": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        84
+      ]
+    },
+    "without": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        85
+      ]
+    },
+    "bundler": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        86
+      ]
+    },
+    "framework": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        87
+      ]
+    },
+    "server": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        88
+      ]
+    },
+    "side": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        89
+      ]
+    },
+    "runtim": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        90
+      ]
+    },
+    "read": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        91
+      ]
+    },
+    "document": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        92
+      ]
+    },
+    "config": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        94
+      ]
+    },
+    "mode": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        96,
+        289
+      ]
+    },
+    "blank": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        97,
+        275
+      ]
+    },
+    "starter": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        98,
+        280
+      ]
+    },
+    "navig": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        101,
+        155,
+        179
+      ]
+    },
+    "map": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        102,
+        157,
+        180
+      ]
+    },
+    "core": {
+      "tf": 1,
+      "headings": [
+        "Core Capabilities"
+      ],
+      "positions": [
+        103
+      ]
+    },
+    "capabl": {
+      "tf": 1,
+      "headings": [
+        "Core Capabilities"
+      ],
+      "positions": [
+        104
+      ]
+    },
+    "zero": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        105
+      ]
+    },
+    "us": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        108
+      ]
+    },
+    "content": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        111,
+        212,
+        277
+      ]
+    },
+    "structur": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        112,
+        197
+      ]
+    },
+    "hierarchi": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        113
+      ]
+    },
+    "global": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        114,
+        295
+      ]
+    },
+    "configur": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        116,
+        286
+      ]
+    },
+    "metadata": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        117,
+        233
+      ]
+    },
+    "resid": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        118
+      ]
+    },
+    "insid": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        120
+      ]
+    },
+    "consolid": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        123
+      ]
+    },
+    "_woosh_": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        124,
+        252
+      ]
+    },
+    "sitemap.html": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        125,
+        253
+      ]
+    },
+    "sourc": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        126
+      ]
+    },
+    "truth": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        127
+      ]
+    },
+    "access": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        130,
+        145
+      ]
+    },
+    "api": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        131,
+        146
+      ]
+    },
+    "download": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        132,
+        153
+      ]
+    },
+    "save": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        133
+      ]
+    },
+    "sitemap": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        136
+      ]
+    },
+    "feed": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        137,
+        236
+      ]
+    },
+    "folder": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        140,
+        161,
+        293
+      ]
+    },
+    "via": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        141
+      ]
+    },
+    "support": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        147
+      ]
+    },
+    "automat": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        149
+      ]
+    },
+    "fallback": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        150,
+        176
+      ]
+    },
+    "manual": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        151,
+        263
+      ]
+    },
+    "noscript": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        156,
+        175
+      ]
+    },
+    "share": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        158
+      ]
+    },
+    "menu": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        159
+      ]
+    },
+    "breadcrumb": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        160
+      ]
+    },
+    "index": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        162
+      ]
+    },
+    "peer": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        163
+      ]
+    },
+    "section": {
+      "tf": 3,
+      "headings": [
+        "Site Sections"
+      ],
+      "positions": [
+        164,
+        203,
+        258
+      ]
+    },
+    "list": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        165
+      ]
+    },
+    "deleg": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        166
+      ]
+    },
+    "js": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        167,
+        171
+      ]
+    },
+    "non": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        170
+      ]
+    },
+    "user": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        172,
+        262
+      ]
+    },
+    "agent": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        173
+      ]
+    },
+    "receiv": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        174
+      ]
+    },
+    "link": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        177
+      ]
+    },
+    "option": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        181,
+        188
+      ]
+    },
+    "output": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        184
+      ]
+    },
+    "uncheck": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        185
+      ]
+    },
+    "toolbar'": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        186
+      ]
+    },
+    "orig": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        187
+      ]
+    },
+    "export": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        189
+      ]
+    },
+    "fulli": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        190
+      ]
+    },
+    "expand": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        191
+      ]
+    },
+    "pre": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        192
+      ]
+    },
+    "render": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        193
+      ]
+    },
+    "instead": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        196
+      ]
+    },
+    "tag": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        199,
+        241
+      ]
+    },
+    "suit": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        200
+      ]
+    },
+    "traffic": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        201
+      ]
+    },
+    "heavi": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        202
+      ]
+    },
+    "pure": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        204
+      ]
+    },
+    "deliveri": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        206
+      ]
+    },
+    "markdown": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        208,
+        218
+      ]
+    },
+    "form": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        209,
+        228,
+        229,
+        231
+      ]
+    },
+    "editor": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        210,
+        232
+      ]
+    },
+    "block": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        213
+      ]
+    },
+    "inlin": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        214
+      ]
+    },
+    "raw": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        215
+      ]
+    },
+    "commonmark": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        217
+      ]
+    },
+    "live": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        219
+      ]
+    },
+    "undo": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        220
+      ]
+    },
+    "histori": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        221,
+        300
+      ]
+    },
+    "snapshot": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        222
+      ]
+    },
+    "inspect": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        223
+      ]
+    },
+    "restructur": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        224
+      ]
+    },
+    "mark": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        225
+      ]
+    },
+    "data": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        226
+      ]
+    },
+    "integr": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        230
+      ]
+    },
+    "seo": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        234
+      ]
+    },
+    "atom": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        235,
+        255
+      ]
+    },
+    "level": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        239
+      ]
+    },
+    "head": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        240
+      ]
+    },
+    "open": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        242
+      ]
+    },
+    "graph": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        243,
+        250
+      ]
+    },
+    "twitter": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        244
+      ]
+    },
+    "card": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        245
+      ]
+    },
+    "interconnect": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        246
+      ]
+    },
+    "schema.org": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        247
+      ]
+    },
+    "json": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        248,
+        296
+      ]
+    },
+    "ld": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        249,
+        297
+      ]
+    },
+    "sitemap.xml": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        254
+      ]
+    },
+    "feed.xml": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        256
+      ]
+    },
+    "doc": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        259
+      ]
+    },
+    "refer": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        264
+      ]
+    },
+    "current": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        265
+      ]
+    },
+    "new": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        268,
+        283
+      ]
+    },
+    "empti": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        269
+      ]
+    },
+    "announc": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        270
+      ]
+    },
+    "stream": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        271
+      ]
+    },
+    "readi": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        272
+      ]
+    },
+    "updat": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        274
+      ]
+    },
+    "templat": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        276
+      ]
+    },
+    "less": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        278
+      ]
+    },
+    "enabl": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        287
+      ]
+    },
+    "connect": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        290
+      ]
+    },
+    "storag": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        301
+      ]
+    }
+  },
+  "totalWords": 302
+}

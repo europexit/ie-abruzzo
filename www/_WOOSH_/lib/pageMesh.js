@@ -1,0 +1,1239 @@
+/**
+ * @file pageMesh.js
+ * @description Modular zero-dependency offline-first search engine for WOOSH CMS.
+ * Provides pure ES module functions for tokenization, 6-language stemming,
+ * DOM page index extraction, IndexedDB inverted-index persistence (with in-memory
+ * fallback), sitemap-driven incremental syncing, query ranking, and file saving
+ * integrated with Woosh's fileIO and sitemap-generator infrastructure.
+ *
+ * @license AGPL-3.0-only
+ */
+
+import { escapeHtml, testStorage } from "./utils.js";
+import { isSystemFolderPath } from "./sitemap-generator.js";
+import { saveFileSmart, downloadAsBlob } from "./fileIO.js";
+
+// ==========================================
+// 1. BROWSER CAPABILITY & SANITIZATION HELPERS
+// ==========================================
+
+function testUnicodePropertyRegex() {
+  try {
+    const re = new RegExp("[\\p{L}\\p{N}]+", "gu");
+    return re.test("abc123");
+  } catch {
+    return false;
+  }
+}
+
+export function checkBrowserSupport() {
+  const customElementsSupported =
+    typeof window !== "undefined" &&
+    "customElements" in window &&
+    typeof window.customElements?.define === "function" &&
+    typeof HTMLElement === "function";
+
+  const indexedDBSupported =
+    typeof window !== "undefined" &&
+    "indexedDB" in window &&
+    Boolean(window.indexedDB);
+
+  const fetchSupported = typeof fetch === "function";
+  const domParserSupported = typeof DOMParser === "function";
+  const intlSegmenterSupported =
+    typeof Intl !== "undefined" && typeof Intl.Segmenter === "function";
+  const stringNormalizeSupported = typeof String.prototype.normalize === "function";
+  const unicodeRegexSupported = testUnicodePropertyRegex();
+  const localStorageSupported =
+    typeof window !== "undefined" &&
+    testStorage(window.localStorage, "__pagemesh_ls_test__");
+  const blobDownloadSupported =
+    typeof Blob === "function" &&
+    typeof URL !== "undefined" &&
+    typeof URL.createObjectURL === "function";
+  const customEventSupported = typeof CustomEvent === "function";
+
+  const warnings = [];
+  if (!customElementsSupported) {
+    warnings.push({
+      feature: "Custom Elements v1",
+      severity: "critical",
+      message: "This browser does not support Custom Elements (Web Components). <page-mesh-search> cannot mount natively.",
+    });
+  }
+  if (!indexedDBSupported) {
+    warnings.push({
+      feature: "IndexedDB",
+      severity: "warning",
+      message: "IndexedDB is unavailable in this browser. PageMesh will use a volatile in-memory index (offline cache disabled).",
+    });
+  }
+  if (!fetchSupported) {
+    warnings.push({
+      feature: "Fetch API",
+      severity: "critical",
+      message: "Fetch API is unsupported. Sitemap and index file synchronization will not work.",
+    });
+  }
+  if (!domParserSupported) {
+    warnings.push({
+      feature: "DOMParser",
+      severity: "critical",
+      message: "DOMParser is unsupported. XML sitemap parsing will not work.",
+    });
+  }
+  if (!intlSegmenterSupported) {
+    warnings.push({
+      feature: "Intl.Segmenter",
+      severity: "info",
+      message: "Native Intl.Segmenter is unavailable; falling back to regex word tokenization.",
+    });
+  }
+  if (!unicodeRegexSupported) {
+    warnings.push({
+      feature: "Unicode Property Escapes",
+      severity: "info",
+      message: "ES2018 Unicode property regexes are unavailable; using Latin alphanumeric fallback.",
+    });
+  }
+  if (!stringNormalizeSupported) {
+    warnings.push({
+      feature: "String.prototype.normalize",
+      severity: "info",
+      message: "Unicode NFD normalization is unavailable; diacritic folding may be limited.",
+    });
+  }
+  if (!localStorageSupported) {
+    warnings.push({
+      feature: "localStorage",
+      severity: "info",
+      message: "localStorage is blocked or unavailable; edit mode session persistence is disabled.",
+    });
+  }
+  if (!blobDownloadSupported) {
+    warnings.push({
+      feature: "Blob / ObjectURL",
+      severity: "info",
+      message: "Blob download APIs are unavailable; JSON index file downloads may not work.",
+    });
+  }
+
+  return {
+    supported: customElementsSupported && fetchSupported && domParserSupported,
+    features: {
+      customElements: customElementsSupported,
+      indexedDB: indexedDBSupported,
+      fetch: fetchSupported,
+      domParser: domParserSupported,
+      intlSegmenter: intlSegmenterSupported,
+      stringNormalize: stringNormalizeSupported,
+      unicodeRegex: unicodeRegexSupported,
+      localStorage: localStorageSupported,
+      blobDownload: blobDownloadSupported,
+      customEvent: customEventSupported,
+    },
+    warnings,
+  };
+}
+
+export function sanitizeHref(url) {
+  if (!url || typeof url !== "string") return "#";
+  const trimmed = url.trim();
+  if (/^(javascript|data|vbscript):/i.test(trimmed)) return "#";
+  return trimmed;
+}
+
+export function escapeCssIdent(ident) {
+  if (!ident || typeof ident !== "string") return "";
+  if (typeof CSS !== "undefined" && typeof CSS.escape === "function") {
+    return CSS.escape(ident);
+  }
+  return ident.replace(/([^\w-])/g, "\\$1");
+}
+
+// ==========================================
+// 2. VENDORED TOKENIZERS & STEMMERS
+// ==========================================
+
+export const STOP_WORDS = {
+  en: new Set(["a", "about", "above", "after", "again", "against", "all", "am", "an", "and", "any", "are", "aren't", "as", "at", "be", "because", "been", "before", "being", "below", "between", "both", "but", "by", "can", "can't", "cannot", "could", "couldn't", "did", "didn't", "do", "does", "doesn't", "doing", "don't", "down", "during", "each", "few", "for", "from", "further", "had", "hadn't", "has", "hasn't", "have", "haven't", "having", "he", "he'd", "he'll", "he's", "her", "here", "here's", "hers", "herself", "him", "himself", "his", "how", "how's", "i", "i'd", "i'll", "i'm", "i've", "if", "in", "into", "is", "isn't", "it", "it's", "its", "itself", "let's", "me", "more", "most", "mustn't", "my", "myself", "no", "nor", "not", "of", "off", "on", "once", "only", "or", "other", "ought", "our", "ours", "ourselves", "out", "over", "own", "same", "shan't", "she", "she'd", "she'll", "she's", "should", "shouldn't", "so", "some", "such", "than", "that", "that's", "the", "their", "theirs", "them", "themselves", "then", "there", "there's", "these", "they", "they'd", "they'll", "they're", "they've", "this", "those", "through", "to", "too", "under", "until", "up", "very", "was", "wasn't", "we", "we'd", "we'll", "we're", "we've", "were", "weren't", "what", "what's", "when", "when's", "where", "where's", "which", "while", "who", "who's", "whom", "why", "why's", "with", "won't", "would", "wouldn't", "you", "you'd", "you'll", "you're", "you've", "your", "yours", "yourself", "yourselves"]),
+  es: new Set(["el", "la", "los", "las", "un", "una", "unos", "unas", "y", "e", "o", "u", "de", "del", "a", "al", "en", "para", "por", "con", "sin", "sobre", "este", "esta", "estos", "estas", "que", "como", "cuando", "donde", "pero", "mas", "si", "no"]),
+  fr: new Set(["le", "la", "les", "un", "une", "des", "du", "de", "et", "ou", "a", "au", "aux", "en", "dans", "par", "pour", "avec", "sans", "sur", "ce", "cet", "cette", "ces", "qui", "que", "quoi", "dont", "mais", "donc", "or", "ni", "car", "ne", "pas"]),
+  de: new Set(["der", "die", "das", "den", "dem", "des", "ein", "eine", "eines", "einem", "einen", "einer", "und", "oder", "aber", "in", "im", "von", "vom", "zu", "zum", "zur", "mit", "auf", "fur", "nach", "bei", "uber", "unter", "ist", "sind", "war", "waren", "wird", "werden", "nicht"]),
+  it: new Set(["il", "lo", "la", "i", "gli", "le", "un", "uno", "una", "di", "del", "della", "dei", "degli", "delle", "a", "al", "alla", "ai", "agli", "alle", "da", "dal", "in", "nel", "con", "su", "per", "tra", "fra", "e", "o", "ma", "se", "non", "che"]),
+  pt: new Set(["o", "a", "os", "as", "um", "uma", "uns", "umas", "de", "do", "da", "dos", "das", "em", "no", "na", "nos", "nas", "por", "pelo", "pela", "pelos", "pelas", "com", "sem", "para", "e", "ou", "mas", "se", "nao", "que", "como"]),
+};
+
+export function normalizeText(str) {
+  if (!str) return "";
+  const lower = String(str).toLowerCase();
+  if (typeof lower.normalize === "function") {
+    return lower.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  }
+  return lower;
+}
+
+export function porterStemmerEn(w) {
+  const step2list = {
+    ational: "ate", tional: "tion", enci: "ence", anci: "ance",
+    izer: "ize", bli: "ble", alli: "al", entli: "ent", eli: "e",
+    ousli: "ous", ization: "ize", ation: "ate", ator: "ate",
+    alism: "al", iveness: "ive", fulness: "ful", ousness: "ous",
+    aliti: "al", iviti: "ive", biliti: "ble", logi: "log",
+  };
+  const step3list = {
+    icate: "ic", ative: "", alize: "al", iciti: "ic",
+    ical: "ic", ful: "", ness: "",
+  };
+  const c = "[^aeiou]";
+  const v = "[aeiouy]";
+  const C = c + "[^aeiouy]*";
+  const V = v + "[aeiou]*";
+  const mgr0 = "^(" + C + ")?" + V + C;
+  const meq1 = "^(" + C + ")?" + V + C + "(" + V + ")?$";
+  const mgr1 = "^(" + C + ")?" + V + C + V + C;
+  const s_v = "^(" + C + ")?" + v;
+
+  if (w.length < 3) return w;
+  const firstch = w.slice(0, 1);
+  if (firstch === "y") w = firstch.toUpperCase() + w.slice(1);
+
+  let re = /^(.+?)(ss|i)es$/;
+  let re2 = /^(.+?)([^s])s$/;
+  if (re.test(w)) w = w.replace(re, "$1$2");
+  else if (re2.test(w)) w = w.replace(re2, "$1$2");
+
+  re = /^(.+?)eed$/;
+  re2 = /^(.+?)(ed|ing)$/;
+  if (re.test(w)) {
+    const fp = re.exec(w);
+    if (fp && new RegExp(mgr0).test(fp[1])) w = w.slice(0, -1);
+  } else if (re2.test(w)) {
+    const fp = re2.exec(w);
+    if (fp && new RegExp(s_v).test(fp[1])) {
+      w = fp[1];
+      if (/(at|bl|iz)$/.test(w)) w += "e";
+      else if (new RegExp("([^aeiouylsz])\\1$").test(w)) w = w.slice(0, -1);
+      else if (new RegExp("^" + C + v + "[^aeiouwxy]$").test(w)) w += "e";
+    }
+  }
+
+  re = /^(.+?)y$/;
+  if (re.test(w)) {
+    const fp = re.exec(w);
+    if (fp && new RegExp(s_v).test(fp[1])) w = fp[1] + "i";
+  }
+
+  re = /^(.+?)(ational|tional|enci|anci|izer|bli|alli|entli|eli|ousli|ization|ation|ator|alism|iveness|fulness|ousness|aliti|iviti|biliti|logi)$/;
+  if (re.test(w)) {
+    const fp = re.exec(w);
+    if (fp && new RegExp(mgr0).test(fp[1])) w = fp[1] + step2list[fp[2]];
+  }
+
+  re = /^(.+?)(icate|ative|alize|iciti|ical|ful|ness)$/;
+  if (re.test(w)) {
+    const fp = re.exec(w);
+    if (fp && new RegExp(mgr0).test(fp[1])) w = fp[1] + step3list[fp[2]];
+  }
+
+  re = /^(.+?)(al|ance|ence|er|ic|able|ible|ant|ement|ment|ent|ou|ism|ate|iti|ous|ive|ize)$/;
+  re2 = /^(.+?)(s|t)(ion)$/;
+  if (re.test(w)) {
+    const fp = re.exec(w);
+    if (fp && new RegExp(mgr1).test(fp[1])) w = fp[1];
+  } else if (re2.test(w)) {
+    const fp = re2.exec(w);
+    if (fp && new RegExp(mgr1).test(fp[1] + fp[2])) w = fp[1] + fp[2];
+  }
+
+  re = /^(.+?)e$/;
+  if (re.test(w)) {
+    const fp = re.exec(w);
+    if (
+      fp &&
+      (new RegExp(mgr1).test(fp[1]) ||
+        (new RegExp(meq1).test(fp[1]) && !new RegExp("^" + C + v + "[^aeiouwxy]$").test(fp[1])))
+    ) {
+      w = fp[1];
+    }
+  }
+  re = /ll$/;
+  if (re.test(w) && new RegExp(mgr1).test(w)) w = w.slice(0, -1);
+  if (firstch === "y") w = firstch.toLowerCase() + w.slice(1);
+  return w;
+}
+
+export function stemWesternEuropean(word, lang) {
+  if (!word || word.length < 3) return normalizeText(word);
+  const w = normalizeText(word);
+
+  switch (lang) {
+    case "es":
+      return w.replace(/(aciones|acion|idades|idad|abamos|ieron|iendo|ieras|asteis|ando|aban|abas|aron|aste|ados|adas|idos|idas|mente|osos|osas|ezas|aba|ado|ada|ido|ida|eza|oso|osa)$/i, "");
+    case "fr":
+      return w.replace(/(issements|issement|atrices|atrice|ateurs|ateur|ations|ation|ements|ement|ances|ance|ieres|iere|eries|erie|ables|able|ibles|ible|ismes|isme|istes|iste|ites|ite|eaux|eau|euse|eux|iers|ier)$/i, "");
+    case "de":
+      return w.replace(/(ern|em|er|en|es|st|e)$/i, "");
+    case "it":
+      return w.replace(/(amenti|amento|amente|azioni|azione|atori|atore|atrici|atrice|ibili|ibile|abili|abile|ismi|ismo|isti|ista|mente|ita)$/i, "");
+    case "pt":
+      return w.replace(/(amentos|amento|adoras|adora|adores|ador|idades|idade|acoes|acao|ismos|ismo|istas|ista|mente|osos|osas|ezas|eza|oso|osa)$/i, "");
+    case "en":
+    default:
+      return porterStemmerEn(w);
+  }
+}
+
+export function tokenize(text, lang = "en") {
+  if (!text || typeof text !== "string") return [];
+  const safeLang = typeof lang === "string" && lang.trim() ? lang.trim() : "en";
+  const baseLang = safeLang.split("-")[0].toLowerCase();
+  const stopWords = STOP_WORDS[baseLang] || STOP_WORDS.en;
+  const tokens = [];
+
+  let segmented = false;
+  if (typeof Intl !== "undefined" && typeof Intl.Segmenter === "function") {
+    try {
+      const segmenter = new Intl.Segmenter(safeLang, { granularity: "word" });
+      for (const segment of segmenter.segment(text)) {
+        if (segment.isWordLike) {
+          const raw = segment.segment.trim();
+          const clean = normalizeText(raw);
+          if (clean.length >= 2 && !stopWords.has(clean) && !/^\d+$/.test(clean)) {
+            const stem = stemWesternEuropean(clean, baseLang);
+            tokens.push({ raw, clean, stem });
+          }
+        }
+      }
+      segmented = true;
+    } catch {
+      segmented = false;
+    }
+  }
+
+  if (!segmented) {
+    let words = [];
+    try {
+      words = text.match(new RegExp("[\\p{L}\\p{N}]+", "gu")) || [];
+    } catch {
+      words = text.match(/[a-zA-Z0-9\u00C0-\u024F]+/g) || [];
+    }
+    for (const raw of words) {
+      const clean = normalizeText(raw);
+      if (clean.length >= 2 && !stopWords.has(clean) && !/^\d+$/.test(clean)) {
+        const stem = stemWesternEuropean(clean, baseLang);
+        tokens.push({ raw, clean, stem });
+      }
+    }
+  }
+  return tokens;
+}
+
+// ==========================================
+// 3. INDEXEDDB PERSISTENCE ENGINE
+// ==========================================
+
+const DB_NAME = "PageMeshSearchDB";
+const DB_VERSION = 1;
+
+export class PageMeshDB {
+  constructor() {
+    this.db = null;
+    this.openPromise = null;
+    this.usingMemoryFallback = false;
+    this.fallbackReason = null;
+    this.memMeta = new Map();
+    this.memPages = new Map();
+    this.memInverted = new Map();
+  }
+
+  _activateMemoryFallback(reason) {
+    this.usingMemoryFallback = true;
+    this.fallbackReason = reason || "IndexedDB unavailable";
+    this.db = null;
+    this.openPromise = null;
+  }
+
+  async open() {
+    if (this.usingMemoryFallback) return null;
+    if (this.db) return this.db;
+    if (this.openPromise) return this.openPromise;
+
+    if (typeof window === "undefined" || !("indexedDB" in window) || !window.indexedDB) {
+      this._activateMemoryFallback("IndexedDB API not supported in this browser");
+      return null;
+    }
+
+    this.openPromise = new Promise((resolve) => {
+      try {
+        const req = window.indexedDB.open(DB_NAME, DB_VERSION);
+
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains("meta")) {
+            db.createObjectStore("meta", { keyPath: "key" });
+          }
+          if (!db.objectStoreNames.contains("pages")) {
+            db.createObjectStore("pages", { keyPath: "url" });
+          }
+          if (!db.objectStoreNames.contains("inverted")) {
+            db.createObjectStore("inverted", { keyPath: "stem" });
+          }
+        };
+
+        req.onsuccess = (e) => {
+          const db = e.target.result;
+          db.onversionchange = () => {
+            db.close();
+            this.db = null;
+          };
+          this.db = db;
+          this.openPromise = null;
+          resolve(db);
+        };
+
+        req.onerror = (e) => {
+          const msg = e?.target?.error?.message || "IndexedDB open failed";
+          console.warn("PageMesh: IndexedDB unavailable, switching to in-memory fallback:", msg);
+          this._activateMemoryFallback(msg);
+          resolve(null);
+        };
+
+        req.onblocked = () => {
+          console.warn("PageMesh: IndexedDB open blocked by another tab, using in-memory fallback");
+          this._activateMemoryFallback("IndexedDB blocked by another connection");
+          resolve(null);
+        };
+      } catch (err) {
+        const msg = err?.message || "IndexedDB threw during open";
+        console.warn("PageMesh: IndexedDB error, using in-memory fallback:", msg);
+        this._activateMemoryFallback(msg);
+        resolve(null);
+      }
+    });
+
+    return this.openPromise;
+  }
+
+  _rebuildMemInverted(pagesList) {
+    this.memInverted.clear();
+    pagesList.forEach((page) => {
+      if (!page || !page.terms) return;
+      for (const [stem, termData] of Object.entries(page.terms)) {
+        if (!this.memInverted.has(stem)) {
+          this.memInverted.set(stem, { stem, postings: [] });
+        }
+        this.memInverted.get(stem).postings.push({
+          url: page.url,
+          tf: termData.tf || 1,
+          headings: termData.headings || [],
+          positions: termData.positions || [],
+        });
+      }
+    });
+  }
+
+  async getMeta(key = "sync_state") {
+    const db = await this.open();
+    if (!db) return this.memMeta.get(key) || null;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction("meta", "readonly");
+        const req = tx.objectStore("meta").get(key);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(this.memMeta.get(key) || null);
+        tx.onabort = () => resolve(this.memMeta.get(key) || null);
+      } catch {
+        resolve(this.memMeta.get(key) || null);
+      }
+    });
+  }
+
+  async setMeta(data) {
+    if (data && data.key) {
+      this.memMeta.set(data.key, data);
+    }
+    const db = await this.open();
+    if (!db) return true;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction("meta", "readwrite");
+        tx.objectStore("meta").put(data);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+        tx.onabort = () => resolve(false);
+      } catch {
+        resolve(false);
+      }
+    });
+  }
+
+  async getPage(url) {
+    const db = await this.open();
+    if (!db) return this.memPages.get(url) || null;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction("pages", "readonly");
+        const req = tx.objectStore("pages").get(url);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(this.memPages.get(url) || null);
+        tx.onabort = () => resolve(this.memPages.get(url) || null);
+      } catch {
+        resolve(this.memPages.get(url) || null);
+      }
+    });
+  }
+
+  async getAllPages() {
+    const db = await this.open();
+    if (!db) return Array.from(this.memPages.values());
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction("pages", "readonly");
+        const req = tx.objectStore("pages").getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => resolve(Array.from(this.memPages.values()));
+        tx.onabort = () => resolve(Array.from(this.memPages.values()));
+      } catch {
+        resolve(Array.from(this.memPages.values()));
+      }
+    });
+  }
+
+  async savePagesAndRebuildInverted(pagesList, { replaceAll = true } = {}) {
+    const safePages = Array.isArray(pagesList) ? pagesList.filter((p) => p && p.url) : [];
+    if (replaceAll) {
+      this.memPages.clear();
+    }
+    safePages.forEach((p) => this.memPages.set(p.url, p));
+    const allPagesForIndex = Array.from(this.memPages.values());
+    this._rebuildMemInverted(allPagesForIndex);
+
+    const db = await this.open();
+    if (!db) return true;
+
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(["pages", "inverted"], "readwrite");
+        const pagesStore = tx.objectStore("pages");
+        const invertedStore = tx.objectStore("inverted");
+
+        if (replaceAll) {
+          pagesStore.clear();
+        }
+        safePages.forEach((p) => pagesStore.put(p));
+
+        invertedStore.clear();
+        for (const entry of this.memInverted.values()) {
+          invertedStore.put(entry);
+        }
+
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = (e) => {
+          console.warn("PageMesh: IndexedDB write error, continuing with memory index:", e?.target?.error);
+          resolve(false);
+        };
+        tx.onabort = () => resolve(false);
+      } catch (e) {
+        console.warn("PageMesh: IndexedDB transaction failed:", e);
+        resolve(false);
+      }
+    });
+  }
+
+  _searchMemPostings(allTerms) {
+    const resultsMap = new Map();
+    for (const term of allTerms) {
+      if (this.memInverted.has(term)) {
+        resultsMap.set(term, this.memInverted.get(term));
+      }
+      if (term.length >= 2) {
+        let count = 0;
+        for (const [stem, entry] of this.memInverted.entries()) {
+          if (stem.startsWith(term) && !resultsMap.has(stem)) {
+            resultsMap.set(stem, entry);
+            count++;
+            if (count >= 30) break;
+          }
+        }
+      }
+    }
+    return Array.from(resultsMap.values());
+  }
+
+  async searchPostings(stems, prefixes = []) {
+    const allTerms = [...new Set([...stems, ...prefixes])].filter(Boolean);
+    if (allTerms.length === 0) return [];
+
+    const db = await this.open();
+    if (!db) {
+      return this._searchMemPostings(allTerms);
+    }
+
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction("inverted", "readonly");
+        const store = tx.objectStore("inverted");
+        const resultsMap = new Map();
+        let pending = allTerms.length;
+        let resolved = false;
+
+        const finish = () => {
+          if (!resolved) {
+            resolved = true;
+            resolve(Array.from(resultsMap.values()));
+          }
+        };
+
+        const doneTerm = () => {
+          pending--;
+          if (pending <= 0) finish();
+        };
+
+        tx.onerror = () => {
+          if (!resolved) {
+            resolved = true;
+            resolve(this._searchMemPostings(allTerms));
+          }
+        };
+        tx.onabort = () => {
+          if (!resolved) {
+            resolved = true;
+            resolve(this._searchMemPostings(allTerms));
+          }
+        };
+
+        allTerms.forEach((term) => {
+          const req = store.get(term);
+          req.onsuccess = () => {
+            if (req.result) {
+              resultsMap.set(req.result.stem, req.result);
+            }
+
+            if (term.length >= 2 && typeof IDBKeyRange !== "undefined") {
+              try {
+                const range = IDBKeyRange.bound(term, term + "\uffff", false, false);
+                const cursorReq = store.openCursor(range);
+                let count = 0;
+                cursorReq.onsuccess = (e) => {
+                  const cursor = e.target.result;
+                  if (cursor && count < 30) {
+                    if (!resultsMap.has(cursor.value.stem)) {
+                      resultsMap.set(cursor.value.stem, cursor.value);
+                    }
+                    count++;
+                    cursor.continue();
+                  } else {
+                    doneTerm();
+                  }
+                };
+                cursorReq.onerror = () => doneTerm();
+              } catch {
+                doneTerm();
+              }
+            } else {
+              doneTerm();
+            }
+          };
+          req.onerror = () => doneTerm();
+        });
+      } catch {
+        resolve(this._searchMemPostings(allTerms));
+      }
+    });
+  }
+
+  async clearAll() {
+    this.memMeta.clear();
+    this.memPages.clear();
+    this.memInverted.clear();
+
+    const db = await this.open();
+    if (!db) return true;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(["meta", "pages", "inverted"], "readwrite");
+        tx.objectStore("meta").clear();
+        tx.objectStore("pages").clear();
+        tx.objectStore("inverted").clear();
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+        tx.onabort = () => resolve(false);
+      } catch {
+        resolve(false);
+      }
+    });
+  }
+}
+
+// ==========================================
+// 4. SITEMAP & PATH RESOLUTION UTILITIES
+// ==========================================
+
+export function parseTimeInterval(intervalStr) {
+  if (!intervalStr) return 15 * 60 * 1000;
+  const str = String(intervalStr).trim().toLowerCase();
+  if (/^\d+$/.test(str)) return parseInt(str, 10);
+  const match = str.match(/^(\d+(?:\.\d+)?)\s*(s|m|h|d)?$/);
+  if (!match) return 15 * 60 * 1000;
+  const val = parseFloat(match[1]);
+  const unit = match[2] || "m";
+  switch (unit) {
+    case "s": return val * 1000;
+    case "m": return val * 60 * 1000;
+    case "h": return val * 60 * 60 * 1000;
+    case "d": return val * 24 * 60 * 60 * 1000;
+    default: return 15 * 60 * 1000;
+  }
+}
+
+export function formatRelativeAge(timestamp) {
+  if (!timestamp) return "Never indexed";
+  const diff = Math.max(0, Date.now() - timestamp);
+  const seconds = Math.floor(diff / 1000);
+  if (seconds < 45) return "Just now";
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  return `${days}d ago`;
+}
+
+export function isNewerLastmod(remoteLastmod, cachedLastmod) {
+  if (!remoteLastmod) return false;
+  if (!cachedLastmod) return true;
+  const remoteTs = Date.parse(remoteLastmod);
+  const cachedTs = Date.parse(cachedLastmod);
+  if (!Number.isNaN(remoteTs) && !Number.isNaN(cachedTs)) {
+    return remoteTs > cachedTs;
+  }
+  return String(remoteLastmod) > String(cachedLastmod);
+}
+
+export function normalizePagePath(pageUrl) {
+  let path = pageUrl || "/";
+  if (path.startsWith("http://") || path.startsWith("https://")) {
+    try {
+      path = new URL(pageUrl).pathname;
+    } catch {}
+  }
+  path = path.split("?")[0].split("#")[0];
+  if (!path.startsWith("/")) path = "/" + path;
+  if (path === "/") return "/index";
+  if (path.length > 1 && path.endsWith("/")) {
+    path = path.slice(0, -1);
+  }
+  return path;
+}
+
+export function getIndexUrlForPage(pageUrl, indexFolder = "/indexes") {
+  const path = normalizePagePath(pageUrl);
+  const folder =
+    indexFolder !== null && indexFolder !== undefined
+      ? indexFolder.trim().replace(/\/+$/, "")
+      : "/indexes";
+
+  if (folder) {
+    if (path.endsWith(".html") || path.endsWith(".htm")) {
+      return `${folder}${path}-pagemesh.json`;
+    }
+    return `${folder}${path}.json`;
+  }
+  return `${path}-pagemesh.json`;
+}
+
+export function getCandidateIndexUrls(pageUrl, indexFolder = "/indexes") {
+  const path = normalizePagePath(pageUrl);
+  const folder =
+    indexFolder !== null && indexFolder !== undefined
+      ? indexFolder.trim().replace(/\/+$/, "")
+      : "/indexes";
+
+  const urls = [];
+  if (folder) {
+    if (path.endsWith(".html") || path.endsWith(".htm")) {
+      urls.push(`${folder}${path}-pagemesh.json`);
+      urls.push(`${folder}${path.replace(/\.html?$/, "")}.json`);
+    } else {
+      urls.push(`${folder}${path}.json`);
+      urls.push(`${folder}${path}-pagemesh.json`);
+    }
+    urls.push(`${path}-pagemesh.json`);
+  } else {
+    urls.push(`${path}-pagemesh.json`);
+    urls.push(`${path}.json`);
+    if (path.endsWith(".html") || path.endsWith(".htm")) {
+      urls.push(`${path.replace(/\.html?$/, "")}-pagemesh.json`);
+    }
+  }
+  return [...new Set(urls)];
+}
+
+/**
+ * Parses sitemap XML and filters out Woosh system folder entries.
+ */
+export function parseSitemapEntries(xmlText, systemFolder = "_WOOSH_") {
+  if (typeof DOMParser !== "function") {
+    throw new Error("DOMParser is not supported in this browser");
+  }
+  const parser = new DOMParser();
+  const xmlDoc = parser.parseFromString(xmlText, "application/xml");
+  const parseError = xmlDoc.querySelector("parsererror");
+  if (parseError) {
+    throw new Error("Invalid XML in sitemap");
+  }
+
+  return Array.from(xmlDoc.querySelectorAll("url"))
+    .map((node) => ({
+      loc: node.querySelector("loc")?.textContent?.trim() || "",
+      lastmod: node.querySelector("lastmod")?.textContent?.trim() || "",
+    }))
+    .filter((entry) => Boolean(entry.loc) && !isSystemFolderPath(entry.loc, systemFolder));
+}
+
+// ==========================================
+// 5. PAGE INDEX BUILDER & WOOSH FILE PERSISTENCE
+// ==========================================
+
+function extractCleanText(el) {
+  if (!el) return "";
+  const visible = typeof el.innerText === "string" ? el.innerText.trim() : "";
+  if (visible) return visible;
+  return (el.textContent || "").replace(/\s+/g, " ").trim();
+}
+
+export function buildCurrentPageIndex(indexClass = "search-indexable", lang = "en", options = {}) {
+  const root = options.rootElement || document;
+  const safeClass = (indexClass || "search-indexable").trim().replace(/^\.+/, "");
+  let elements = [];
+
+  if (safeClass) {
+    try {
+      const selector = `.${escapeCssIdent(safeClass)}`;
+      elements = Array.from(root.querySelectorAll(selector)).filter(
+        (el) => !el.closest("page-mesh-search") && !el.closest("woosh-ui") && !el.closest("[data-woosh-artifact]")
+      );
+    } catch {
+      elements = [];
+    }
+  }
+
+  const pageUrl = options.url || (typeof window !== "undefined" ? window.location.pathname : "/") || "/";
+  const h1Text = root.querySelector?.("h1")?.textContent?.trim();
+  const title = options.title || h1Text || root.title || document.title || "Untitled Page";
+  const metaDesc =
+    options.description ||
+    root.querySelector?.('meta[name="description"]')?.getAttribute("content") ||
+    document.querySelector('meta[name="description"]')?.getAttribute("content") ||
+    "";
+
+  const sections = [];
+  let combinedText = "";
+  const headingTokenMap = new Map();
+
+  const recordHeadingTokens = (headingLabel) => {
+    const hTokens = tokenize(headingLabel, lang);
+    hTokens.forEach((ht) => {
+      if (!headingTokenMap.has(ht.stem)) {
+        headingTokenMap.set(ht.stem, new Set());
+      }
+      headingTokenMap.get(ht.stem).add(headingLabel);
+    });
+  };
+
+  recordHeadingTokens(title);
+
+  if (elements.length > 0) {
+    elements.forEach((el, index) => {
+      const headings = Array.from(el.querySelectorAll("h1, h2, h3, h4, h5, h6"));
+      const headingText = headings.length > 0 ? headings[0].textContent.trim() : `Section ${index + 1}`;
+      const headingId = el.id || headings[0]?.id || `section-${index + 1}`;
+      const text = extractCleanText(el);
+      combinedText += " " + text;
+
+      recordHeadingTokens(headingText);
+
+      sections.push({
+        id: headingId,
+        heading: headingText,
+        text: text.replace(/\s+/g, " ").trim().slice(0, 300),
+        anchor: `#${headingId}`,
+      });
+    });
+  } else {
+    // Prefer Woosh editable content / main container before full document.body
+    const fallbackRoot =
+      options.rootElement ||
+      root.getElementById?.("woosh-editable-content") ||
+      root.querySelector?.("block-editor, main") ||
+      root.body ||
+      document.body;
+
+    const clone = fallbackRoot ? fallbackRoot.cloneNode(true) : null;
+    if (clone) {
+      clone
+        .querySelectorAll("page-mesh-search, woosh-ui, [data-woosh-artifact], seo-auditor, script, style, noscript")
+        .forEach((n) => n.remove());
+
+      const headings = Array.from(clone.querySelectorAll("h2, h3"));
+      if (headings.length > 0) {
+        headings.forEach((h, idx) => {
+          const headingText = h.textContent.trim();
+          const headingId = h.id || `section-${idx + 1}`;
+          recordHeadingTokens(headingText);
+          let snippet = "";
+          let sib = h.nextElementSibling;
+          while (sib && !/^H[1-6]$/.test(sib.tagName) && snippet.length < 280) {
+            snippet += " " + extractCleanText(sib);
+            sib = sib.nextElementSibling;
+          }
+          sections.push({
+            id: headingId,
+            heading: headingText,
+            text: snippet.replace(/\s+/g, " ").trim().slice(0, 300),
+            anchor: h.id ? `#${h.id}` : "#main-content",
+          });
+        });
+      }
+    }
+
+    combinedText = extractCleanText(clone || fallbackRoot);
+    if (sections.length === 0) {
+      sections.push({
+        id: "main-content",
+        heading: title,
+        text: combinedText.replace(/\s+/g, " ").trim().slice(0, 300),
+        anchor: "#main-content",
+      });
+    }
+  }
+
+  const tokens = tokenize(`${title} ${metaDesc} ${combinedText}`, lang);
+  const terms = {};
+  tokens.forEach((t, pos) => {
+    if (!terms[t.stem]) {
+      const matchedHeadings = headingTokenMap.has(t.stem)
+        ? Array.from(headingTokenMap.get(t.stem))
+        : [];
+      terms[t.stem] = { tf: 0, headings: matchedHeadings, positions: [] };
+    }
+    terms[t.stem].tf++;
+    terms[t.stem].positions.push(pos);
+  });
+
+  return {
+    version: 1,
+    url: pageUrl,
+    title,
+    description: metaDesc || sections[0]?.text?.slice(0, 150) || "",
+    lang,
+    lastmod: new Date().toISOString(),
+    sections,
+    terms,
+    totalWords: tokens.length,
+  };
+}
+
+export function buildPageIndex(options = {}) {
+  const { indexClass = "search-indexable", lang = "en", ...rest } = options;
+  return buildCurrentPageIndex(indexClass, lang, rest);
+}
+
+/**
+ * Persists a PageMesh index JSON file using Woosh's fileIO infrastructure.
+ * Writes directly into the connected site folder when available, or downloads as JSON.
+ */
+export async function savePageIndexFile({
+  pageIndex,
+  indexFolder = "/indexes",
+  pageUrl,
+  downloadOnly = false,
+}) {
+  const targetUrl = pageUrl || pageIndex?.url || (typeof window !== "undefined" ? window.location.pathname : "/");
+  const indexPath = getIndexUrlForPage(targetUrl, indexFolder);
+  const filename = indexPath.split("/").pop() || "page-index.json";
+  const jsonStr = JSON.stringify(pageIndex, null, 2);
+
+  if (downloadOnly) {
+    downloadAsBlob(jsonStr, filename, "application/json");
+    return { savedDirectly: false, path: indexPath, filename };
+  }
+
+  const types = [{ description: "JSON Files", accept: { "application/json": [".json"] } }];
+  const res = await saveFileSmart(indexPath, jsonStr, filename, types, {
+    kind: "search-index",
+    isDependent: true,
+  });
+  return { ...res, path: indexPath, filename };
+}
+
+// ==========================================
+// 6. SITEMAP SYNC & QUERY EXECUTION
+// ==========================================
+
+export async function syncSitemapIndexes({
+  db,
+  pagesMap,
+  sitemapUrl = "/sitemap.xml",
+  sitemapXml = null,
+  indexFolder = "/indexes",
+  systemFolder = "_WOOSH_",
+  force = false,
+}) {
+  let xmlText = sitemapXml;
+  if (!xmlText) {
+    if (typeof fetch !== "function") {
+      throw new Error("Fetch API is not supported in this browser");
+    }
+    const response = await fetch(sitemapUrl);
+    if (!response.ok) throw new Error(`HTTP ${response.status} fetching sitemap`);
+    xmlText = await response.text();
+  }
+
+  const sitemapEntries = parseSitemapEntries(xmlText, systemFolder);
+  if (sitemapEntries.length === 0) {
+    return { total: 0, updated: 0, skipped: 0, failed: 0, timestamp: Date.now(), empty: true };
+  }
+
+  let updatedCount = 0;
+  let skippedCount = 0;
+  let failedCount = 0;
+  const freshPages = [];
+  const activeUrls = new Set();
+
+  for (const entry of sitemapEntries) {
+    activeUrls.add(entry.loc);
+    const cached = pagesMap.get(entry.loc);
+    const needsFetch = force || !cached || !cached.lastmod || isNewerLastmod(entry.lastmod, cached.lastmod);
+
+    if (!needsFetch) {
+      freshPages.push(cached);
+      skippedCount++;
+      continue;
+    }
+
+    const candidateUrls = getCandidateIndexUrls(entry.loc, indexFolder);
+    let pageIndexData = null;
+    const tried = new Set();
+
+    for (const url of candidateUrls) {
+      if (tried.has(url)) continue;
+      tried.add(url);
+      try {
+        const idxRes = await fetch(url);
+        if (idxRes.ok) {
+          const parsedJson = await idxRes.json();
+          if (parsedJson && typeof parsedJson === "object") {
+            pageIndexData = parsedJson;
+            break;
+          }
+        }
+      } catch {}
+    }
+
+    if (pageIndexData) {
+      pageIndexData.lastmod = entry.lastmod || pageIndexData.lastmod || new Date().toISOString();
+      pageIndexData.url = pageIndexData.url || entry.loc;
+      freshPages.push(pageIndexData);
+      pagesMap.set(entry.loc, pageIndexData);
+      updatedCount++;
+    } else {
+      failedCount++;
+      if (cached) freshPages.push(cached);
+    }
+  }
+
+  // Prune pages removed from sitemap
+  for (const key of Array.from(pagesMap.keys())) {
+    if (!activeUrls.has(key)) {
+      pagesMap.delete(key);
+    }
+  }
+
+  await db.savePagesAndRebuildInverted(freshPages, { replaceAll: true });
+  const timestamp = Date.now();
+  await db.setMeta({
+    key: "sync_state",
+    lastSync: timestamp,
+    sitemapUrl,
+    pagesCount: freshPages.length,
+    lastUpdatedCount: updatedCount,
+    lastSkippedCount: skippedCount,
+    lastFailedCount: failedCount,
+  });
+
+  return {
+    total: freshPages.length,
+    updated: updatedCount,
+    skipped: skippedCount,
+    failed: failedCount,
+    timestamp,
+    empty: false,
+  };
+}
+
+export function extractSnippet(page, queryWords, queryTokens = [], fallbackLang = "en") {
+  const stemsSet = new Set(queryTokens.map((t) => t.stem));
+  const wordsSet = new Set(queryWords);
+
+  if (page.sections && page.sections.length > 0) {
+    for (const sec of page.sections) {
+      const text = sec.text || "";
+      const words = text.split(/\s+/);
+      for (let i = 0; i < words.length; i++) {
+        const clean = normalizeText(words[i]);
+        const stem = stemWesternEuropean(clean, page.lang || fallbackLang);
+
+        const matches =
+          wordsSet.has(clean) ||
+          stemsSet.has(stem) ||
+          queryWords.some((qw) => clean.startsWith(qw) || clean.includes(qw));
+
+        if (matches) {
+          const start = Math.max(0, i - 8);
+          const end = Math.min(words.length, i + 14);
+          const snippetText = words.slice(start, end).join(" ");
+          return {
+            text: (start > 0 ? "... " : "") + snippetText + (end < words.length ? " ..." : ""),
+            anchor: sec.anchor || "",
+          };
+        }
+      }
+    }
+  }
+
+  return {
+    text: page.description || "",
+    anchor: "",
+  };
+}
+
+export function highlightMatches(text, queryWords, queryTokens = [], lang = "en") {
+  if (!text) return "";
+  const stems = queryTokens.map((t) => t.stem);
+  const words = String(text).split(/(\s+|[.,;!?()[\]{}])/);
+
+  return words
+    .map((chunk) => {
+      const escaped = escapeHtml(chunk);
+      const clean = normalizeText(chunk);
+      if (!clean) return escaped;
+
+      const stem = stemWesternEuropean(clean, lang);
+      const isMatch =
+        stems.includes(stem) ||
+        queryWords.some((qw) => clean.startsWith(qw) || clean.includes(qw));
+
+      if (isMatch) {
+        return `<mark class="pms-mark">${escaped}</mark>`;
+      }
+      return escaped;
+    })
+    .join("");
+}
+
+export async function searchIndex({
+  db,
+  pagesMap,
+  query,
+  lang = "en",
+  limit = 8,
+}) {
+  if (!query || !query.trim()) {
+    return { results: [], queryWords: [], queryTokens: [] };
+  }
+
+  const rawQuery = query.trim();
+  const queryWords = rawQuery
+    .toLowerCase()
+    .split(/\s+/)
+    .map(normalizeText)
+    .filter((w) => w.length >= 1);
+
+  if (queryWords.length === 0) {
+    return { results: [], queryWords: [], queryTokens: [] };
+  }
+
+  const queryTokens = tokenize(rawQuery, lang);
+  const stems = queryTokens.map((t) => t.stem);
+  const prefixes = queryWords;
+
+  const postingsList = await db.searchPostings(stems, prefixes);
+  const scores = new Map();
+
+  postingsList.forEach((entry) => {
+    const stem = entry.stem;
+    const isExact = stems.includes(stem);
+    const weightMult = isExact ? 1.0 : 0.7;
+
+    (entry.postings || []).forEach((p) => {
+      let score = Math.min(p.tf || 1, 20) * weightMult;
+      if (p.headings && p.headings.length > 0) score += 6.0;
+
+      const prev = scores.get(p.url) || 0;
+      scores.set(p.url, prev + score);
+    });
+  });
+
+  for (const [url, page] of pagesMap.entries()) {
+    const cleanTitle = normalizeText(page.title || "");
+    const cleanDesc = normalizeText(page.description || "");
+    const cleanUrl = normalizeText(page.url || "");
+
+    let pageBoost = 0;
+
+    for (const qw of queryWords) {
+      if (cleanTitle.includes(qw)) {
+        pageBoost += 25;
+        if (cleanTitle.split(/\s+/).some((w) => w.startsWith(qw))) {
+          pageBoost += 15;
+        }
+      }
+      if (cleanUrl.includes(qw)) pageBoost += 15;
+      if (cleanDesc.includes(qw)) pageBoost += 10;
+
+      if (page.sections && page.sections.length > 0) {
+        let bestSectionBoost = 0;
+        for (const sec of page.sections) {
+          const cleanHeading = normalizeText(sec.heading || "");
+          const cleanText = normalizeText(sec.text || "");
+          if (cleanHeading.includes(qw)) {
+            bestSectionBoost = Math.max(bestSectionBoost, 20);
+          } else if (cleanText.includes(qw)) {
+            bestSectionBoost = Math.max(bestSectionBoost, 8);
+          }
+        }
+        pageBoost += bestSectionBoost;
+      }
+    }
+
+    if (pageBoost > 0) {
+      const prev = scores.get(url) || 0;
+      scores.set(url, prev + pageBoost);
+    }
+  }
+
+  const results = [];
+  for (const [url, score] of scores.entries()) {
+    const page = pagesMap.get(url);
+    if (page && score > 0) {
+      const snippet = extractSnippet(page, queryWords, queryTokens, lang);
+      results.push({
+        url: page.url,
+        title: page.title || url,
+        description: page.description || "",
+        score,
+        snippet,
+        sections: page.sections || [],
+      });
+    }
+  }
+
+  results.sort((a, b) => b.score - a.score);
+  return {
+    results: results.slice(0, limit),
+    queryWords,
+    queryTokens,
+  };
+}

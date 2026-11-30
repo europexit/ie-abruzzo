@@ -7,12 +7,12 @@
 
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { startWooshServer } from "./_WOOSH_/server.js";
+import { startWooshServer } from "./www/_WOOSH_/server.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-startWooshServer({ rootDir: __dirname }).catch((err) => {
+startWooshServer({ rootDir: path.join(__dirname, "www") }).catch((err) => {
   console.error("Failed to start server:", err);
   process.exit(1);
 });

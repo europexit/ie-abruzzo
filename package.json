@@ -1,13 +1,14 @@
 {
-  "name": "woosh-smartpage",
+  "name": "woosh-cms",
   "version": "2.0.0",
-  "description": "Woosh SmartPage System",
+  "description": "WOOSH CMS",
   "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
     "dev": "node server.js",
     "start": "node server.js",
-    "lint": "for f in server.js _WOOSH_/server.js _WOOSH_/woosh.js _WOOSH_/lib/*.js _WOOSH_/plugins/register.js _WOOSH_/plugins/site/*.js _WOOSH_/plugins/woosh/*.js _WOOSH_/CMS/cms.js _WOOSH_/CMS/engine/*.js _WOOSH_/CMS/plugins/*.js _WOOSH_/CMS/lib/*.js; do node -c \"$f\" || exit 1; done",
+    "lint": "for f in server.js www/_WOOSH_/server.js www/_WOOSH_/woosh.js www/_WOOSH_/lib/*.js www/_WOOSH_/plugins/register.js www/_WOOSH_/plugins/site/*.js www/_WOOSH_/plugins/woosh/*.js www/_WOOSH_/CMS/cms.js www/_WOOSH_/CMS/engine/*.js www/_WOOSH_/CMS/plugins/*.js www/_WOOSH_/CMS/lib/*.js; do node -c \"$f\" || exit 1; done",
+    "test": "node --test www/_WOOSH_/lib/persistStore.test.js www/_WOOSH_/CMS/cf-worker/publisher.test.js www/_WOOSH_/CMS/git-worker/git-worker.test.js",
     "build": "echo 'Static build ready'"
   }
 }

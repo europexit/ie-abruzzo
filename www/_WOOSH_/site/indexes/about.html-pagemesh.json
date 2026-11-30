@@ -1,0 +1,493 @@
+{
+  "version": 1,
+  "url": "/about.html",
+  "title": "About - WOOSH CMS",
+  "description": "Project overview, design philosophy, and AGPL-3.0-only licensing of WOOSH CMS.",
+  "lang": "en",
+  "lastmod": "2026-11-30T13:43:04.131Z",
+  "sections": [
+    {
+      "id": "section-1",
+      "heading": "About WOOSH CMS",
+      "text": "WOOSH CMS is built for webmasters who understand HTML5, CSS custom properties, and static hosting, and want browser-native editing tools without introducing a database, PHP/Node build pipeline, or proprietary content format. Every page remains standard HTML on disk. Global site settings live inside ",
+      "anchor": "#main-content"
+    }
+  ],
+  "terms": {
+    "woosh": {
+      "tf": 4,
+      "headings": [
+        "About - WOOSH CMS",
+        "About WOOSH CMS"
+      ],
+      "positions": [
+        0,
+        9,
+        11,
+        13
+      ]
+    },
+    "cm": {
+      "tf": 4,
+      "headings": [
+        "About - WOOSH CMS",
+        "About WOOSH CMS"
+      ],
+      "positions": [
+        1,
+        10,
+        12,
+        14
+      ]
+    },
+    "project": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        2,
+        64
+      ]
+    },
+    "overview": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        3
+      ]
+    },
+    "design": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        4
+      ]
+    },
+    "philosophi": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        5
+      ]
+    },
+    "agpl": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        6,
+        76
+      ]
+    },
+    "3.0": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        7,
+        77
+      ]
+    },
+    "licens": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        8,
+        68,
+        74
+      ]
+    },
+    "built": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        15
+      ]
+    },
+    "webmast": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        16
+      ]
+    },
+    "understand": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        17
+      ]
+    },
+    "html5": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        18
+      ]
+    },
+    "css": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        19
+      ]
+    },
+    "custom": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        20
+      ]
+    },
+    "properti": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        21
+      ]
+    },
+    "static": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        22
+      ]
+    },
+    "host": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        23
+      ]
+    },
+    "want": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        24
+      ]
+    },
+    "browser": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        25
+      ]
+    },
+    "nativ": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        26
+      ]
+    },
+    "edit": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        27
+      ]
+    },
+    "tool": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        28
+      ]
+    },
+    "without": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        29
+      ]
+    },
+    "introduc": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        30
+      ]
+    },
+    "databas": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        31
+      ]
+    },
+    "php": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        32
+      ]
+    },
+    "node": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        33
+      ]
+    },
+    "build": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        34
+      ]
+    },
+    "pipelin": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        35
+      ]
+    },
+    "proprietari": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        36
+      ]
+    },
+    "content": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        37
+      ]
+    },
+    "format": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        38
+      ]
+    },
+    "everi": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        39
+      ]
+    },
+    "page": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        40,
+        52
+      ]
+    },
+    "remain": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        41
+      ]
+    },
+    "standard": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        42
+      ]
+    },
+    "html": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        43
+      ]
+    },
+    "disk": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        44
+      ]
+    },
+    "global": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        45
+      ]
+    },
+    "site": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        46
+      ]
+    },
+    "set": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        47
+      ]
+    },
+    "live": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        48
+      ]
+    },
+    "insid": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        49,
+        55
+      ]
+    },
+    "_woosh_": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        50
+      ]
+    },
+    "sitemap.html": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        51
+      ]
+    },
+    "metadata": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        53
+      ]
+    },
+    "stai": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        54
+      ]
+    },
+    "file'": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        56
+      ]
+    },
+    "head": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        57
+      ]
+    },
+    "sitemap": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        58
+      ]
+    },
+    "atom": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        59
+      ]
+    },
+    "feed": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        60
+      ]
+    },
+    "regener": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        61
+      ]
+    },
+    "automat": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        62
+      ]
+    },
+    "save": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        63
+      ]
+    },
+    "current": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        65
+      ]
+    },
+    "alpha": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        66
+      ]
+    },
+    "qualiti": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        67
+      ]
+    },
+    "strictli": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        69
+      ]
+    },
+    "gnu": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        70
+      ]
+    },
+    "affero": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        71
+      ]
+    },
+    "gener": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        72
+      ]
+    },
+    "public": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        73
+      ]
+    },
+    "v3.0": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        75
+      ]
+    }
+  },
+  "totalWords": 78
+}

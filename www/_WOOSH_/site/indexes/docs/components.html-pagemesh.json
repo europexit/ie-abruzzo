@@ -1,0 +1,8199 @@
+{
+  "version": 1,
+  "url": "/docs/components.html",
+  "title": "Web Components Reference - WOOSH CMS",
+  "description": "API reference for all WOOSH CMS Web Components: attributes, properties, CSS custom properties, methods, and events.",
+  "lang": "en",
+  "lastmod": "2026-11-30T13:43:04.222Z",
+  "sections": [
+    {
+      "id": "section-1",
+      "heading": "Component Summary",
+      "text": "Tag / Module Source File Category Purpose <include-html> IncludeHtml.js Layout Fetches and injects external HTML fragments <auto-page-title> PageTitle.js Layout Renders and syncs <h1> from document.title <auto-breadcrumbs> Breadcrumbs.js Navigation Generates breadcrumb links from URL path <dynamic-i",
+      "anchor": "#main-content"
+    },
+    {
+      "id": "section-2",
+      "heading": "Skipping Components Your Site Does Not Need",
+      "text": "When a page loads /_WOOSH_/woosh.js, it imports /_WOOSH_/plugins/register.js, which registers the built-site vanilla (site/) and hybrid (woosh/) Web Component plugins. (The CMS engine and authoring plugins inside /_WOOSH_/CMS/ are not loaded for normal visitors; they are dynamically imported only wh",
+      "anchor": "#main-content"
+    },
+    {
+      "id": "section-3",
+      "heading": "<include-html> — IncludeHtml.js",
+      "text": "Fetches external HTML fragments (navbars, sidebars, footers) without build tools. When shadow is omitted, the host element replaces itself with the fetched content. Attributes: src (required URI), shadow (\"open\" | \"closed\" | \"none\"), filter-tag (tag name to extract), filter-regexp (case-insensitive ",
+      "anchor": "#main-content"
+    },
+    {
+      "id": "section-4",
+      "heading": "<auto-page-title> — PageTitle.js",
+      "text": "Creates and keeps an <h1 class=\"auto-title\"> synchronized with document.title via a MutationObserver on document.head, falling back to \"Untitled Page\". <auto-page-title></auto-page-title>",
+      "anchor": "#main-content"
+    },
+    {
+      "id": "section-5",
+      "heading": "<auto-breadcrumbs> — Breadcrumbs.js",
+      "text": "Builds an accessible <nav aria-label=\"Breadcrumb\"> from window.location.pathname and humanizes path slugs. Attributes: root-label (default \"Home\"), root-href (default \"/\"), separator (default \"›\"), current (optional last-crumb override). CSS Properties: --breadcrumb-gap, --breadcrumb-color, --breadc",
+      "anchor": "#main-content"
+    },
+    {
+      "id": "section-6",
+      "heading": "<dynamic-indexer> — Indexer.js",
+      "text": "Renders a <ul class=\"woosh-dynamic-indexer-list\"> of non-system HTML pages residing in the same folder, strictly ordered by sitemap.xml. Attributes: folder (defaults to current folder), start (URI to begin listing from), reverse, exclude-current (default \"true\"), exclude-index (default \"true\" when s",
+      "anchor": "#main-content"
+    },
+    {
+      "id": "section-7",
+      "heading": "<peer-page-indexer> — PeerPageIndexer.js",
+      "text": "Indexes sibling directory index pages (for example /section/a/index.html and /section/b/index.html) that share the same <link rel=\"up\"> target, ordered by sitemap.xml. Attributes: target (defaults to current page), format (\"grid\" default or \"list\"), exclude-current (default \"false\"), reverse. <peer-",
+      "anchor": "#main-content"
+    },
+    {
+      "id": "section-8",
+      "heading": "<site-menu> — SiteMenu.js",
+      "text": "Shadow DOM horizontal navigation bar with automatic mobile hamburger drawer and active / aria-current=\"page\" highlighting on slotted <a> links. CSS Properties: --bg-color, --text-color. <site-menu> <a href=\"/\">Home</a> <a href=\"/_WOOSH_/site/docs/index.html\">Docs</a> </site-menu>",
+      "anchor": "#main-content"
+    },
+    {
+      "id": "section-9",
+      "heading": "<theme-switcher> — ThemeSwitcher.js",
+      "text": "Accessible button element (role=\"button\", keyboard Enter/Space support) that toggles document.documentElement.dataset.theme between \"dark\" and \"light\" and saves the selection in localStorage key site-theme. Attributes: default-icon (renders inline half-moon SVG), theme-change-event (dispatches custo",
+      "anchor": "#main-content"
+    },
+    {
+      "id": "section-10",
+      "heading": "<svg-icon> — SvgIcon.js",
+      "text": "Fetches an external .svg icon (such as those in /_WOOSH_/ionicons/svg/) and replaces itself with the raw inline <svg>, forwarding classes and accessibility attributes so CSS color / currentColor works naturally across themes. Attributes: src (SVG URL), aria-label (sets role=\"img\"; when omitted, sets",
+      "anchor": "#main-content"
+    },
+    {
+      "id": "section-11",
+      "heading": "<block-editor> — BlockEditor.js",
+      "text": "In-place block content editor supporting raw HTML editing, bidirectional Markdown conversion (MD button), tag switching, attribute editing, nested container drilling, block copy/paste/reordering, undo/redo, and named snapshots. Constraint: Exactly one <block-editor id=\"woosh-editable-content\"> insta",
+      "anchor": "#main-content"
+    },
+    {
+      "id": "section-12",
+      "heading": "<form-editor> — FormEditor.js",
+      "text": "Document-wide form schema and data inspector. The <form-editor> tag defines where the anchored panel sits (hidden until opened) and manages every <form data-woosh-form> anywhere on the page. Form Markers: data-woosh-form registers a <form> as manageable; data-woosh-form-target marks a form for autom",
+      "anchor": "#main-content"
+    },
+    {
+      "id": "section-13",
+      "heading": "<woosh-ui> — CMS/engine/WooshEngine.js",
+      "text": "Shadow DOM authoring toolbar lazily loaded via /_WOOSH_/CMS/cms.js only when woosh:editMode is enabled in localStorage. Coordinates CMS plugins strictly over DOM CustomEvents across Edit toggle, Office HTML Import, Page Meta & SEO Modal, Sitemap/Base/Form launchers, Undo/Redo, Snapshot, Persist/Publ",
+      "anchor": "#main-content"
+    },
+    {
+      "id": "section-14",
+      "heading": "<sitemap-editor> — SitemapEditor.js",
+      "text": "Visual manager for /_WOOSH_/sitemap.html and /sitemap.xml. Supports reordering folders and pages (controlling indexers and sequence), inspecting/restoring commented drafts, and discovering unlisted HTML files. Attributes: mode (\"modal\" default or \"inline\"). Methods: open(), close(), show(), toggle()",
+      "anchor": "#main-content"
+    },
+    {
+      "id": "section-15",
+      "heading": "<base-url-editor> / <base-url> — BaseUrlEditor.js",
+      "text": "Resolves the configured site base URL from element attributes, page <meta> tags, or _WOOSH_/sitemap.html, and lets authors test or inject <base href=\"...\"> resolution on relative links and assets. Attributes: siteurl, base-url, mode (\"inline\" or \"floating\"), collapsed. Aliases: Registered as both <b",
+      "anchor": "#main-content"
+    },
+    {
+      "id": "section-16",
+      "heading": "<seo-auditor> — site/SeoAuditor.js + woosh/SeoAuditorAdapter.js",
+      "text": "Split into a zero-dependency vanilla Web Component (plugins/site/SeoAuditor.js) and a thin Woosh adapter plugin (plugins/woosh/SeoAuditorAdapter.js). Standalone pages can import site/SeoAuditor.js directly; Woosh pages load SeoAuditorAdapter.js via plugins/register.js so <seo-auditor> responds to wo",
+      "anchor": "#main-content"
+    },
+    {
+      "id": "section-17",
+      "heading": "<social-share-buttons> — SocialShareButtons.js",
+      "text": "Renders share buttons for Facebook, Twitter/X, LinkedIn, Telegram, and Mastodon using live window.location.href and document.title (observed via MutationObserver). CSS Properties: --button-bg, --button-hover, --button-text, --button-padding, --button-gap, --button-border-radius. <social-share-button",
+      "anchor": "#main-content"
+    },
+    {
+      "id": "section-18",
+      "heading": "<copyable-field> — CopyableField.js",
+      "text": "Displays its text content inside an auto-sized read-only <textarea> paired with a one-click clipboard copy button and status confirmation. CSS Properties: --background, --border. <copyable-field>npm run start</copyable-field>",
+      "anchor": "#main-content"
+    },
+    {
+      "id": "section-19",
+      "heading": "<flash-msg> — FlashMsg.js",
+      "text": "Reads any pending flashmsg key from nsstore (sessionStorage) on connect, renders its text, and clears the key immediately. <flash-msg></flash-msg>",
+      "anchor": "#main-content"
+    },
+    {
+      "id": "section-20",
+      "heading": "<double-clickable> — DoubleTap.js",
+      "text": "Normalizes desktop dblclick and mobile double-tap touch gestures within a 300ms threshold, emitting a double-tap event with detail.target. Attributes: prevent-bubbles, prevent-composed, prevent-cancelable. <double-clickable><span>Double-tap target</span></double-clickable>",
+      "anchor": "#main-content"
+    },
+    {
+      "id": "section-21",
+      "heading": "<slide-show> — SlideShow.js",
+      "text": "Shadow DOM carousel expecting slotted <figure> children. Supports arrow buttons, keyboard Left/Right/Escape navigation, touch swipe gestures, and click/tap 1:1 image zoom. Attributes: use-alt-as-caption (synthesizes a <figcaption> from img[alt] when absent). Methods: nextSlide(), prevSlide(), toggle",
+      "anchor": "#main-content"
+    },
+    {
+      "id": "section-22",
+      "heading": "<page-mesh-search> — plugins/woosh/PageMeshSearch.js + /_WOOSH_/lib/pageMesh.js",
+      "text": "Zero-dependency, offline-first client-side search Web Component refactored into Woosh&rsquo;s modular ES architecture. Pure indexing, tokenization, 6-language stemming (en, es, fr, de, it, pt), IndexedDB persistence (PageMeshSearchDB with automatic in-memory fallback), sitemap sync, and query rankin",
+      "anchor": "#main-content"
+    },
+    {
+      "id": "section-23",
+      "heading": "MetaFallbacks — MetaFallbacks.js",
+      "text": "Side-effect module automatically executed at DOMContentLoaded via register.js. Populates empty og:title, og:description, og:url, og:image, twitter:*, link[rel=\"canonical\"], and page JSON-LD fields from live document values without overwriting explicit author-defined tags.",
+      "anchor": "#main-content"
+    },
+    {
+      "id": "section-24",
+      "heading": "Example: Splitting & Converting a Generic Component to Work with WOOSH",
+      "text": "When integrating third-party or reusable Web Components with Woosh, keep the core UI and domain logic in a framework-free vanilla component under /_WOOSH_/plugins/site/, and place all Woosh event wiring inside a lightweight adapter plugin under /_WOOSH_/plugins/woosh/. <seo-auditor> demonstrates thi",
+      "anchor": "#main-content"
+    }
+  ],
+  "terms": {
+    "web": {
+      "tf": 7,
+      "headings": [
+        "Web Components Reference - WOOSH CMS"
+      ],
+      "positions": [
+        0,
+        9,
+        327,
+        1303,
+        1604,
+        2389,
+        2588
+      ]
+    },
+    "compon": {
+      "tf": 17,
+      "headings": [
+        "Web Components Reference - WOOSH CMS",
+        "Component Summary",
+        "Skipping Components Your Site Does Not Need",
+        "Example: Splitting & Converting a Generic Component to Work with WOOSH"
+      ],
+      "positions": [
+        1,
+        10,
+        24,
+        60,
+        309,
+        328,
+        366,
+        1190,
+        1304,
+        1605,
+        2390,
+        2581,
+        2589,
+        2599,
+        2621,
+        2718,
+        2729
+      ]
+    },
+    "refer": {
+      "tf": 3,
+      "headings": [
+        "Web Components Reference - WOOSH CMS"
+      ],
+      "positions": [
+        2,
+        6,
+        25
+      ]
+    },
+    "woosh": {
+      "tf": 57,
+      "headings": [
+        "Web Components Reference - WOOSH CMS",
+        "<woosh-ui> — CMS/engine/WooshEngine.js",
+        "<seo-auditor> — site/SeoAuditor.js + woosh/SeoAuditorAdapter.js",
+        "<page-mesh-search> — plugins/woosh/PageMeshSearch.js + /_WOOSH_/lib/pageMesh.js",
+        "Example: Splitting & Converting a Generic Component to Work with WOOSH"
+      ],
+      "positions": [
+        3,
+        7,
+        32,
+        171,
+        173,
+        217,
+        225,
+        326,
+        400,
+        413,
+        469,
+        496,
+        511,
+        667,
+        930,
+        968,
+        982,
+        1009,
+        1016,
+        1022,
+        1052,
+        1055,
+        1059,
+        1065,
+        1072,
+        1130,
+        1297,
+        1309,
+        1313,
+        1321,
+        1354,
+        1357,
+        1373,
+        1390,
+        1404,
+        1592,
+        1607,
+        1644,
+        1646,
+        1782,
+        1874,
+        1881,
+        1887,
+        2583,
+        2590,
+        2604,
+        2613,
+        2658,
+        2663,
+        2691,
+        2698,
+        2720,
+        2735,
+        2769,
+        2774,
+        2809,
+        2813
+      ]
+    },
+    "cm": {
+      "tf": 25,
+      "headings": [
+        "Web Components Reference - WOOSH CMS",
+        "<woosh-ui> — CMS/engine/WooshEngine.js"
+      ],
+      "positions": [
+        4,
+        8,
+        46,
+        48,
+        51,
+        149,
+        152,
+        162,
+        165,
+        175,
+        178,
+        180,
+        188,
+        191,
+        204,
+        207,
+        330,
+        336,
+        373,
+        410,
+        1074,
+        1085,
+        1091,
+        1750,
+        2645
+      ]
+    },
+    "api": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        5,
+        1036,
+        2115
+      ]
+    },
+    "attribut": {
+      "tf": 22,
+      "headings": [],
+      "positions": [
+        11,
+        548,
+        623,
+        680,
+        726,
+        807,
+        855,
+        863,
+        911,
+        945,
+        949,
+        1030,
+        1124,
+        1225,
+        1254,
+        1270,
+        1336,
+        1519,
+        1560,
+        1931,
+        1936,
+        2648
+      ]
+    },
+    "properti": {
+      "tf": 13,
+      "headings": [],
+      "positions": [
+        12,
+        15,
+        639,
+        768,
+        946,
+        1031,
+        1122,
+        1431,
+        1471,
+        1932,
+        1937,
+        1951,
+        2649
+      ]
+    },
+    "css": {
+      "tf": 11,
+      "headings": [],
+      "positions": [
+        13,
+        145,
+        638,
+        767,
+        856,
+        1430,
+        1470,
+        1982,
+        2384,
+        2404,
+        2456
+      ]
+    },
+    "custom": {
+      "tf": 7,
+      "headings": [],
+      "positions": [
+        14,
+        348,
+        819,
+        1197,
+        1845,
+        2091,
+        2635
+      ]
+    },
+    "method": {
+      "tf": 12,
+      "headings": [],
+      "positions": [
+        16,
+        956,
+        1034,
+        1144,
+        1230,
+        1363,
+        1569,
+        1933,
+        2068,
+        2159,
+        2227,
+        2654
+      ]
+    },
+    "event": {
+      "tf": 17,
+      "headings": [],
+      "positions": [
+        17,
+        226,
+        271,
+        567,
+        817,
+        820,
+        833,
+        1044,
+        1149,
+        1156,
+        1199,
+        1517,
+        2092,
+        2294,
+        2351,
+        2605,
+        2721
+      ]
+    },
+    "doc": {
+      "tf": 11,
+      "headings": [],
+      "positions": [
+        18,
+        493,
+        703,
+        780,
+        782,
+        1346,
+        1900,
+        1904,
+        2238,
+        2631,
+        2740
+      ]
+    },
+    "hub": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        19
+      ]
+    },
+    "gener": {
+      "tf": 7,
+      "headings": [
+        "Example: Splitting & Converting a Generic Component to Work with WOOSH"
+      ],
+      "positions": [
+        20,
+        90,
+        1864,
+        2105,
+        2580,
+        2647,
+        2717
+      ]
+    },
+    "design": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        21
+      ]
+    },
+    "user": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        22,
+        1195
+      ]
+    },
+    "manual": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        23,
+        1196
+      ]
+    },
+    "built": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        26,
+        321
+      ]
+    },
+    "site": {
+      "tf": 46,
+      "headings": [
+        "Skipping Components Your Site Does Not Need",
+        "<site-menu> — SiteMenu.js",
+        "<seo-auditor> — site/SeoAuditor.js + woosh/SeoAuditorAdapter.js"
+      ],
+      "positions": [
+        27,
+        30,
+        59,
+        115,
+        215,
+        310,
+        322,
+        324,
+        352,
+        367,
+        467,
+        487,
+        494,
+        499,
+        502,
+        505,
+        508,
+        517,
+        520,
+        523,
+        526,
+        578,
+        748,
+        773,
+        779,
+        783,
+        805,
+        1250,
+        1295,
+        1306,
+        1318,
+        1342,
+        1381,
+        1650,
+        1829,
+        2054,
+        2233,
+        2449,
+        2486,
+        2602,
+        2624,
+        2668,
+        2715,
+        2725,
+        2732,
+        2778
+      ]
+    },
+    "plugin": {
+      "tf": 37,
+      "headings": [
+        "<page-mesh-search> — plugins/woosh/PageMeshSearch.js + /_WOOSH_/lib/pageMesh.js"
+      ],
+      "positions": [
+        28,
+        29,
+        31,
+        36,
+        49,
+        150,
+        163,
+        189,
+        205,
+        229,
+        318,
+        329,
+        333,
+        359,
+        399,
+        491,
+        1092,
+        1305,
+        1311,
+        1312,
+        1326,
+        1380,
+        1403,
+        1591,
+        1643,
+        1790,
+        2601,
+        2610,
+        2612,
+        2623,
+        2660,
+        2662,
+        2707,
+        2724,
+        2731,
+        2771,
+        2773
+      ]
+    },
+    "import": {
+      "tf": 29,
+      "headings": [],
+      "positions": [
+        33,
+        316,
+        341,
+        363,
+        378,
+        389,
+        495,
+        498,
+        501,
+        504,
+        507,
+        510,
+        516,
+        519,
+        522,
+        525,
+        1101,
+        1176,
+        1317,
+        1397,
+        1805,
+        2640,
+        2665,
+        2695,
+        2700,
+        2722,
+        2736,
+        2776,
+        2780
+      ]
+    },
+    "automat": {
+      "tf": 12,
+      "headings": [],
+      "positions": [
+        34,
+        756,
+        1027,
+        1141,
+        1625,
+        1788,
+        1801,
+        1911,
+        1997,
+        2488,
+        2549,
+        2703
+      ]
+    },
+    "_woosh_": {
+      "tf": 37,
+      "headings": [
+        "<page-mesh-search> — plugins/woosh/PageMeshSearch.js + /_WOOSH_/lib/pageMesh.js"
+      ],
+      "positions": [
+        35,
+        43,
+        50,
+        314,
+        317,
+        335,
+        358,
+        372,
+        398,
+        490,
+        577,
+        778,
+        845,
+        882,
+        1084,
+        1207,
+        1258,
+        1379,
+        1402,
+        1594,
+        1635,
+        1642,
+        1764,
+        1789,
+        1793,
+        1803,
+        2116,
+        2600,
+        2611,
+        2622,
+        2641,
+        2644,
+        2661,
+        2704,
+        2723,
+        2730,
+        2772
+      ]
+    },
+    "register.j": {
+      "tf": 9,
+      "headings": [],
+      "positions": [
+        37,
+        319,
+        360,
+        492,
+        1163,
+        1327,
+        1791,
+        2553,
+        2708
+      ]
+    },
+    "includ": {
+      "tf": 5,
+      "headings": [
+        "<include-html> — IncludeHtml.js"
+      ],
+      "positions": [
+        38,
+        68,
+        528,
+        574,
+        583
+      ]
+    },
+    "script": {
+      "tf": 9,
+      "headings": [],
+      "positions": [
+        39,
+        45,
+        394,
+        402,
+        1161,
+        1375,
+        1383,
+        1398,
+        1406
+      ]
+    },
+    "type": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        40,
+        395,
+        1376,
+        1399
+      ]
+    },
+    "modul": {
+      "tf": 11,
+      "headings": [],
+      "positions": [
+        41,
+        63,
+        300,
+        391,
+        396,
+        403,
+        515,
+        1377,
+        1400,
+        1934,
+        2548
+      ]
+    },
+    "src": {
+      "tf": 9,
+      "headings": [],
+      "positions": [
+        42,
+        397,
+        549,
+        576,
+        864,
+        881,
+        1378,
+        1401,
+        1580
+      ]
+    },
+    "woosh.j": {
+      "tf": 7,
+      "headings": [],
+      "positions": [
+        44,
+        315,
+        382,
+        1394,
+        1794,
+        1804,
+        2705
+      ]
+    },
+    "engin": {
+      "tf": 5,
+      "headings": [
+        "<woosh-ui> — CMS/engine/WooshEngine.js"
+      ],
+      "positions": [
+        47,
+        176,
+        294,
+        331,
+        1075
+      ]
+    },
+    "lazi": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        52,
+        182
+      ]
+    },
+    "load": {
+      "tf": 12,
+      "headings": [],
+      "positions": [
+        53,
+        183,
+        313,
+        337,
+        568,
+        1082,
+        1323,
+        1792,
+        2140,
+        2154,
+        2188,
+        2190
+      ]
+    },
+    "woosh:editmod": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        54,
+        342,
+        1087,
+        1680,
+        2044
+      ]
+    },
+    "enabl": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        55,
+        1088,
+        1337,
+        1386,
+        2650
+      ]
+    },
+    "delet": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        56,
+        362,
+        371,
+        1121,
+        1179
+      ]
+    },
+    "safe": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        57,
+        405,
+        436,
+        481,
+        1705
+      ]
+    },
+    "product": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        58,
+        351,
+        374
+      ]
+    },
+    "summari": {
+      "tf": 1,
+      "headings": [
+        "Component Summary"
+      ],
+      "positions": [
+        61
+      ]
+    },
+    "tag": {
+      "tf": 13,
+      "headings": [],
+      "positions": [
+        62,
+        307,
+        443,
+        454,
+        479,
+        485,
+        557,
+        558,
+        909,
+        998,
+        1257,
+        1796,
+        2576
+      ]
+    },
+    "sourc": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        64
+      ]
+    },
+    "file": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        65,
+        1224,
+        1976,
+        2246
+      ]
+    },
+    "categori": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        66,
+        2812
+      ]
+    },
+    "purpos": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        67,
+        1939
+      ]
+    },
+    "html": {
+      "tf": 20,
+      "headings": [
+        "<include-html> — IncludeHtml.js"
+      ],
+      "positions": [
+        69,
+        75,
+        154,
+        456,
+        460,
+        484,
+        529,
+        533,
+        575,
+        584,
+        673,
+        902,
+        953,
+        1100,
+        1128,
+        1223,
+        1776,
+        1924,
+        1975,
+        2281
+      ]
+    },
+    "includehtml.j": {
+      "tf": 4,
+      "headings": [
+        "<include-html> — IncludeHtml.js"
+      ],
+      "positions": [
+        70,
+        444,
+        497,
+        530
+      ]
+    },
+    "layout": {
+      "tf": 6,
+      "headings": [],
+      "positions": [
+        71,
+        81,
+        450,
+        1798,
+        1838,
+        2170
+      ]
+    },
+    "fetch": {
+      "tf": 9,
+      "headings": [],
+      "positions": [
+        72,
+        141,
+        531,
+        546,
+        841,
+        2173,
+        2301,
+        2350,
+        2367
+      ]
+    },
+    "inject": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        73,
+        1263,
+        2400
+      ]
+    },
+    "extern": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        74,
+        532,
+        842,
+        2713
+      ]
+    },
+    "fragment": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        76,
+        534
+      ]
+    },
+    "auto": {
+      "tf": 10,
+      "headings": [
+        "<auto-page-title> — PageTitle.js",
+        "<auto-breadcrumbs> — Breadcrumbs.js"
+      ],
+      "positions": [
+        77,
+        86,
+        585,
+        593,
+        604,
+        607,
+        610,
+        653,
+        659,
+        1458
+      ]
+    },
+    "page": {
+      "tf": 56,
+      "headings": [
+        "<auto-page-title> — PageTitle.js",
+        "<peer-page-indexer> — PeerPageIndexer.js",
+        "<page-mesh-search> — plugins/woosh/PageMeshSearch.js + /_WOOSH_/lib/pageMesh.js"
+      ],
+      "positions": [
+        78,
+        101,
+        106,
+        281,
+        312,
+        380,
+        385,
+        449,
+        586,
+        603,
+        605,
+        608,
+        674,
+        707,
+        714,
+        730,
+        741,
+        746,
+        763,
+        937,
+        1012,
+        1102,
+        1119,
+        1177,
+        1213,
+        1255,
+        1316,
+        1322,
+        1372,
+        1392,
+        1588,
+        1639,
+        1670,
+        1696,
+        1765,
+        1772,
+        1783,
+        1784,
+        1808,
+        1830,
+        1883,
+        1925,
+        1965,
+        1987,
+        2048,
+        2139,
+        2153,
+        2187,
+        2197,
+        2203,
+        2244,
+        2391,
+        2564,
+        2696,
+        2699,
+        2712
+      ]
+    },
+    "titl": {
+      "tf": 6,
+      "headings": [
+        "<auto-page-title> — PageTitle.js"
+      ],
+      "positions": [
+        79,
+        587,
+        594,
+        606,
+        609,
+        2435
+      ]
+    },
+    "pagetitle.j": {
+      "tf": 4,
+      "headings": [
+        "<auto-page-title> — PageTitle.js"
+      ],
+      "positions": [
+        80,
+        445,
+        500,
+        588
+      ]
+    },
+    "render": {
+      "tf": 9,
+      "headings": [],
+      "positions": [
+        82,
+        392,
+        420,
+        664,
+        810,
+        1415,
+        1491,
+        2216,
+        2394
+      ]
+    },
+    "sync": {
+      "tf": 8,
+      "headings": [],
+      "positions": [
+        83,
+        1629,
+        1744,
+        2000,
+        2211,
+        2677,
+        2788,
+        2798
+      ]
+    },
+    "h1": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        84,
+        591,
+        1856
+      ]
+    },
+    "document.titl": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        85,
+        596,
+        1426
+      ]
+    },
+    "breadcrumb": {
+      "tf": 11,
+      "headings": [
+        "<auto-breadcrumbs> — Breadcrumbs.js"
+      ],
+      "positions": [
+        87,
+        91,
+        611,
+        618,
+        640,
+        642,
+        644,
+        647,
+        650,
+        654,
+        660
+      ]
+    },
+    "breadcrumbs.j": {
+      "tf": 4,
+      "headings": [
+        "<auto-breadcrumbs> — Breadcrumbs.js"
+      ],
+      "positions": [
+        88,
+        446,
+        503,
+        612
+      ]
+    },
+    "navig": {
+      "tf": 7,
+      "headings": [],
+      "positions": [
+        89,
+        98,
+        109,
+        118,
+        754,
+        1552,
+        1799
+      ]
+    },
+    "link": {
+      "tf": 7,
+      "headings": [],
+      "positions": [
+        92,
+        124,
+        721,
+        766,
+        1268,
+        2432,
+        2561
+      ]
+    },
+    "url": {
+      "tf": 19,
+      "headings": [
+        "<base-url-editor> / <base-url> — BaseUrlEditor.js"
+      ],
+      "positions": [
+        93,
+        200,
+        203,
+        866,
+        1243,
+        1246,
+        1252,
+        1273,
+        1281,
+        1284,
+        1286,
+        1291,
+        1946,
+        2269,
+        2329,
+        2331,
+        2353,
+        2355,
+        2438
+      ]
+    },
+    "path": {
+      "tf": 10,
+      "headings": [],
+      "positions": [
+        94,
+        621,
+        1837,
+        1891,
+        2267,
+        2273,
+        2274,
+        2278,
+        2286,
+        2290
+      ]
+    },
+    "dynam": {
+      "tf": 6,
+      "headings": [
+        "<dynamic-indexer> — Indexer.js"
+      ],
+      "positions": [
+        95,
+        340,
+        661,
+        668,
+        700,
+        704
+      ]
+    },
+    "index": {
+      "tf": 53,
+      "headings": [
+        "<dynamic-indexer> — Indexer.js",
+        "<peer-page-indexer> — PeerPageIndexer.js"
+      ],
+      "positions": [
+        96,
+        107,
+        662,
+        669,
+        695,
+        701,
+        705,
+        708,
+        710,
+        713,
+        742,
+        747,
+        1215,
+        1613,
+        1697,
+        1714,
+        1743,
+        1813,
+        1815,
+        1816,
+        1819,
+        1834,
+        1836,
+        1844,
+        1846,
+        1848,
+        1870,
+        1872,
+        1890,
+        1893,
+        1895,
+        1898,
+        1903,
+        1908,
+        1914,
+        1918,
+        1921,
+        1958,
+        1961,
+        1967,
+        1969,
+        1977,
+        1981,
+        1986,
+        2049,
+        2138,
+        2150,
+        2245,
+        2256,
+        2275,
+        2285,
+        2289,
+        2358
+      ]
+    },
+    "indexer.j": {
+      "tf": 3,
+      "headings": [
+        "<dynamic-indexer> — Indexer.js"
+      ],
+      "positions": [
+        97,
+        464,
+        663
+      ]
+    },
+    "list": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        99,
+        110,
+        670,
+        688,
+        734
+      ]
+    },
+    "sibl": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        100,
+        698,
+        711
+      ]
+    },
+    "folder": {
+      "tf": 16,
+      "headings": [],
+      "positions": [
+        102,
+        112,
+        196,
+        676,
+        681,
+        684,
+        702,
+        1212,
+        1718,
+        1753,
+        1814,
+        1894,
+        1919,
+        1959,
+        1963,
+        1970
+      ]
+    },
+    "via": {
+      "tf": 15,
+      "headings": [],
+      "positions": [
+        103,
+        597,
+        1083,
+        1162,
+        1325,
+        1393,
+        1428,
+        1655,
+        1681,
+        1736,
+        1802,
+        1988,
+        2164,
+        2552,
+        2710
+      ]
+    },
+    "sitemap.xml": {
+      "tf": 7,
+      "headings": [],
+      "positions": [
+        104,
+        679,
+        725,
+        1209,
+        1812,
+        1943,
+        2302
+      ]
+    },
+    "peer": {
+      "tf": 5,
+      "headings": [
+        "<peer-page-indexer> — PeerPageIndexer.js"
+      ],
+      "positions": [
+        105,
+        111,
+        706,
+        740,
+        745
+      ]
+    },
+    "peerpageindexer.j": {
+      "tf": 3,
+      "headings": [
+        "<peer-page-indexer> — PeerPageIndexer.js"
+      ],
+      "positions": [
+        108,
+        465,
+        709
+      ]
+    },
+    "share": {
+      "tf": 8,
+      "headings": [
+        "<social-share-buttons> — SocialShareButtons.js"
+      ],
+      "positions": [
+        113,
+        231,
+        235,
+        720,
+        1412,
+        1416,
+        1446,
+        1449
+      ]
+    },
+    "rel": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        114,
+        722,
+        1267,
+        2562
+      ]
+    },
+    "menu": {
+      "tf": 5,
+      "headings": [
+        "<site-menu> — SiteMenu.js"
+      ],
+      "positions": [
+        116,
+        122,
+        749,
+        774,
+        784
+      ]
+    },
+    "sitemenu.j": {
+      "tf": 3,
+      "headings": [
+        "<site-menu> — SiteMenu.js"
+      ],
+      "positions": [
+        117,
+        466,
+        750
+      ]
+    },
+    "shadow": {
+      "tf": 9,
+      "headings": [],
+      "positions": [
+        119,
+        541,
+        552,
+        581,
+        751,
+        1077,
+        1538,
+        2397,
+        2513
+      ]
+    },
+    "dom": {
+      "tf": 9,
+      "headings": [],
+      "positions": [
+        120,
+        752,
+        1078,
+        1094,
+        1539,
+        1770,
+        2396,
+        2398,
+        2743
+      ]
+    },
+    "respons": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        121,
+        2348
+      ]
+    },
+    "activ": {
+      "tf": 10,
+      "headings": [],
+      "positions": [
+        123,
+        760,
+        1338,
+        1691,
+        2247,
+        2257,
+        2293,
+        2525,
+        2651,
+        2751
+      ]
+    },
+    "detect": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        125
+      ]
+    },
+    "theme": {
+      "tf": 14,
+      "headings": [
+        "<theme-switcher> — ThemeSwitcher.js"
+      ],
+      "positions": [
+        126,
+        129,
+        134,
+        785,
+        806,
+        815,
+        822,
+        826,
+        827,
+        831,
+        834,
+        836,
+        862,
+        1659
+      ]
+    },
+    "switcher": {
+      "tf": 4,
+      "headings": [
+        "<theme-switcher> — ThemeSwitcher.js"
+      ],
+      "positions": [
+        127,
+        786,
+        828,
+        837
+      ]
+    },
+    "themeswitcher.j": {
+      "tf": 4,
+      "headings": [
+        "<theme-switcher> — ThemeSwitcher.js"
+      ],
+      "positions": [
+        128,
+        447,
+        506,
+        787
+      ]
+    },
+    "toggl": {
+      "tf": 7,
+      "headings": [],
+      "positions": [
+        130,
+        797,
+        1042,
+        1098,
+        1117,
+        1139,
+        1234
+      ]
+    },
+    "dark": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        131,
+        799
+      ]
+    },
+    "light": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        132,
+        800,
+        2395,
+        2454
+      ]
+    },
+    "data": {
+      "tf": 10,
+      "headings": [],
+      "positions": [
+        133,
+        170,
+        967,
+        994,
+        1008,
+        1015,
+        1021,
+        1064,
+        1129,
+        1886
+      ]
+    },
+    "localstorag": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        135,
+        344,
+        803,
+        1089,
+        2041
+      ]
+    },
+    "persist": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        136,
+        1113,
+        1623
+      ]
+    },
+    "svg": {
+      "tf": 11,
+      "headings": [
+        "<svg-icon> — SvgIcon.js"
+      ],
+      "positions": [
+        137,
+        143,
+        814,
+        838,
+        843,
+        847,
+        851,
+        865,
+        879,
+        884,
+        891
+      ]
+    },
+    "icon": {
+      "tf": 10,
+      "headings": [
+        "<svg-icon> — SvgIcon.js"
+      ],
+      "positions": [
+        138,
+        144,
+        423,
+        809,
+        830,
+        839,
+        844,
+        880,
+        887,
+        892
+      ]
+    },
+    "svgicon.j": {
+      "tf": 5,
+      "headings": [
+        "<svg-icon> — SvgIcon.js"
+      ],
+      "positions": [
+        139,
+        409,
+        419,
+        509,
+        840
+      ]
+    },
+    "media": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        140,
+        275
+      ]
+    },
+    "inlin": {
+      "tf": 9,
+      "headings": [],
+      "positions": [
+        142,
+        153,
+        193,
+        426,
+        811,
+        850,
+        1229,
+        1275,
+        1954
+      ]
+    },
+    "currentcolor": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        146,
+        858
+      ]
+    },
+    "block": {
+      "tf": 12,
+      "headings": [
+        "<block-editor> — BlockEditor.js"
+      ],
+      "positions": [
+        147,
+        156,
+        893,
+        897,
+        916,
+        927,
+        979,
+        985,
+        1188,
+        1849,
+        1877,
+        2215
+      ]
+    },
+    "editor": {
+      "tf": 28,
+      "headings": [
+        "<block-editor> — BlockEditor.js",
+        "<form-editor> — FormEditor.js",
+        "<sitemap-editor> — SitemapEditor.js",
+        "<base-url-editor> / <base-url> — BaseUrlEditor.js"
+      ],
+      "positions": [
+        148,
+        157,
+        161,
+        168,
+        187,
+        201,
+        894,
+        899,
+        928,
+        972,
+        978,
+        980,
+        986,
+        988,
+        997,
+        1048,
+        1057,
+        1061,
+        1069,
+        1071,
+        1203,
+        1237,
+        1241,
+        1244,
+        1282,
+        1287,
+        1292,
+        1878
+      ]
+    },
+    "blockeditor.j": {
+      "tf": 4,
+      "headings": [
+        "<block-editor> — BlockEditor.js"
+      ],
+      "positions": [
+        151,
+        408,
+        424,
+        895
+      ]
+    },
+    "markdown": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        155,
+        905
+      ]
+    },
+    "undo": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        158,
+        920,
+        938,
+        960,
+        1110
+      ]
+    },
+    "snapshot": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        159,
+        923,
+        1112
+      ]
+    },
+    "form": {
+      "tf": 29,
+      "headings": [
+        "<form-editor> — FormEditor.js"
+      ],
+      "positions": [
+        160,
+        169,
+        172,
+        434,
+        966,
+        969,
+        971,
+        977,
+        987,
+        992,
+        996,
+        1007,
+        1010,
+        1013,
+        1017,
+        1019,
+        1023,
+        1026,
+        1047,
+        1050,
+        1053,
+        1056,
+        1060,
+        1063,
+        1066,
+        1067,
+        1068,
+        1070,
+        1108
+      ]
+    },
+    "formeditor.j": {
+      "tf": 3,
+      "headings": [
+        "<form-editor> — FormEditor.js"
+      ],
+      "positions": [
+        164,
+        430,
+        989
+      ]
+    },
+    "document": {
+      "tf": 7,
+      "headings": [],
+      "positions": [
+        166,
+        824,
+        990,
+        1170,
+        2141,
+        2569,
+        2741
+      ]
+    },
+    "wide": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        167,
+        991
+      ]
+    },
+    "ui": {
+      "tf": 8,
+      "headings": [
+        "<woosh-ui> — CMS/engine/WooshEngine.js"
+      ],
+      "positions": [
+        174,
+        234,
+        244,
+        254,
+        414,
+        1073,
+        1882,
+        2593
+      ]
+    },
+    "wooshengine.j": {
+      "tf": 3,
+      "headings": [
+        "<woosh-ui> — CMS/engine/WooshEngine.js"
+      ],
+      "positions": [
+        177,
+        1076,
+        1729
+      ]
+    },
+    "float": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        179,
+        1276,
+        1289,
+        1339,
+        1387
+      ]
+    },
+    "toolbar": {
+      "tf": 6,
+      "headings": [],
+      "positions": [
+        181,
+        421,
+        431,
+        440,
+        1080,
+        1751
+      ]
+    },
+    "edit": {
+      "tf": 17,
+      "headings": [],
+      "positions": [
+        184,
+        388,
+        411,
+        418,
+        427,
+        903,
+        912,
+        931,
+        947,
+        983,
+        1033,
+        1097,
+        1184,
+        1671,
+        1689,
+        1875,
+        2046
+      ]
+    },
+    "mode": {
+      "tf": 12,
+      "headings": [],
+      "positions": [
+        185,
+        412,
+        1185,
+        1226,
+        1238,
+        1274,
+        1288,
+        1332,
+        1672,
+        1690,
+        2047,
+        2682
+      ]
+    },
+    "sitemap": {
+      "tf": 18,
+      "headings": [
+        "<sitemap-editor> — SitemapEditor.js"
+      ],
+      "positions": [
+        186,
+        194,
+        290,
+        432,
+        1106,
+        1202,
+        1236,
+        1240,
+        1628,
+        1757,
+        1761,
+        1811,
+        1940,
+        1941,
+        1945,
+        1998,
+        2172,
+        2212
+      ]
+    },
+    "sitemapeditor.j": {
+      "tf": 3,
+      "headings": [
+        "<sitemap-editor> — SitemapEditor.js"
+      ],
+      "positions": [
+        190,
+        428,
+        1204
+      ]
+    },
+    "modal": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        192,
+        1105,
+        1227,
+        1239
+      ]
+    },
+    "sequenc": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        195,
+        1216
+      ]
+    },
+    "draft": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        197,
+        1220
+      ]
+    },
+    "manag": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        198,
+        1005,
+        1020,
+        1206
+      ]
+    },
+    "base": {
+      "tf": 17,
+      "headings": [
+        "<base-url-editor> / <base-url> — BaseUrlEditor.js"
+      ],
+      "positions": [
+        199,
+        202,
+        210,
+        277,
+        433,
+        1107,
+        1242,
+        1245,
+        1251,
+        1264,
+        1272,
+        1280,
+        1283,
+        1285,
+        1290,
+        1962,
+        2144
+      ]
+    },
+    "baseurleditor.j": {
+      "tf": 3,
+      "headings": [
+        "<base-url-editor> / <base-url> — BaseUrlEditor.js"
+      ],
+      "positions": [
+        206,
+        429,
+        1247
+      ]
+    },
+    "test": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        208,
+        1262
+      ]
+    },
+    "preview": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        209
+      ]
+    },
+    "href": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        211,
+        629,
+        775,
+        777,
+        1265
+      ]
+    },
+    "resolut": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        212,
+        1266
+      ]
+    },
+    "seo": {
+      "tf": 22,
+      "headings": [
+        "<seo-auditor> — site/SeoAuditor.js + woosh/SeoAuditorAdapter.js"
+      ],
+      "positions": [
+        213,
+        219,
+        223,
+        297,
+        1104,
+        1293,
+        1328,
+        1358,
+        1364,
+        1384,
+        1388,
+        1407,
+        1409,
+        2614,
+        2679,
+        2692,
+        2763,
+        2766,
+        2790,
+        2802,
+        2810,
+        2815
+      ]
+    },
+    "auditor": {
+      "tf": 19,
+      "headings": [
+        "<seo-auditor> — site/SeoAuditor.js + woosh/SeoAuditorAdapter.js"
+      ],
+      "positions": [
+        214,
+        224,
+        1294,
+        1329,
+        1359,
+        1365,
+        1385,
+        1389,
+        1408,
+        1410,
+        2615,
+        2680,
+        2693,
+        2764,
+        2767,
+        2791,
+        2803,
+        2811,
+        2816
+      ]
+    },
+    "seoauditor.j": {
+      "tf": 12,
+      "headings": [
+        "<seo-auditor> — site/SeoAuditor.js + woosh/SeoAuditorAdapter.js"
+      ],
+      "positions": [
+        216,
+        468,
+        1296,
+        1307,
+        1319,
+        1343,
+        1382,
+        2625,
+        2669,
+        2726,
+        2733,
+        2779
+      ]
+    },
+    "seoauditoradapter.j": {
+      "tf": 10,
+      "headings": [
+        "<seo-auditor> — site/SeoAuditor.js + woosh/SeoAuditorAdapter.js"
+      ],
+      "positions": [
+        218,
+        470,
+        1298,
+        1314,
+        1324,
+        1355,
+        1405,
+        2664,
+        2711,
+        2775
+      ]
+    },
+    "adapt": {
+      "tf": 9,
+      "headings": [],
+      "positions": [
+        220,
+        228,
+        1310,
+        1352,
+        1396,
+        2609,
+        2659,
+        2701,
+        2770
+      ]
+    },
+    "standalon": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        221,
+        377,
+        1315,
+        1370
+      ]
+    },
+    "vanilla": {
+      "tf": 8,
+      "headings": [],
+      "positions": [
+        222,
+        323,
+        1302,
+        1340,
+        1371,
+        2598,
+        2620,
+        2728
+      ]
+    },
+    "driven": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        227,
+        291
+      ]
+    },
+    "social": {
+      "tf": 5,
+      "headings": [
+        "<social-share-buttons> — SocialShareButtons.js"
+      ],
+      "positions": [
+        230,
+        239,
+        1411,
+        1445,
+        1448
+      ]
+    },
+    "button": {
+      "tf": 22,
+      "headings": [
+        "<social-share-buttons> — SocialShareButtons.js"
+      ],
+      "positions": [
+        232,
+        236,
+        250,
+        435,
+        441,
+        789,
+        792,
+        908,
+        974,
+        1413,
+        1417,
+        1432,
+        1434,
+        1436,
+        1438,
+        1440,
+        1442,
+        1447,
+        1450,
+        1467,
+        1547,
+        1699
+      ]
+    },
+    "socialsharebuttons.j": {
+      "tf": 4,
+      "headings": [
+        "<social-share-buttons> — SocialShareButtons.js"
+      ],
+      "positions": [
+        233,
+        471,
+        521,
+        1414
+      ]
+    },
+    "major": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        237
+      ]
+    },
+    "feder": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        238
+      ]
+    },
+    "network": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        240
+      ]
+    },
+    "copyabl": {
+      "tf": 4,
+      "headings": [
+        "<copyable-field> — CopyableField.js"
+      ],
+      "positions": [
+        241,
+        1451,
+        1474,
+        1479
+      ]
+    },
+    "field": {
+      "tf": 5,
+      "headings": [
+        "<copyable-field> — CopyableField.js"
+      ],
+      "positions": [
+        242,
+        1452,
+        1475,
+        1480,
+        2567
+      ]
+    },
+    "copyablefield.j": {
+      "tf": 4,
+      "headings": [
+        "<copyable-field> — CopyableField.js"
+      ],
+      "positions": [
+        243,
+        472,
+        527,
+        1453
+      ]
+    },
+    "read": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        245,
+        1460,
+        1484
+      ]
+    },
+    "text": {
+      "tf": 6,
+      "headings": [],
+      "positions": [
+        246,
+        771,
+        1437,
+        1455,
+        1492,
+        2057
+      ]
+    },
+    "area": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        247
+      ]
+    },
+    "clipboard": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        248,
+        1465
+      ]
+    },
+    "copi": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        249,
+        917,
+        1466
+      ]
+    },
+    "flash": {
+      "tf": 5,
+      "headings": [
+        "<flash-msg> — FlashMsg.js"
+      ],
+      "positions": [
+        251,
+        422,
+        1481,
+        1496,
+        1498
+      ]
+    },
+    "msg": {
+      "tf": 4,
+      "headings": [
+        "<flash-msg> — FlashMsg.js"
+      ],
+      "positions": [
+        252,
+        1482,
+        1497,
+        1499
+      ]
+    },
+    "flashmsg.j": {
+      "tf": 3,
+      "headings": [
+        "<flash-msg> — FlashMsg.js"
+      ],
+      "positions": [
+        253,
+        473,
+        1483
+      ]
+    },
+    "displai": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        255,
+        1454,
+        2065
+      ]
+    },
+    "consum": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        256
+      ]
+    },
+    "on": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        257,
+        926,
+        1463
+      ]
+    },
+    "time": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        258,
+        1136,
+        2179,
+        2185
+      ]
+    },
+    "sessionstorag": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        259,
+        1489
+      ]
+    },
+    "messag": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        260,
+        2090
+      ]
+    },
+    "doubl": {
+      "tf": 8,
+      "headings": [
+        "<double-clickable> — DoubleTap.js"
+      ],
+      "positions": [
+        261,
+        267,
+        1500,
+        1507,
+        1515,
+        1526,
+        1529,
+        1533
+      ]
+    },
+    "clickabl": {
+      "tf": 4,
+      "headings": [
+        "<double-clickable> — DoubleTap.js"
+      ],
+      "positions": [
+        262,
+        1501,
+        1527,
+        1534
+      ]
+    },
+    "doubletap.j": {
+      "tf": 4,
+      "headings": [
+        "<double-clickable> — DoubleTap.js"
+      ],
+      "positions": [
+        263,
+        474,
+        524,
+        1502
+      ]
+    },
+    "interact": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        264
+      ]
+    },
+    "dispatch": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        265,
+        818,
+        975,
+        1051
+      ]
+    },
+    "normal": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        266,
+        338,
+        1503,
+        2697
+      ]
+    },
+    "tap": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        268,
+        1508,
+        1516,
+        1530,
+        1557
+      ]
+    },
+    "pointer": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        269
+      ]
+    },
+    "touch": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        270,
+        1509,
+        1553
+      ]
+    },
+    "slide": {
+      "tf": 4,
+      "headings": [
+        "<slide-show> — SlideShow.js"
+      ],
+      "positions": [
+        272,
+        1535,
+        1573,
+        1586
+      ]
+    },
+    "show": {
+      "tf": 6,
+      "headings": [
+        "<slide-show> — SlideShow.js"
+      ],
+      "positions": [
+        273,
+        1233,
+        1536,
+        1574,
+        1587,
+        2045
+      ]
+    },
+    "slideshow.j": {
+      "tf": 4,
+      "headings": [
+        "<slide-show> — SlideShow.js"
+      ],
+      "positions": [
+        274,
+        475,
+        518,
+        1537
+      ]
+    },
+    "figur": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        276,
+        1543,
+        1578,
+        1585
+      ]
+    },
+    "carousel": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        278,
+        1540
+      ]
+    },
+    "swipe": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        279,
+        1554
+      ]
+    },
+    "zoom": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        280,
+        1559
+      ]
+    },
+    "mesh": {
+      "tf": 11,
+      "headings": [
+        "<page-mesh-search> — plugins/woosh/PageMeshSearch.js + /_WOOSH_/lib/pageMesh.js"
+      ],
+      "positions": [
+        282,
+        1589,
+        1640,
+        1773,
+        1785,
+        1809,
+        1831,
+        1884,
+        2198,
+        2204,
+        2392
+      ]
+    },
+    "search": {
+      "tf": 28,
+      "headings": [
+        "<page-mesh-search> — plugins/woosh/PageMeshSearch.js + /_WOOSH_/lib/pageMesh.js"
+      ],
+      "positions": [
+        283,
+        285,
+        293,
+        1590,
+        1603,
+        1641,
+        1666,
+        1692,
+        1726,
+        1742,
+        1774,
+        1786,
+        1810,
+        1818,
+        1828,
+        1832,
+        1843,
+        1885,
+        1980,
+        2011,
+        2053,
+        2147,
+        2181,
+        2199,
+        2205,
+        2338,
+        2347,
+        2393
+      ]
+    },
+    "pagemeshsearch.j": {
+      "tf": 8,
+      "headings": [
+        "<page-mesh-search> — plugins/woosh/PageMeshSearch.js + /_WOOSH_/lib/pageMesh.js"
+      ],
+      "positions": [
+        284,
+        401,
+        463,
+        512,
+        1593,
+        1645,
+        1730,
+        1806
+      ]
+    },
+    "zero": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        286,
+        1300,
+        1597,
+        2639,
+        2734
+      ]
+    },
+    "depend": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        287,
+        1301,
+        1598
+      ]
+    },
+    "offlin": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        288,
+        1599,
+        2237,
+        2346
+      ]
+    },
+    "first": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        289,
+        1600,
+        1855
+      ]
+    },
+    "local": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        292,
+        1717
+      ]
+    },
+    "metafallback": {
+      "tf": 2,
+      "headings": [
+        "MetaFallbacks — MetaFallbacks.js"
+      ],
+      "positions": [
+        295,
+        2544
+      ]
+    },
+    "metafallbacks.j": {
+      "tf": 3,
+      "headings": [
+        "MetaFallbacks — MetaFallbacks.js"
+      ],
+      "positions": [
+        296,
+        448,
+        2545
+      ]
+    },
+    "side": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        298,
+        1602,
+        2161,
+        2546
+      ]
+    },
+    "effect": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        299,
+        2547
+      ]
+    },
+    "popul": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        301,
+        1159,
+        2554
+      ]
+    },
+    "empti": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        302,
+        1920,
+        2555
+      ]
+    },
+    "og": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        303
+      ]
+    },
+    "twitter": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        304,
+        1419,
+        2560
+      ]
+    },
+    "json": {
+      "tf": 6,
+      "headings": [],
+      "positions": [
+        305,
+        1698,
+        1721,
+        1966,
+        2291,
+        2565
+      ]
+    },
+    "ld": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        306,
+        2566
+      ]
+    },
+    "skip": {
+      "tf": 6,
+      "headings": [
+        "Skipping Components Your Site Does Not Need"
+      ],
+      "positions": [
+        308,
+        406,
+        437,
+        453,
+        482,
+        2097
+      ]
+    },
+    "need": {
+      "tf": 3,
+      "headings": [
+        "Skipping Components Your Site Does Not Need"
+      ],
+      "positions": [
+        311,
+        386,
+        1374
+      ]
+    },
+    "regist": {
+      "tf": 7,
+      "headings": [],
+      "positions": [
+        320,
+        1018,
+        1154,
+        1279,
+        1731,
+        1787,
+        1800
+      ]
+    },
+    "hybrid": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        325
+      ]
+    },
+    "author": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        332,
+        1079,
+        1261,
+        2574
+      ]
+    },
+    "insid": {
+      "tf": 7,
+      "headings": [],
+      "positions": [
+        334,
+        965,
+        1457,
+        1715,
+        1728,
+        1771,
+        2607
+      ]
+    },
+    "visitor": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        339,
+        2145
+      ]
+    },
+    "true": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        343,
+        693,
+        697,
+        876,
+        1132
+      ]
+    },
+    "minim": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        345,
+        489,
+        2167,
+        2401
+      ]
+    },
+    "javascript": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        346,
+        1198
+      ]
+    },
+    "download": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        347,
+        1115,
+        1175,
+        1722
+      ]
+    },
+    "element": {
+      "tf": 8,
+      "headings": [],
+      "positions": [
+        349,
+        544,
+        790,
+        1253,
+        1853,
+        1868,
+        2067,
+        2636
+      ]
+    },
+    "registr": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        350,
+        1707
+      ]
+    },
+    "us": {
+      "tf": 10,
+      "headings": [],
+      "positions": [
+        353,
+        369,
+        416,
+        1423,
+        1561,
+        1575,
+        1709,
+        1759,
+        1852,
+        2234
+      ]
+    },
+    "either": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        354,
+        2702
+      ]
+    },
+    "approach": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        355
+      ]
+    },
+    "option": {
+      "tf": 10,
+      "headings": [],
+      "positions": [
+        356,
+        370,
+        376,
+        634,
+        1685,
+        2039,
+        2082,
+        2084,
+        2086,
+        2690
+      ]
+    },
+    "prune": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        357
+      ]
+    },
+    "comment": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        361,
+        513,
+        1219
+      ]
+    },
+    "js": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        364,
+        1950,
+        2162
+      ]
+    },
+    "line": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        365
+      ]
+    },
+    "never": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        368,
+        438
+      ]
+    },
+    "host": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        375,
+        543,
+        2383
+      ]
+    },
+    "public": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        379,
+        384
+      ]
+    },
+    "omit": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        381,
+        542,
+        872
+      ]
+    },
+    "lean": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        383
+      ]
+    },
+    "browser": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        387,
+        417,
+        2177,
+        2183
+      ]
+    },
+    "exact": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        390,
+        2617
+      ]
+    },
+    "exampl": {
+      "tf": 4,
+      "headings": [
+        "Example: Splitting & Converting a Generic Component to Work with WOOSH"
+      ],
+      "positions": [
+        393,
+        488,
+        715,
+        2577
+      ]
+    },
+    "requir": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        404,
+        550
+      ]
+    },
+    "hellip": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        407
+      ]
+    },
+    "keep": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        415,
+        590,
+        1127,
+        2591
+      ]
+    },
+    "power": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        425
+      ]
+    },
+    "click": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        439,
+        964,
+        1464,
+        1556
+      ]
+    },
+    "emb": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        442,
+        1780
+      ]
+    },
+    "metadata": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        451,
+        1180
+      ]
+    },
+    "shell": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        452
+      ]
+    },
+    "place": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        455,
+        896,
+        1663,
+        2603
+      ]
+    },
+    "templat": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        457,
+        2171
+      ]
+    },
+    "export": {
+      "tf": 13,
+      "headings": [],
+      "positions": [
+        458,
+        1143,
+        1341,
+        1353,
+        1633,
+        1777,
+        1935,
+        2113,
+        2119,
+        2626,
+        2689,
+        2737,
+        2745
+      ]
+    },
+    "static": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        459,
+        1035,
+        1142,
+        1775,
+        2714
+      ]
+    },
+    "orig": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        461,
+        1116,
+        1131,
+        1137,
+        1778
+      ]
+    },
+    "uncheck": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        462,
+        1779
+      ]
+    },
+    "self": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        476
+      ]
+    },
+    "contain": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        477,
+        914,
+        2406
+      ]
+    },
+    "featur": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        478,
+        2111
+      ]
+    },
+    "alwai": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        480
+      ]
+    },
+    "correspond": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        483
+      ]
+    },
+    "unus": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        486,
+        514
+      ]
+    },
+    "navbar": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        535
+      ]
+    },
+    "sidebar": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        536
+      ]
+    },
+    "footer": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        537,
+        2169
+      ]
+    },
+    "without": {
+      "tf": 6,
+      "headings": [],
+      "positions": [
+        538,
+        1747,
+        2155,
+        2214,
+        2571,
+        2719
+      ]
+    },
+    "build": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        539,
+        613
+      ]
+    },
+    "tool": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        540
+      ]
+    },
+    "replac": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        545,
+        848
+      ]
+    },
+    "content": {
+      "tf": 7,
+      "headings": [],
+      "positions": [
+        547,
+        898,
+        932,
+        984,
+        1456,
+        1835,
+        1876
+      ]
+    },
+    "uri": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        551,
+        686
+      ]
+    },
+    "open": {
+      "tf": 7,
+      "headings": [],
+      "positions": [
+        553,
+        1004,
+        1029,
+        1032,
+        1039,
+        1058,
+        1231
+      ]
+    },
+    "close": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        554,
+        1041,
+        1062,
+        1232
+      ]
+    },
+    "none": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        555,
+        582
+      ]
+    },
+    "filter": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        556,
+        561
+      ]
+    },
+    "name": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        559,
+        821,
+        922
+      ]
+    },
+    "extract": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        560
+      ]
+    },
+    "regexp": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        562
+      ]
+    },
+    "case": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        563
+      ]
+    },
+    "insensit": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        564
+      ]
+    },
+    "captur": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        565
+      ]
+    },
+    "pattern": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        566,
+        2618
+      ]
+    },
+    "error": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        569
+      ]
+    },
+    "bubbl": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        570,
+        1521
+      ]
+    },
+    "compos": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        571,
+        1523
+      ]
+    },
+    "customev": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        572,
+        1095,
+        1169
+      ]
+    },
+    "detail.src": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        573
+      ]
+    },
+    "asset": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        579,
+        1269,
+        1581,
+        1656,
+        1661
+      ]
+    },
+    "nav.html": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        580,
+        1657
+      ]
+    },
+    "creat": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        589
+      ]
+    },
+    "class": {
+      "tf": 13,
+      "headings": [],
+      "positions": [
+        592,
+        666,
+        853,
+        877,
+        886,
+        1817,
+        1842,
+        1847,
+        1871,
+        1978,
+        1983,
+        2637,
+        2746
+      ]
+    },
+    "synchron": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        595,
+        1134
+      ]
+    },
+    "mutationobserv": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        598,
+        1429
+      ]
+    },
+    "document.head": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        599
+      ]
+    },
+    "fall": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        600,
+        1719,
+        1859
+      ]
+    },
+    "back": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        601,
+        1720,
+        1860
+      ]
+    },
+    "untitl": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        602
+      ]
+    },
+    "access": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        614,
+        788,
+        854
+      ]
+    },
+    "nav": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        615
+      ]
+    },
+    "aria": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        616,
+        761,
+        867,
+        874,
+        888
+      ]
+    },
+    "label": {
+      "tf": 6,
+      "headings": [],
+      "positions": [
+        617,
+        625,
+        656,
+        868,
+        889,
+        958
+      ]
+    },
+    "window.location.pathnam": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        619
+      ]
+    },
+    "human": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        620
+      ]
+    },
+    "slug": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        622
+      ]
+    },
+    "root": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        624,
+        628,
+        655,
+        1123
+      ]
+    },
+    "default": {
+      "tf": 14,
+      "headings": [],
+      "positions": [
+        626,
+        630,
+        632,
+        682,
+        692,
+        696,
+        728,
+        733,
+        737,
+        808,
+        829,
+        1228,
+        1896,
+        1938
+      ]
+    },
+    "home": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        627,
+        657,
+        776
+      ]
+    },
+    "separ": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        631,
+        648,
+        658,
+        1675
+      ]
+    },
+    "current": {
+      "tf": 7,
+      "headings": [],
+      "positions": [
+        633,
+        645,
+        683,
+        691,
+        729,
+        736,
+        762
+      ]
+    },
+    "last": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        635
+      ]
+    },
+    "crumb": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        636
+      ]
+    },
+    "overrid": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        637,
+        1688,
+        1957
+      ]
+    },
+    "gap": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        641,
+        1441
+      ]
+    },
+    "color": {
+      "tf": 12,
+      "headings": [],
+      "positions": [
+        643,
+        646,
+        649,
+        770,
+        772,
+        857,
+        2460,
+        2475,
+        2507,
+        2527,
+        2535,
+        2539
+      ]
+    },
+    "font": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        651,
+        2459,
+        2489,
+        2492
+      ]
+    },
+    "size": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        652,
+        1459,
+        2493
+      ]
+    },
+    "ul": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        665
+      ]
+    },
+    "non": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        671,
+        1187
+      ]
+    },
+    "system": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        672,
+        1752
+      ]
+    },
+    "resid": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        675
+      ]
+    },
+    "strictli": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        677,
+        1093
+      ]
+    },
+    "order": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        678,
+        724
+      ]
+    },
+    "start": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        685,
+        1478
+      ]
+    },
+    "begin": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        687
+      ]
+    },
+    "revers": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        689,
+        739
+      ]
+    },
+    "exclud": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        690,
+        694,
+        735,
+        1763,
+        1880
+      ]
+    },
+    "exist": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        699
+      ]
+    },
+    "directori": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        712
+      ]
+    },
+    "section": {
+      "tf": 7,
+      "headings": [],
+      "positions": [
+        716,
+        718,
+        1839,
+        1850,
+        1851,
+        1861,
+        1862
+      ]
+    },
+    "index.html": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        717,
+        719,
+        781
+      ]
+    },
+    "target": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        723,
+        727,
+        1024,
+        1531,
+        1873
+      ]
+    },
+    "format": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        731,
+        743
+      ]
+    },
+    "grid": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        732,
+        744
+      ]
+    },
+    "fals": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        738,
+        1133,
+        2071,
+        2076,
+        2218
+      ]
+    },
+    "horizont": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        753
+      ]
+    },
+    "bar": {
+      "tf": 7,
+      "headings": [],
+      "positions": [
+        755,
+        1652,
+        1667,
+        1693,
+        2050,
+        2416,
+        2446
+      ]
+    },
+    "mobil": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        757,
+        1506
+      ]
+    },
+    "hamburg": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        758
+      ]
+    },
+    "drawer": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        759
+      ]
+    },
+    "highlight": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        764,
+        2538
+      ]
+    },
+    "slot": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        765,
+        1542
+      ]
+    },
+    "bg": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        769,
+        1433,
+        2467,
+        2499,
+        2529
+      ]
+    },
+    "role": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        791,
+        870
+      ]
+    },
+    "keyboard": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        793,
+        1548
+      ]
+    },
+    "enter": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        794
+      ]
+    },
+    "space": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        795
+      ]
+    },
+    "support": {
+      "tf": 6,
+      "headings": [],
+      "positions": [
+        796,
+        900,
+        1210,
+        1545,
+        2002,
+        2110
+      ]
+    },
+    "document.documentelement.dataset.them": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        798
+      ]
+    },
+    "save": {
+      "tf": 7,
+      "headings": [],
+      "positions": [
+        801,
+        1172,
+        1335,
+        1695,
+        1703,
+        1733,
+        2688
+      ]
+    },
+    "select": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        802
+      ]
+    },
+    "kei": {
+      "tf": 7,
+      "headings": [],
+      "positions": [
+        804,
+        940,
+        1487,
+        1494,
+        1687,
+        2036,
+        2042
+      ]
+    },
+    "half": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        812
+      ]
+    },
+    "moon": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        813
+      ]
+    },
+    "chang": {
+      "tf": 7,
+      "headings": [],
+      "positions": [
+        816,
+        823,
+        832,
+        835,
+        1054,
+        1333,
+        2683
+      ]
+    },
+    "detail": {
+      "tf": 6,
+      "headings": [],
+      "positions": [
+        825,
+        1049,
+        2094,
+        2102,
+        2106,
+        2109
+      ]
+    },
+    "ionicon": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        846,
+        883
+      ]
+    },
+    "raw": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        849,
+        901,
+        2003
+      ]
+    },
+    "forward": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        852
+      ]
+    },
+    "work": {
+      "tf": 2,
+      "headings": [
+        "Example: Splitting & Converting a Generic Component to Work with WOOSH"
+      ],
+      "positions": [
+        859,
+        2582
+      ]
+    },
+    "natur": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        860
+      ]
+    },
+    "across": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        861,
+        1096,
+        1171,
+        1668
+      ]
+    },
+    "set": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        869,
+        873,
+        890,
+        1968,
+        2750
+      ]
+    },
+    "img": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        871,
+        1566,
+        1579
+      ]
+    },
+    "hidden": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        875,
+        1003
+      ]
+    },
+    "style": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        878,
+        1658,
+        2447,
+        2457
+      ]
+    },
+    "settings.svg": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        885
+      ]
+    },
+    "bidirect": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        904
+      ]
+    },
+    "convers": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        906
+      ]
+    },
+    "md": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        907
+      ]
+    },
+    "switch": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        910
+      ]
+    },
+    "nest": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        913
+      ]
+    },
+    "drill": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        915
+      ]
+    },
+    "past": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        918,
+        1192
+      ]
+    },
+    "reorder": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        919,
+        1211
+      ]
+    },
+    "redo": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        921,
+        961,
+        1111
+      ]
+    },
+    "constraint": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        924
+      ]
+    },
+    "exactli": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        925
+      ]
+    },
+    "id": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        929,
+        981,
+        1854,
+        1858,
+        2808
+      ]
+    },
+    "instanc": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        933
+      ]
+    },
+    "must": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        934
+      ]
+    },
+    "appear": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        935
+      ]
+    },
+    "per": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        936,
+        1964,
+        2243
+      ]
+    },
+    "histori": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        939
+      ]
+    },
+    "serial": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        941,
+        1173,
+        1756
+      ]
+    },
+    "output": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        942
+      ]
+    },
+    "remain": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        943
+      ]
+    },
+    "unambigu": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        944
+      ]
+    },
+    "boolean": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        948,
+        2754
+      ]
+    },
+    "getter": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        950,
+        954
+      ]
+    },
+    "setter": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        951,
+        955
+      ]
+    },
+    "valu": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        952,
+        2570
+      ]
+    },
+    "savevers": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        957
+      ]
+    },
+    "getvers": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        959
+      ]
+    },
+    "pushsnapshot": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        962
+      ]
+    },
+    "integr": {
+      "tf": 6,
+      "headings": [],
+      "positions": [
+        963,
+        1391,
+        1649,
+        1673,
+        1679,
+        2584
+      ]
+    },
+    "surfac": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        970,
+        2468,
+        2500
+      ]
+    },
+    "handoff": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        973
+      ]
+    },
+    "woosh:open": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        976,
+        1046
+      ]
+    },
+    "schema": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        993
+      ]
+    },
+    "inspector": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        995
+      ]
+    },
+    "defin": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        999,
+        2575
+      ]
+    },
+    "anchor": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1000,
+        1867
+      ]
+    },
+    "panel": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1001
+      ]
+    },
+    "sit": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1002,
+        1922
+      ]
+    },
+    "everi": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1006,
+        1669
+      ]
+    },
+    "anywher": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1011,
+        1797
+      ]
+    },
+    "marker": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1014
+      ]
+    },
+    "mark": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        1025,
+        1833,
+        2443,
+        2533
+      ]
+    },
+    "preselect": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1028
+      ]
+    },
+    "formeditor.openeditor": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1037
+      ]
+    },
+    "targetform": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1038,
+        1040
+      ]
+    },
+    "showformlist": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1043
+      ]
+    },
+    "listen": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1045
+      ]
+    },
+    "lazili": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1081
+      ]
+    },
+    "cms.j": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1086
+      ]
+    },
+    "coordin": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1090
+      ]
+    },
+    "offic": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1099
+      ]
+    },
+    "meta": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1103,
+        1256
+      ]
+    },
+    "launcher": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1109
+      ]
+    },
+    "publish": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        1114,
+        1174,
+        1735
+      ]
+    },
+    "new": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        1118,
+        2268,
+        2354
+      ]
+    },
+    "clone": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1120
+      ]
+    },
+    "expos": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        1125,
+        1694,
+        2646
+      ]
+    },
+    "renderorigin": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1126
+      ]
+    },
+    "real": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1135
+      ]
+    },
+    "checkbox": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1138
+      ]
+    },
+    "clean": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        1140,
+        1755,
+        2653
+      ]
+    },
+    "savepag": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1145
+      ]
+    },
+    "iscurrentdraft": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1146
+      ]
+    },
+    "getsuggestedfilenam": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1147
+      ]
+    },
+    "lifecycl": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1148,
+        1706
+      ]
+    },
+    "companion": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        1150,
+        1160,
+        1200
+      ]
+    },
+    "barrier": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        1151,
+        1157,
+        1201,
+        2399
+      ]
+    },
+    "pre": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        1152,
+        2137,
+        2230
+      ]
+    },
+    "arm": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1153
+      ]
+    },
+    "complet": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1155,
+        1745
+      ]
+    },
+    "lifecycleregistry.j": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1158,
+        1738
+      ]
+    },
+    "emit": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1164,
+        1514
+      ]
+    },
+    "cancel": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        1165,
+        1525,
+        2101
+      ]
+    },
+    "async": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1166,
+        2296
+      ]
+    },
+    "awar": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1167
+      ]
+    },
+    "waituntil": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1168
+      ]
+    },
+    "creation": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1178
+      ]
+    },
+    "updat": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1181,
+        2096
+      ]
+    },
+    "dirti": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1182
+      ]
+    },
+    "state": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1183
+      ]
+    },
+    "log": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1186
+      ]
+    },
+    "warn": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        1189,
+        2112,
+        2423
+      ]
+    },
+    "stall": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1191,
+        1748
+      ]
+    },
+    "timeout": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        1193,
+        1740,
+        2223
+      ]
+    },
+    "see": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1194
+      ]
+    },
+    "visual": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1205
+      ]
+    },
+    "sitemap.html": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1208,
+        1259
+      ]
+    },
+    "control": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1214
+      ]
+    },
+    "inspect": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        1217,
+        1947,
+        2744
+      ]
+    },
+    "restor": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1218
+      ]
+    },
+    "discov": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1221
+      ]
+    },
+    "unlist": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1222
+      ]
+    },
+    "loaddata": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1235
+      ]
+    },
+    "resolv": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        1248,
+        1897,
+        1902,
+        1907
+      ]
+    },
+    "configur": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1249
+      ]
+    },
+    "let": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1260,
+        2266
+      ]
+    },
+    "siteurl": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1271
+      ]
+    },
+    "collaps": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1277
+      ]
+    },
+    "alias": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1278
+      ]
+    },
+    "split": {
+      "tf": 2,
+      "headings": [
+        "Example: Splitting & Converting a Generic Component to Work with WOOSH"
+      ],
+      "positions": [
+        1299,
+        2578
+      ]
+    },
+    "thin": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1308
+      ]
+    },
+    "directli": {
+      "tf": 6,
+      "headings": [],
+      "positions": [
+        1320,
+        1713,
+        1807,
+        2448,
+        2709,
+        2727
+      ]
+    },
+    "respond": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1330
+      ]
+    },
+    "woosh:edit": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1331,
+        2681
+      ]
+    },
+    "woosh:aft": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        1334,
+        1732,
+        1734,
+        2687
+      ]
+    },
+    "seoauditor": {
+      "tf": 6,
+      "headings": [],
+      "positions": [
+        1344,
+        2638,
+        2666,
+        2747,
+        2768,
+        2777
+      ]
+    },
+    "runseoaudit": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        1345,
+        2630,
+        2667,
+        2739
+      ]
+    },
+    "formatseoreportmarkdown": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1347,
+        2632
+      ]
+    },
+    "audit": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1348,
+        2633
+      ]
+    },
+    "pathnam": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1349,
+        2272
+      ]
+    },
+    "escapehtml": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1350
+      ]
+    },
+    "str": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1351
+      ]
+    },
+    "wooshseoauditor": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1356
+      ]
+    },
+    "attachseoauditoradapt": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1360
+      ]
+    },
+    "syncseoauditorinst": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1361
+      ]
+    },
+    "iswooshauditoract": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1362
+      ]
+    },
+    "runaudit": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1366
+      ]
+    },
+    "openpanel": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1367,
+        2655
+      ]
+    },
+    "closepanel": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1368,
+        2656
+      ]
+    },
+    "refreshaudit": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        1369,
+        2657,
+        2757
+      ]
+    },
+    "direct": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1395,
+        1702
+      ]
+    },
+    "facebook": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1418
+      ]
+    },
+    "linkedin": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1420
+      ]
+    },
+    "telegram": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1421
+      ]
+    },
+    "mastodon": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1422
+      ]
+    },
+    "live": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        1424,
+        1632,
+        1664,
+        2568
+      ]
+    },
+    "window.location.href": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1425
+      ]
+    },
+    "observ": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1427
+      ]
+    },
+    "hover": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1435,
+        2530
+      ]
+    },
+    "pad": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1439,
+        2480
+      ]
+    },
+    "border": {
+      "tf": 10,
+      "headings": [],
+      "positions": [
+        1443,
+        1473,
+        2461,
+        2470,
+        2474,
+        2477,
+        2502,
+        2506,
+        2509,
+        2541
+      ]
+    },
+    "radiu": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        1444,
+        2478,
+        2510,
+        2542
+      ]
+    },
+    "textarea": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1461
+      ]
+    },
+    "pair": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1462
+      ]
+    },
+    "statu": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1468,
+        2415
+      ]
+    },
+    "confirm": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1469
+      ]
+    },
+    "background": {
+      "tf": 8,
+      "headings": [],
+      "positions": [
+        1472,
+        2136,
+        2149,
+        2213,
+        2465,
+        2497,
+        2526,
+        2534
+      ]
+    },
+    "npm": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1476
+      ]
+    },
+    "run": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        1477,
+        2012,
+        2176
+      ]
+    },
+    "pend": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1485
+      ]
+    },
+    "flashmsg": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1486
+      ]
+    },
+    "nsstore": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1488
+      ]
+    },
+    "connect": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1490,
+        1716
+      ]
+    },
+    "clear": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1493
+      ]
+    },
+    "immedi": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1495
+      ]
+    },
+    "desktop": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1504
+      ]
+    },
+    "dblclick": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1505
+      ]
+    },
+    "gestur": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1510,
+        1555
+      ]
+    },
+    "within": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1511
+      ]
+    },
+    "300m": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1512
+      ]
+    },
+    "threshold": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1513
+      ]
+    },
+    "detail.target": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1518
+      ]
+    },
+    "prevent": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        1520,
+        1522,
+        1524
+      ]
+    },
+    "span": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1528,
+        1532
+      ]
+    },
+    "expect": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1541
+      ]
+    },
+    "children": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1544
+      ]
+    },
+    "arrow": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1546
+      ]
+    },
+    "left": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1549
+      ]
+    },
+    "right": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1550,
+        2152
+      ]
+    },
+    "escap": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1551
+      ]
+    },
+    "imag": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1558
+      ]
+    },
+    "alt": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        1562,
+        1567,
+        1576,
+        1583
+      ]
+    },
+    "caption": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1563,
+        1577
+      ]
+    },
+    "synthes": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1564
+      ]
+    },
+    "figcapt": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1565
+      ]
+    },
+    "absent": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1568
+      ]
+    },
+    "nextslid": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1570
+      ]
+    },
+    "prevslid": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1571
+      ]
+    },
+    "togglezoom": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1572
+      ]
+    },
+    "photo.jpg": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1582
+      ]
+    },
+    "diagram": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1584
+      ]
+    },
+    "lib": {
+      "tf": 6,
+      "headings": [
+        "<page-mesh-search> — plugins/woosh/PageMeshSearch.js + /_WOOSH_/lib/pageMesh.js"
+      ],
+      "positions": [
+        1595,
+        1636,
+        2117,
+        2642,
+        2675,
+        2785
+      ]
+    },
+    "pagemesh.j": {
+      "tf": 3,
+      "headings": [
+        "<page-mesh-search> — plugins/woosh/PageMeshSearch.js + /_WOOSH_/lib/pageMesh.js"
+      ],
+      "positions": [
+        1596,
+        1637,
+        2118
+      ]
+    },
+    "client": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1601,
+        2160
+      ]
+    },
+    "refactor": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1606
+      ]
+    },
+    "rsquo": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1608
+      ]
+    },
+    "modular": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1609
+      ]
+    },
+    "es": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        1610,
+        1618,
+        2031
+      ]
+    },
+    "architectur": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1611
+      ]
+    },
+    "pure": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        1612,
+        2627,
+        2742
+      ]
+    },
+    "token": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        1614,
+        1660,
+        2121
+      ]
+    },
+    "languag": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1615,
+        2025
+      ]
+    },
+    "stem": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1616,
+        2029
+      ]
+    },
+    "en": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        1617,
+        1826,
+        2024,
+        2030
+      ]
+    },
+    "fr": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1619,
+        2032
+      ]
+    },
+    "de": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1620,
+        2033
+      ]
+    },
+    "pt": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1621,
+        2034
+      ]
+    },
+    "indexeddb": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1622,
+        2174
+      ]
+    },
+    "pagemeshsearchdb": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1624
+      ]
+    },
+    "memori": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1626
+      ]
+    },
+    "fallback": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1627,
+        1913
+      ]
+    },
+    "queri": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        1630,
+        2009,
+        2080,
+        2537
+      ]
+    },
+    "rank": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1631,
+        2063
+      ]
+    },
+    "function": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        1634,
+        2209,
+        2263,
+        2629,
+        2738
+      ]
+    },
+    "wrap": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1638
+      ]
+    },
+    "infrastructur": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1647
+      ]
+    },
+    "header": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1648,
+        1651
+      ]
+    },
+    "embed": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1653
+      ]
+    },
+    "global": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1654
+      ]
+    },
+    "site.css": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1662
+      ]
+    },
+    "ctrl": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1665
+      ]
+    },
+    "instead": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1674
+      ]
+    },
+    "session": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1676
+      ]
+    },
+    "flag": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1677
+      ]
+    },
+    "checkadminstatu": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1678,
+        2088
+      ]
+    },
+    "nsstore.j": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1682
+      ]
+    },
+    "still": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1683
+      ]
+    },
+    "honor": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1684
+      ]
+    },
+    "admin": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        1686,
+        2035,
+        2445
+      ]
+    },
+    "wire": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1700,
+        2606
+      ]
+    },
+    "savecurrentpageindex": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        1701,
+        1708,
+        2083
+      ]
+    },
+    "race": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1704
+      ]
+    },
+    "fileio.j": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1710
+      ]
+    },
+    "savefilesmart": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1711
+      ]
+    },
+    "write": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1712
+      ]
+    },
+    "disconnect": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1723
+      ]
+    },
+    "rather": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1724
+      ]
+    },
+    "hardcod": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1725
+      ]
+    },
+    "call": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1727,
+        2685
+      ]
+    },
+    "registerlifecyclehook": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1737
+      ]
+    },
+    "explicit": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1739,
+        2573
+      ]
+    },
+    "guard": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1741
+      ]
+    },
+    "cleanli": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1746
+      ]
+    },
+    "coupl": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1749
+      ]
+    },
+    "exclus": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1754
+      ]
+    },
+    "pars": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1758
+      ]
+    },
+    "issystemfolderpath": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1760
+      ]
+    },
+    "generator.j": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1762
+      ]
+    },
+    "serializer.j": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1766
+      ]
+    },
+    "reset": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1767
+      ]
+    },
+    "transient": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1768
+      ]
+    },
+    "runtim": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1769
+      ]
+    },
+    "snippet": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        1781,
+        2163,
+        2168,
+        2441
+      ]
+    },
+    "drop": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1795
+      ]
+    },
+    "reindex": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        1820,
+        1990,
+        2069,
+        2420
+      ]
+    },
+    "interv": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1821,
+        1991
+      ]
+    },
+    "15m": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1822,
+        1994
+      ]
+    },
+    "min": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1823,
+        2005
+      ]
+    },
+    "char": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1824,
+        2006
+      ]
+    },
+    "lang": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        1825,
+        2021,
+        2022
+      ]
+    },
+    "placehold": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        1827,
+        2051,
+        2052,
+        2056
+      ]
+    },
+    "discoveri": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1840
+      ]
+    },
+    "add": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        1841,
+        2166,
+        2239
+      ]
+    },
+    "h6": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1857
+      ]
+    },
+    "etc": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1863
+      ]
+    },
+    "deep": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1865
+      ]
+    },
+    "result": {
+      "tf": 13,
+      "headings": [],
+      "positions": [
+        1866,
+        2058,
+        2064,
+        2103,
+        2426,
+        2428,
+        2431,
+        2434,
+        2437,
+        2440,
+        2496,
+        2520,
+        2523
+      ]
+    },
+    "match": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        1869,
+        2315,
+        2319
+      ]
+    },
+    "main": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1879
+      ]
+    },
+    "artifact": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1888
+      ]
+    },
+    "canon": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1889,
+        2563
+      ]
+    },
+    "getindexurlforpag": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1892,
+        2128
+      ]
+    },
+    "index.json": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1899
+      ]
+    },
+    "intro": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1901
+      ]
+    },
+    "intro.json": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1905
+      ]
+    },
+    "about.html": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        1906,
+        1909,
+        1916,
+        1927,
+        1929
+      ]
+    },
+    "pagemesh.json": {
+      "tf": 6,
+      "headings": [],
+      "positions": [
+        1910,
+        1917,
+        1930,
+        1973,
+        2287,
+        2360
+      ]
+    },
+    "candid": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1912
+      ]
+    },
+    "about.json": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1915
+      ]
+    },
+    "besid": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1923,
+        1974
+      ]
+    },
+    "e.g": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1926
+      ]
+    },
+    "rarr": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1928,
+        2706
+      ]
+    },
+    "sitemapurl": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1942
+      ]
+    },
+    "xml": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1944,
+        1955
+      ]
+    },
+    "loc": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        1948,
+        2310,
+        2311
+      ]
+    },
+    "lastmod": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1949
+      ]
+    },
+    "sitemapxml": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1952
+      ]
+    },
+    "accept": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1953
+      ]
+    },
+    "string": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1956
+      ]
+    },
+    "indexfold": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1960
+      ]
+    },
+    "co": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1971
+      ]
+    },
+    "locat": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1972
+      ]
+    },
+    "indexclass": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1979
+      ]
+    },
+    "selector": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1984
+      ]
+    },
+    "scan": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1985
+      ]
+    },
+    "buildcurrentpageindex": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1989,
+        2125
+      ]
+    },
+    "reindexinterv": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1992
+      ]
+    },
+    "reindexintervalm": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1993
+      ]
+    },
+    "minimum": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        1995,
+        2008,
+        2013,
+        2066
+      ]
+    },
+    "ag": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        1996,
+        2418
+      ]
+    },
+    "re": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        1999
+      ]
+    },
+    "mount": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2001
+      ]
+    },
+    "millisecond": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        2004,
+        2020
+      ]
+    },
+    "minchar": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2007
+      ]
+    },
+    "charact": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2010
+      ]
+    },
+    "debounc": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        2014,
+        2015,
+        2018
+      ]
+    },
+    "debouncem": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2016
+      ]
+    },
+    "input": {
+      "tf": 6,
+      "headings": [],
+      "positions": [
+        2017,
+        2055,
+        2408,
+        2411,
+        2463,
+        2484
+      ]
+    },
+    "delai": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2019
+      ]
+    },
+    "document.documentelement.lang": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2023
+      ]
+    },
+    "code": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2026
+      ]
+    },
+    "stop": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2027
+      ]
+    },
+    "word": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2028
+      ]
+    },
+    "adminkei": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2037
+      ]
+    },
+    "page_mesh_admin": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2038
+      ]
+    },
+    "extra": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2040
+      ]
+    },
+    "addit": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2043
+      ]
+    },
+    "limit": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2059
+      ]
+    },
+    "resultslimit": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2060
+      ]
+    },
+    "maximum": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2061
+      ]
+    },
+    "number": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2062
+      ]
+    },
+    "forc": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        2070,
+        2075
+      ]
+    },
+    "customxml": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        2072,
+        2077
+      ]
+    },
+    "null": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        2073,
+        2078,
+        2333
+      ]
+    },
+    "syncwithsitemap": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2074
+      ]
+    },
+    "executesearch": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2079
+      ]
+    },
+    "reindexcurrentpag": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2081
+      ]
+    },
+    "downloadcurrentpageindex": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2085
+      ]
+    },
+    "clearcach": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2087
+      ]
+    },
+    "showwarn": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2089
+      ]
+    },
+    "pms:sync": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2093
+      ]
+    },
+    "total": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2095
+      ]
+    },
+    "fail": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        2098,
+        2340
+      ]
+    },
+    "timestamp": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2099
+      ]
+    },
+    "pms:select": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2100
+      ]
+    },
+    "pms:index": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2104
+      ]
+    },
+    "pageindexjson": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2107
+      ]
+    },
+    "pms:unsupport": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2108
+      ]
+    },
+    "librari": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2114
+      ]
+    },
+    "pagemeshdb": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2120
+      ]
+    },
+    "stemwesterneuropean": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2122
+      ]
+    },
+    "porterstemmeren": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2123
+      ]
+    },
+    "normalizetext": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2124
+      ]
+    },
+    "buildpageindex": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2126
+      ]
+    },
+    "savepageindexfil": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2127
+      ]
+    },
+    "getcandidateindexurl": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2129
+      ]
+    },
+    "parsesitemapentri": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2130
+      ]
+    },
+    "syncsitemapindex": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2131
+      ]
+    },
+    "searchindex": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2132
+      ]
+    },
+    "extractsnippet": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2133
+      ]
+    },
+    "highlightmatch": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2134
+      ]
+    },
+    "checkbrowsersupport": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2135
+      ]
+    },
+    "portal": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2142
+      ]
+    },
+    "knowledg": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2143
+      ]
+    },
+    "will": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2146
+      ]
+    },
+    "kick": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2148
+      ]
+    },
+    "merg": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        2151,
+        2175
+      ]
+    },
+    "affect": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2156
+      ]
+    },
+    "paint": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2157
+      ]
+    },
+    "perform": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2158
+      ]
+    },
+    "requestidlecallback": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        2165,
+        2219,
+        2221
+      ]
+    },
+    "idl": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        2178,
+        2184
+      ]
+    },
+    "trigger": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2180
+      ]
+    },
+    "warmup": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2182
+      ]
+    },
+    "initi": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2186
+      ]
+    },
+    "window.addeventlisten": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2189
+      ]
+    },
+    "const": {
+      "tf": 12,
+      "headings": [],
+      "positions": [
+        2191,
+        2200,
+        2258,
+        2298,
+        2303,
+        2307,
+        2312,
+        2314,
+        2321,
+        2352,
+        2365,
+        2787
+      ]
+    },
+    "warmsearchengin": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        2192,
+        2222,
+        2226
+      ]
+    },
+    "customel": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2193
+      ]
+    },
+    "window": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        2194,
+        2220
+      ]
+    },
+    "return": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        2195,
+        2284,
+        2288,
+        2376,
+        2380
+      ]
+    },
+    "customelements.whendefin": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2196
+      ]
+    },
+    "searchel": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        2201,
+        2206
+      ]
+    },
+    "document.queryselector": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2202
+      ]
+    },
+    "typeof": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2207
+      ]
+    },
+    "searchel.reindex": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        2208,
+        2217
+      ]
+    },
+    "increment": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2210
+      ]
+    },
+    "els": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2224
+      ]
+    },
+    "settimeout": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2225
+      ]
+    },
+    "servic": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        2228,
+        2235,
+        2252
+      ]
+    },
+    "worker": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        2229,
+        2236,
+        2253
+      ]
+    },
+    "cach": {
+      "tf": 8,
+      "headings": [],
+      "positions": [
+        2231,
+        2255,
+        2261,
+        2322,
+        2344,
+        2364,
+        2379,
+        2381
+      ]
+    },
+    "sw.j": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        2232,
+        2241,
+        2251
+      ]
+    },
+    "handler": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2240
+      ]
+    },
+    "prefetch": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        2242,
+        2254,
+        2339
+      ]
+    },
+    "serv": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2248
+      ]
+    },
+    "stale": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        2249,
+        2342
+      ]
+    },
+    "revalid": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        2250,
+        2343
+      ]
+    },
+    "search_cache_nam": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        2259,
+        2325,
+        2372
+      ]
+    },
+    "pagemesh": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        2260,
+        2451
+      ]
+    },
+    "v1": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2262
+      ]
+    },
+    "resolveindexpath": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        2264,
+        2318
+      ]
+    },
+    "locurl": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        2265,
+        2270
+      ]
+    },
+    "self.location.origin": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2271
+      ]
+    },
+    "path.length": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2276
+      ]
+    },
+    "path.endswith": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        2277,
+        2280,
+        2282
+      ]
+    },
+    "path.slic": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2279
+      ]
+    },
+    "htm": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2283
+      ]
+    },
+    "self.addeventlisten": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        2292,
+        2349
+      ]
+    },
+    "event.waituntil": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2295
+      ]
+    },
+    "try": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2297
+      ]
+    },
+    "sitemapr": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2299
+      ]
+    },
+    "await": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        2300,
+        2305,
+        2323,
+        2326
+      ]
+    },
+    "sitemaptext": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2304
+      ]
+    },
+    "sitemapres.text": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2306
+      ]
+    },
+    "locmatch": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        2308,
+        2316
+      ]
+    },
+    "sitemaptext.matchal": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2309
+      ]
+    },
+    "indexurl": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2313
+      ]
+    },
+    "indexurls.push": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2317
+      ]
+    },
+    "trim": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2320
+      ]
+    },
+    "caches.open": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        2324,
+        2371
+      ]
+    },
+    "promise.al": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2327
+      ]
+    },
+    "indexurls.map": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2328
+      ]
+    },
+    "cache.add": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2330
+      ]
+    },
+    "catch": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        2332,
+        2334,
+        2378
+      ]
+    },
+    "err": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        2335,
+        2341
+      ]
+    },
+    "console.warn": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2336
+      ]
+    },
+    "sw": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2337
+      ]
+    },
+    "instant": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2345
+      ]
+    },
+    "event.request.url": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2356
+      ]
+    },
+    "url.pathname.startswith": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2357
+      ]
+    },
+    "url.pathname.endswith": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2359
+      ]
+    },
+    "event.respondwith": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2361
+      ]
+    },
+    "caches.match": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2362
+      ]
+    },
+    "event.request": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        2363,
+        2368,
+        2374
+      ]
+    },
+    "fetchpromis": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        2366,
+        2382
+      ]
+    },
+    "networkr": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        2369,
+        2377
+      ]
+    },
+    "networkres.ok": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2370
+      ]
+    },
+    "c.put": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2373
+      ]
+    },
+    "networkres.clon": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2375
+      ]
+    },
+    "skin": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2385
+      ]
+    },
+    "guid": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2386
+      ]
+    },
+    "ultra": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        2387,
+        2453
+      ]
+    },
+    "lightweight": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        2388,
+        2608
+      ]
+    },
+    "structur": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        2402,
+        2455
+      ]
+    },
+    "posit": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2403
+      ]
+    },
+    "pm": {
+      "tf": 22,
+      "headings": [],
+      "positions": [
+        2405,
+        2407,
+        2410,
+        2412,
+        2414,
+        2417,
+        2419,
+        2422,
+        2425,
+        2427,
+        2430,
+        2433,
+        2436,
+        2439,
+        2442,
+        2444,
+        2462,
+        2483,
+        2495,
+        2519,
+        2522,
+        2532
+      ]
+    },
+    "wrapper": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        2409,
+        2464
+      ]
+    },
+    "kbd": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2413
+      ]
+    },
+    "btn": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2421
+      ]
+    },
+    "banner": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2424
+      ]
+    },
+    "item": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2429
+      ]
+    },
+    "stylesheet": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2450
+      ]
+    },
+    "ship": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2452
+      ]
+    },
+    "site'": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2458
+      ]
+    },
+    "var": {
+      "tf": 5,
+      "headings": [],
+      "positions": [
+        2466,
+        2473,
+        2498,
+        2505,
+        2528
+      ]
+    },
+    "ffffff": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        2469,
+        2501
+      ]
+    },
+    "1px": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        2471,
+        2503
+      ]
+    },
+    "solid": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        2472,
+        2504
+      ]
+    },
+    "e2e8f0": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        2476,
+        2508
+      ]
+    },
+    "0.5rem": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        2479,
+        2481,
+        2511
+      ]
+    },
+    "0.75rem": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2482
+      ]
+    },
+    "inherit": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        2485,
+        2491
+      ]
+    },
+    "typographi": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2487
+      ]
+    },
+    "famili": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2490
+      ]
+    },
+    "0.875rem": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2494
+      ]
+    },
+    "box": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2512
+      ]
+    },
+    "10px": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2514
+      ]
+    },
+    "15px": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2515
+      ]
+    },
+    "3px": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2516
+      ]
+    },
+    "rgba": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2517
+      ]
+    },
+    "0.1": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2518
+      ]
+    },
+    "item:hov": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2521
+      ]
+    },
+    "item.pm": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2524
+      ]
+    },
+    "f1f5f9": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2531
+      ]
+    },
+    "fef08a": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2536
+      ]
+    },
+    "854d0e": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2540
+      ]
+    },
+    "0.125rem": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2543
+      ]
+    },
+    "execut": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2550
+      ]
+    },
+    "domcontentload": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2551
+      ]
+    },
+    "og:titl": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2556
+      ]
+    },
+    "og:descript": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2557
+      ]
+    },
+    "og:url": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2558
+      ]
+    },
+    "og:imag": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2559
+      ]
+    },
+    "overwrit": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2572
+      ]
+    },
+    "convert": {
+      "tf": 1,
+      "headings": [
+        "Example: Splitting & Converting a Generic Component to Work with WOOSH"
+      ],
+      "positions": [
+        2579
+      ]
+    },
+    "third": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2585
+      ]
+    },
+    "parti": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2586
+      ]
+    },
+    "reusabl": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2587
+      ]
+    },
+    "core": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2592
+      ]
+    },
+    "domain": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2594
+      ]
+    },
+    "logic": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2595
+      ]
+    },
+    "framework": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2596
+      ]
+    },
+    "free": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2597
+      ]
+    },
+    "demonstr": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2616
+      ]
+    },
+    "codebas": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2619
+      ]
+    },
+    "util": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2628
+      ]
+    },
+    "alongsid": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2634
+      ]
+    },
+    "engine.j": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        2643,
+        2676,
+        2786
+      ]
+    },
+    "provid": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2652
+      ]
+    },
+    "plu": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2670
+      ]
+    },
+    "iseditmod": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        2671,
+        2781,
+        2795
+      ]
+    },
+    "onwooshev": {
+      "tf": 4,
+      "headings": [],
+      "positions": [
+        2672,
+        2782,
+        2796,
+        2799
+      ]
+    },
+    "registerwooshplugin": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        2673,
+        2783,
+        2807
+      ]
+    },
+    "woosh_ev": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        2674,
+        2784
+      ]
+    },
+    "el.act": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        2678,
+        2794
+      ]
+    },
+    "fire": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2684
+      ]
+    },
+    "el.refreshaudit": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        2686,
+        2806
+      ]
+    },
+    "subclass": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2694
+      ]
+    },
+    "want": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2716
+      ]
+    },
+    "extend": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2748
+      ]
+    },
+    "htmlelement": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2749
+      ]
+    },
+    "val": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        2752,
+        2755
+      ]
+    },
+    "_externalact": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2753
+      ]
+    },
+    "this.rend": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        2756,
+        2761
+      ]
+    },
+    "_isopen": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2758
+      ]
+    },
+    "_lastaudit": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2759
+      ]
+    },
+    "this.runaudit": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2760
+      ]
+    },
+    "customelements.get": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2762
+      ]
+    },
+    "customelements.defin": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2765
+      ]
+    },
+    "document.queryselectoral": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        2789,
+        2801
+      ]
+    },
+    "foreach": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        2792,
+        2804
+      ]
+    },
+    "el": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        2793,
+        2805
+      ]
+    },
+    "woosh_events.edit_mode_chang": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2797
+      ]
+    },
+    "woosh_events.after_sav": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2800
+      ]
+    },
+    "tagnam": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        2814
+      ]
+    }
+  },
+  "totalWords": 2817
+}

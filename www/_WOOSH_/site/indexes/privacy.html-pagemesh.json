@@ -1,0 +1,449 @@
+{
+  "version": 1,
+  "url": "/privacy.html",
+  "title": "Privacy Policy - WOOSH CMS",
+  "description": "Client-side privacy model of WOOSH CMS.",
+  "lang": "en",
+  "lastmod": "2026-11-30T13:43:04.134Z",
+  "sections": [
+    {
+      "id": "section-1",
+      "heading": "Client-Side Privacy Model",
+      "text": "WOOSH CMS operates without a backend database, tracking cookies, or telemetry endpoints. Standard visitors receive static files and client-side Web Components without authoring UI loaded. When you enable Edit Mode in /_WOOSH_/CMS/config.html, undo history, version snapshots, theme preference, and op",
+      "anchor": "#main-content"
+    }
+  ],
+  "terms": {
+    "privaci": {
+      "tf": 3,
+      "headings": [
+        "Privacy Policy - WOOSH CMS",
+        "Client-Side Privacy Model"
+      ],
+      "positions": [
+        0,
+        6,
+        12
+      ]
+    },
+    "polici": {
+      "tf": 1,
+      "headings": [
+        "Privacy Policy - WOOSH CMS"
+      ],
+      "positions": [
+        1
+      ]
+    },
+    "woosh": {
+      "tf": 4,
+      "headings": [
+        "Privacy Policy - WOOSH CMS"
+      ],
+      "positions": [
+        2,
+        8,
+        14,
+        59
+      ]
+    },
+    "cm": {
+      "tf": 4,
+      "headings": [
+        "Privacy Policy - WOOSH CMS"
+      ],
+      "positions": [
+        3,
+        9,
+        15,
+        41
+      ]
+    },
+    "client": {
+      "tf": 3,
+      "headings": [
+        "Client-Side Privacy Model"
+      ],
+      "positions": [
+        4,
+        10,
+        29
+      ]
+    },
+    "side": {
+      "tf": 3,
+      "headings": [
+        "Client-Side Privacy Model"
+      ],
+      "positions": [
+        5,
+        11,
+        30
+      ]
+    },
+    "model": {
+      "tf": 2,
+      "headings": [
+        "Client-Side Privacy Model"
+      ],
+      "positions": [
+        7,
+        13
+      ]
+    },
+    "oper": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        16
+      ]
+    },
+    "without": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        17,
+        33
+      ]
+    },
+    "backend": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        18
+      ]
+    },
+    "databas": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        19
+      ]
+    },
+    "track": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        20
+      ]
+    },
+    "cooki": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        21
+      ]
+    },
+    "telemetri": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        22
+      ]
+    },
+    "endpoint": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        23
+      ]
+    },
+    "standard": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        24
+      ]
+    },
+    "visitor": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        25
+      ]
+    },
+    "receiv": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        26
+      ]
+    },
+    "static": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        27
+      ]
+    },
+    "file": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        28,
+        69
+      ]
+    },
+    "web": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        31
+      ]
+    },
+    "compon": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        32
+      ]
+    },
+    "author": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        34
+      ]
+    },
+    "ui": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        35
+      ]
+    },
+    "load": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        36
+      ]
+    },
+    "enabl": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        37
+      ]
+    },
+    "edit": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        38
+      ]
+    },
+    "mode": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        39
+      ]
+    },
+    "_woosh_": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        40
+      ]
+    },
+    "config.html": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        42
+      ]
+    },
+    "undo": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        43
+      ]
+    },
+    "histori": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        44
+      ]
+    },
+    "version": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        45
+      ]
+    },
+    "snapshot": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        46
+      ]
+    },
+    "theme": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        47
+      ]
+    },
+    "prefer": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        48
+      ]
+    },
+    "option": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        49
+      ]
+    },
+    "directori": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        50,
+        65
+      ]
+    },
+    "handl": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        51
+      ]
+    },
+    "store": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        52
+      ]
+    },
+    "strictli": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        53
+      ]
+    },
+    "insid": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        54
+      ]
+    },
+    "browser": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        55
+      ]
+    },
+    "localstorag": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        56
+      ]
+    },
+    "sessionstorag": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        57
+      ]
+    },
+    "indexeddb": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        58
+      ]
+    },
+    "fs": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        60
+      ]
+    },
+    "db": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        61
+      ]
+    },
+    "written": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        62
+      ]
+    },
+    "directli": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        63
+      ]
+    },
+    "local": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        64
+      ]
+    },
+    "explicitli": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        66
+      ]
+    },
+    "select": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        67
+      ]
+    },
+    "via": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        68
+      ]
+    },
+    "system": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        70
+      ]
+    },
+    "access": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        71
+      ]
+    },
+    "api": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        72
+      ]
+    }
+  },
+  "totalWords": 73
+}

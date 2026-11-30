@@ -1,0 +1,1124 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Site Configuration - WOOSH CMS</title>
+        <meta name="description" content="Global configuration for the WOOSH CMS installation" />
+        <link rel="up" href="/" title="Home" />
+        <link rel="icon" href="/favicon.ico" />
+        <meta name="color-scheme" content="light dark" />
+        <script>
+            try {
+                const store = JSON.parse(localStorage.getItem("site-theme") || "{}");
+                const t = store.theme || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+                if (t) document.documentElement.dataset.theme = t;
+            } catch(e) {}
+        </script>
+        <link rel="stylesheet" href="/_WOOSH_/site/blank/style.css" />
+        <link rel="stylesheet" href="./config.css" />
+
+        <!-- Unified Woosh loader script -->
+        <script type="module" src="../woosh.js"></script>
+    </head>
+
+    <body>
+        <a href="#main-content" class="skip-link">Skip to main content</a>
+        <header>
+            <a href="/" class="logo" aria-label="WOOSH CMS Home">
+                <img src="/_WOOSH_/site/blank/logo.svg" alt="Woosh Logo" />
+            </a>
+            <input class="menu-btn" type="checkbox" id="menu-btn" />
+            <label class="menu-icon" for="menu-btn" aria-label="Toggle navigation menu">
+                <span></span>
+            </label>
+
+            <nav>
+                <include-html src="/_WOOSH_/site/assets/nav.html" shadow="none"></include-html>
+                <noscript><a href="/_WOOSH_/sitemap.html">Static Navigation Map</a></noscript>
+            </nav>
+        </header>
+
+        <main id="main-content">
+            <section class="hero-section">
+                <auto-page-title></auto-page-title>
+            </section>
+            <div class="content-layout">
+                <article>
+                    <p>
+                        <auto-breadcrumbs root-label="Home"></auto-breadcrumbs>
+                    </p>
+                    <div class="woosh-config-page">
+                        <h2 class="config-lead-title">
+                            <svg-icon src="../ionicons/svg/settings.svg" class="icon"></svg-icon>
+                            <span>Site Configuration</span>
+                        </h2>
+                        <p class="subtitle">Configure your WOOSH CMS installation-wide settings and local directory access.</p>
+
+                        <div id="woosh-success-msg" class="woosh-success" role="status" aria-live="polite"></div>
+                        <div id="woosh-error-msg" class="woosh-error" role="alert"></div>
+
+                        <!-- ═══ EDIT MODE TOGGLE ═══ -->
+                        <div class="settings-panel">
+                            <h3><svg-icon src="../ionicons/svg/pencil.svg" class="icon"></svg-icon> <span>Edit Mode</span></h3>
+                            <p>Enable or disable the WOOSH editing toolbar across all pages via localStorage flag.</p>
+
+                            <div class="settings-group">
+                                <label class="switch">
+                                    <input type="checkbox" id="edit-mode-toggle" aria-label="Enable Edit Mode" />
+                                    <span class="slider"></span>
+                                </label>
+                                <div>
+                                    <div class="settings-label" onclick="document.getElementById('edit-mode-toggle').click()">
+                                        Enable Edit Mode
+                                    </div>
+                                    <div class="status-text" id="edit-mode-status">
+                                        Editing capabilities are currently disabled.
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- ═══ PERSISTENCE & LOCAL PREVIEW OPTIONS ═══ -->
+                        <div class="settings-panel" id="persist-options-panel">
+                            <h3><svg-icon src="../ionicons/svg/save.svg" class="icon"></svg-icon> <span>Persistence &amp; Local Preview Options</span></h3>
+                            <p>Choose where clicking <strong>Persist</strong> stores edited pages and their dependent artifacts (<code>_WOOSH_/sitemap.html</code>, <code>sitemap.xml</code>, <code>feed.xml</code>, directory indexes, and search indexes). Browser capabilities are checked automatically below.</p>
+
+                            <div class="woosh-form-group persist-checkbox-row" id="persist-row-opfs">
+                                <div class="persist-option-header">
+                                    <label class="checkbox-label">
+                                        <input type="checkbox" id="persist-use-opfs" />
+                                        <span><strong>OPFS via Service Worker</strong> &mdash; store edits in Origin Private File System and serve them live in this browser so you can test edits directly</span>
+                                    </label>
+                                    <span id="cap-badge-opfs" class="cap-status">Checking...</span>
+                                </div>
+                                <p class="woosh-help-text">Automatically falls back to Service Worker Cache (with an alert) if OPFS is unsupported or blocked in the current browser.</p>
+                            </div>
+
+                            <div class="woosh-form-group persist-checkbox-row" id="persist-row-sw-cache">
+                                <div class="persist-option-header">
+                                    <label class="checkbox-label">
+                                        <input type="checkbox" id="persist-use-sw-cache" />
+                                        <span><strong>Service Worker Cache</strong> &mdash; store edits in Cache Storage (<code>woosh-sw-edits-v1</code>) served by <code>/woosh-sw.js</code></span>
+                                    </label>
+                                    <span id="cap-badge-sw-cache" class="cap-status">Checking...</span>
+                                </div>
+                            </div>
+
+                            <div class="woosh-form-group persist-checkbox-row" id="persist-row-download">
+                                <div class="persist-option-header">
+                                    <label class="checkbox-label">
+                                        <input type="checkbox" id="persist-use-download" />
+                                        <span><strong>Download Edits</strong> &mdash; download edited pages and regenerated sitemaps/feeds as files</span>
+                                    </label>
+                                    <span id="cap-badge-download" class="cap-status">Checking...</span>
+                                </div>
+                            </div>
+
+                            <div class="woosh-form-group persist-checkbox-row" id="persist-row-fs-api">
+                                <div class="persist-option-header">
+                                    <label class="checkbox-label">
+                                        <input type="checkbox" id="persist-use-fs-api" checked />
+                                        <span><strong>File System Access API (Local Master Directory)</strong> &mdash; write edits directly into your connected site folder</span>
+                                    </label>
+                                    <span id="cap-badge-fs-api" class="cap-status">Checking...</span>
+                                </div>
+
+                                <div class="persist-fs-dir-subbox" id="fs-master-dir-subbox">
+                                    <h4>Local Master Directory</h4>
+                                    <p class="woosh-help-text" style="margin-bottom: 0.65rem;">Connect a local site folder so pages, sitemaps, and indexes write directly when File System Access API persistence is enabled.</p>
+                                    <div id="folder-status" class="status-text status-text--folder">
+                                        Checking directory handle...
+                                    </div>
+                                    <div class="btn-row">
+                                        <button type="button" class="config-btn primary config-btn--sm" id="btn-select-folder">
+                                            <svg-icon src="../ionicons/svg/folder.svg" class="icon"></svg-icon>
+                                            <span>Select Local Master Directory</span>
+                                        </button>
+                                        <button type="button" class="config-btn secondary disconnect-btn config-btn--sm" id="btn-disconnect-folder">
+                                            <svg-icon src="../ionicons/svg/close.svg" class="icon"></svg-icon>
+                                            <span>Disconnect Directory</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div id="persist-opfs-fallback-alert" class="woosh-warning-alert" role="alert"></div>
+
+                            <div class="woosh-form-group">
+                                <label for="persist-sw-precache-path">Service Worker Startup Precache Path</label>
+                                <input type="text" id="persist-sw-precache-path" value="/_WOOSH_/cached" placeholder="/_WOOSH_/cached" />
+                                <p class="woosh-help-text">Website folder path (e.g. <code>/_WOOSH_/cached</code>) whose assets (such as <code>include-html</code> partials and logos) are precached when the Service Worker starts so they load instantaneously on every page. The generated <code>/woosh-sw.js</code> lives at your site root (<code>/</code>) so it needs zero custom HTTP headers (no <code>Service-Worker-Allowed</code>).</p>
+                                <div id="sw-status-text" class="status-text" style="margin-top: 0.5rem;">Checking Service Worker status...</div>
+                                <div class="btn-row btn-row--compact">
+                                    <button type="button" class="config-btn primary config-btn--sm" id="btn-persist-save">
+                                        <svg-icon src="../ionicons/svg/checkmark.svg" class="icon"></svg-icon>
+                                        <span>Save Persistence Options</span>
+                                    </button>
+                                    <button type="button" class="config-btn secondary config-btn--sm" id="btn-sw-regenerate">
+                                        <svg-icon src="../ionicons/svg/code-slash.svg" class="icon"></svg-icon>
+                                        <span>Regenerate /woosh-sw.js</span>
+                                    </button>
+                                    <button type="button" class="config-btn secondary config-btn--sm" id="btn-sw-warm-precache">
+                                        <svg-icon src="../ionicons/svg/flash.svg" class="icon"></svg-icon>
+                                        <span>Warm SW Precache</span>
+                                    </button>
+                                    <button type="button" class="config-btn secondary config-btn--sm" id="btn-sw-clear-precache">
+                                        <svg-icon src="../ionicons/svg/refresh.svg" class="icon"></svg-icon>
+                                        <span>Clear SW Assets Precache</span>
+                                    </button>
+                                    <button type="button" class="config-btn secondary config-btn--sm" id="btn-sw-clear-edits">
+                                        <svg-icon src="../ionicons/svg/trash.svg" class="icon"></svg-icon>
+                                        <span>Clear Local Preview Edits</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="persist-subbox">
+                                <h4>Pending Edits Since Last Cloudflare Publication</h4>
+                                <div id="persist-pending-status" class="status-text status-text--folder" style="margin-bottom: 0.75rem;">Checking pending queue...</div>
+                                <div class="btn-row btn-row--compact">
+                                    <button type="button" class="btn-danger config-btn--sm" id="btn-clear-pending">
+                                        <svg-icon src="../ionicons/svg/trash.svg" class="icon"></svg-icon>
+                                        <span>Clear Pending Queue</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- ═══ DEDICATED CF WORKER CONFIG LINK ═══ -->
+                        <div class="settings-panel" id="cf-worker-link-panel">
+                            <h3><svg-icon src="../ionicons/svg/cloud-upload.svg" class="icon"></svg-icon> <span>CF Worker Static Assets (&ldquo;CF worker&rdquo;)</span></h3>
+                            <p>Keypair authentication, Worker endpoint configuration, download links, and Wrangler deployment instructions now have their own dedicated configuration page.</p>
+                            <div class="btn-row">
+                                <a href="./cf-worker.html" class="config-btn primary" style="text-decoration: none;">
+                                    <svg-icon src="../ionicons/svg/key.svg" class="icon"></svg-icon>
+                                    <span>Open CF Worker Configuration &amp; Deploy Guide</span>
+                                </a>
+                            </div>
+                        </div>
+
+                        <!-- ═══ DEDICATED GIT WORKER CONFIG LINK ═══ -->
+                        <div class="settings-panel" id="git-worker-link-panel">
+                            <h3><svg-icon src="../ionicons/svg/git-branch.svg" class="icon"></svg-icon> <span>Git Repository Persistence (&ldquo;Git Repo&rdquo;)</span></h3>
+                            <p>Commit edited pages and regenerated sitemaps/feeds atomically to GitHub, GitLab, Codeberg, or Plain Git via a separate Worker (disabled by default).</p>
+                            <div id="git-link-panel-status" class="status-text" style="margin-bottom: 0.9rem;">Status: Disabled by default</div>
+                            <div class="btn-row">
+                                <a href="./git-worker.html" class="config-btn secondary" style="text-decoration: none;">
+                                    <svg-icon src="../ionicons/svg/git-branch.svg" class="icon"></svg-icon>
+                                    <span>Open Git Worker Configuration &amp; Deploy Guide</span>
+                                </a>
+                            </div>
+                        </div>
+
+                        <!-- ═══ SITEMAP & PAGE RE-ARRANGER ═══ -->
+                        <div class="settings-panel">
+                            <h3><svg-icon src="../ionicons/svg/map.svg" class="icon"></svg-icon> <span>Sitemap &amp; Page Hierarchy</span></h3>
+                            <p>Manage the public sitemap order, organize pages and folders, restore or exclude drafts, or rebuild <code>_WOOSH_/sitemap.html</code> from <code>sitemap.xml</code> after a CMS update.</p>
+
+                            <div class="btn-row">
+                                <button type="button" class="config-btn primary" id="btn-open-sitemap-editor">
+                                    <svg-icon src="../ionicons/svg/map.svg" class="icon"></svg-icon>
+                                    <span>Open Sitemap Re-arranger</span>
+                                </button>
+                                <button type="button" class="config-btn secondary" id="btn-reindex-sitemap-xml">
+                                    <svg-icon src="../ionicons/svg/refresh.svg" class="icon"></svg-icon>
+                                    <span>Reindex sitemap.html from sitemap.xml</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- ═══ SITE METADATA FORM ═══ -->
+                        <div class="settings-panel">
+                            <h3><svg-icon src="../ionicons/svg/earth.svg" class="icon"></svg-icon> <span>Site Metadata</span></h3>
+                            <p>Basic information about your site used in browser tabs, SEO, and sitemaps.</p>
+
+                            <form id="woosh-config-form">
+                                <div class="woosh-form-group">
+                                    <label for="config-title">Site Title</label>
+                                    <input type="text" id="config-title" name="name.title" placeholder="My Website" required />
+                                    <p class="woosh-help-text">The title that appears in browser tabs and the page itself.</p>
+                                </div>
+
+                                <div class="woosh-form-group">
+                                    <label for="config-desc">Site Description</label>
+                                    <textarea id="config-desc" name="name.description" placeholder="A self-editing webpage powered by WOOSH CMS"></textarea>
+                                    <p class="woosh-help-text">The description that appears in search engine results.</p>
+                                </div>
+
+                                <div class="woosh-form-group">
+                                    <label for="config-systemFolder">System Folder Name</label>
+                                    <input type="text" id="config-systemFolder" name="systemFolder" placeholder="_WOOSH_" required />
+                                    <p class="woosh-help-text">The folder containing shared components.</p>
+                                </div>
+
+                                <div class="woosh-form-group">
+                                    <label for="config-sitemapPath">HTML Sitemap Filename / Path</label>
+                                    <input type="text" id="config-sitemapPath" name="sitemap.path" placeholder="_WOOSH_/sitemap.html" required />
+                                    <p class="woosh-help-text">The HTML sitemap and site configuration storage file.</p>
+                                </div>
+
+                                <div class="woosh-form-group">
+                                    <label for="config-sitemapXmlPath">Search Engine XML Sitemap Filename</label>
+                                    <input type="text" id="config-sitemapXmlPath" name="sitemapXml.path" placeholder="sitemap.xml" required />
+                                    <p class="woosh-help-text">The standard XML sitemap for search engines (e.g. <code>sitemap.xml</code>).</p>
+                                </div>
+
+                                <div class="woosh-form-group">
+                                    <label for="config-atomPath">Atom Feed Filename / Path</label>
+                                    <input type="text" id="config-atomPath" name="atom.path" placeholder="feed.xml" required />
+                                    <p class="woosh-help-text">The Atom 1.0 syndication feed for site updates and RSS/feed readers (e.g. <code>feed.xml</code>).</p>
+                                </div>
+
+                                <div class="woosh-form-group">
+                                    <label for="config-baseUrl">Base URL (optional)</label>
+                                    <input type="url" id="config-baseUrl" name="baseUrl" placeholder="https://example.com" />
+                                    <p class="woosh-help-text">The full canonical URL of your published site (e.g. <code>https://example.com</code> or <code>http://localhost:8000</code>). Used for canonical meta tags, social sharing, Atom feeds, and sitemap URLs.</p>
+                                </div>
+
+                                <div class="woosh-form-group">
+                                    <label for="config-domain">Domain (optional)</label>
+                                    <input type="text" id="config-domain" name="domain" placeholder="example.com" />
+                                    <p class="woosh-help-text">The production hostname of your site (e.g. <code>example.com</code>). Used in sitemaps and feeds to override local test hosts. Automatically derived from Base URL if empty.</p>
+                                </div>
+
+                                <div class="woosh-form-group">
+                                    <label class="checkbox-label">
+                                        <input type="checkbox" id="config-autogen" name="sitemap.autoGenerate" checked />
+                                        <span>Auto-generate HTML sitemap on page save</span>
+                                    </label>
+                                </div>
+
+                                <div class="woosh-form-group">
+                                    <label class="checkbox-label">
+                                        <input type="checkbox" id="config-sitemapXmlAutogen" name="sitemapXml.autoGenerate" checked />
+                                        <span>Auto-generate search engine XML sitemap (sitemap.xml) on page save</span>
+                                    </label>
+                                </div>
+
+                                <div class="woosh-form-group">
+                                    <label class="checkbox-label">
+                                        <input type="checkbox" id="config-atomAutogen" name="atom.autoGenerate" checked />
+                                        <span>Auto-generate Atom 1.0 feed (feed.xml) on page save</span>
+                                    </label>
+                                </div>
+
+                                <div class="woosh-separator"></div>
+
+                                <h3><svg-icon src="../ionicons/svg/code-slash.svg" class="icon"></svg-icon> <span>Global JSON-LD Metadata (Source of Truth)</span></h3>
+                                <p class="woosh-help-text woosh-section-intro">Installation-wide Schema.org structured data (WebSite, Organization, Publisher). This centralized configuration is the source of truth for global metadata across your entire website. Page-specific metadata (headline, dates, page description) remains in each page's HEAD.</p>
+
+                                <div class="woosh-form-group">
+                                    <label for="config-jsonld-type">Schema Type</label>
+                                    <select id="config-jsonld-type" name="jsonLd.type">
+                                        <option value="WebSite">WebSite</option>
+                                        <option value="Organization">Organization</option>
+                                    </select>
+                                    <p class="woosh-help-text">Primary Schema.org entity representing this website or organization.</p>
+                                </div>
+
+                                <div class="woosh-form-group">
+                                    <label for="config-jsonld-name">Site / Entity Name</label>
+                                    <input type="text" id="config-jsonld-name" name="jsonLd.name" placeholder="My Website" />
+                                    <p class="woosh-help-text">The official name of the site or organization in Schema.org.</p>
+                                </div>
+
+                                <div class="woosh-form-group">
+                                    <label for="config-jsonld-publisher-type">Publisher Entity Type</label>
+                                    <select id="config-jsonld-publisher-type" name="jsonLd.publisher.type">
+                                        <option value="Organization">Organization</option>
+                                        <option value="Person">Person</option>
+                                    </select>
+                                    <p class="woosh-help-text">Whether the site publisher is an Organization or a Person.</p>
+                                </div>
+
+                                <div class="woosh-form-group">
+                                    <label for="config-jsonld-publisher-name">Publisher Name</label>
+                                    <input type="text" id="config-jsonld-publisher-name" name="jsonLd.publisher.name" placeholder="Publisher / Organization Name" />
+                                    <p class="woosh-help-text">The global publisher name referenced across site structured data.</p>
+                                </div>
+
+                                <div class="woosh-form-group">
+                                    <label for="config-jsonld-publisher-logo">Publisher Logo URL</label>
+                                    <input type="text" id="config-jsonld-publisher-logo" name="jsonLd.publisher.logo" placeholder="./logo.svg or /assets/logo.png" />
+                                    <p class="woosh-help-text">Path or URL to the official publisher / organization logo.</p>
+                                </div>
+
+                                <div class="woosh-form-group">
+                                    <label for="config-jsonld-author-name">Global Site Author / Founder (Optional)</label>
+                                    <input type="text" id="config-jsonld-author-name" name="jsonLd.author.name" placeholder="Site Author or Founder name" />
+                                    <p class="woosh-help-text">Global author or founder entity for site-level metadata.</p>
+                                </div>
+
+                                <div class="woosh-form-group">
+                                    <label for="config-jsonld-raw">Global JSON-LD Structured Data (JSON Snippet)</label>
+                                    <textarea id="config-jsonld-raw" class="jsonld-textarea" name="jsonLd.raw" rows="9" placeholder='{ "@context": "https://schema.org", ... }'></textarea>
+                                    <p class="woosh-help-text">Source of truth for global JSON-LD saved into <code>_WOOSH_/sitemap.html</code>. You can tweak the form fields above or directly edit this JSON snippet.</p>
+                                    <div class="btn-row btn-row--compact">
+                                        <button type="button" class="config-btn secondary config-btn--sm" id="btn-sync-jsonld-from-fields">
+                                            <svg-icon src="../ionicons/svg/sync.svg" class="icon"></svg-icon>
+                                            <span>Generate JSON from Fields</span>
+                                        </button>
+                                        <button type="button" class="config-btn secondary config-btn--sm" id="btn-format-jsonld">
+                                            <svg-icon src="../ionicons/svg/code-slash.svg" class="icon"></svg-icon>
+                                            <span>Format &amp; Validate JSON</span>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="woosh-form-group woosh-form-group--borderless">
+                                    <label for="config-version">WOOSH CMS Version</label>
+                                    <input type="text" id="config-version" name="version" readonly value="2.0.0" />
+                                </div>
+
+                                <div class="form-actions">
+                                    <button type="button" class="config-btn secondary" id="config-cancel">
+                                        <svg-icon src="../ionicons/svg/close.svg" class="icon"></svg-icon>
+                                        <span>Cancel</span>
+                                    </button>
+                                    <button type="submit" class="config-btn primary">
+                                        <svg-icon src="../ionicons/svg/save.svg" class="icon"></svg-icon>
+                                        <span>Save Configuration</span>
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+
+                        <!-- ═══ HISTORY & STORAGE ═══ -->
+                        <div class="settings-panel">
+                            <h3><svg-icon src="../ionicons/svg/document-text.svg" class="icon"></svg-icon> <span>History &amp; Storage</span></h3>
+                            <p>Manage undo data and page versions stored in your browser.</p>
+
+                            <div class="settings-group settings-group--vertical">
+                                <div class="status-text" id="storage-info">Calculating storage usage...</div>
+                                <div class="history-btn-row">
+                                    <button type="button" class="config-btn secondary" id="btn-prune-day">
+                                        <svg-icon src="../ionicons/svg/trash.svg" class="icon"></svg-icon>
+                                        <span>Delete older than 24h</span>
+                                    </button>
+                                    <button type="button" class="config-btn secondary" id="btn-prune-week">
+                                        <svg-icon src="../ionicons/svg/trash.svg" class="icon"></svg-icon>
+                                        <span>Delete older than 1 week</span>
+                                    </button>
+                                    <button type="button" class="btn-danger" id="btn-clear-all">
+                                        <svg-icon src="../ionicons/svg/trash.svg" class="icon"></svg-icon>
+                                        <span>Clear All History</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="config-back-link">
+                            <a href="/">&larr; Back to pages</a>
+                        </div>
+                    </div>
+                </article>
+                <include-html src="/_WOOSH_/site/assets/sidebar.html" shadow="none"></include-html>
+            </div>
+        </main>
+        <footer>
+            <include-html src="/_WOOSH_/site/assets/footer.html"></include-html>
+        </footer>
+
+        <script type="module">
+            import { createNSStore } from "../lib/nsstore.js";
+            import { loadSiteConfig, saveSiteConfig } from "../lib/siteConfigStore.js";
+            import { reindexSitemapFromXml } from "../lib/sitemap-generator.js";
+            import { getStoredDirHandle, storeDirHandle, clearStoredDirHandle, verifyDirPermission } from "../lib/dirStore.js";
+            import { writeFileToDir, downloadAsBlob } from "../lib/fileIO.js";
+            import { generateRootServiceWorkerScript } from "../lib/swGenerator.js";
+            import { formatStorageInfo, pruneHistory, clearAllHistory } from "./lib/historyStorage.js";
+            import { escapeHtml, extractDomainFromUrl, sanitizeDomain } from "../lib/utils.js";
+            import {
+                loadPersistPrefs,
+                savePersistPrefs,
+                probeOpfsSupport,
+                probeAllPersistenceCapabilities,
+                syncServiceWorkerWithPrefs,
+                warmSwPrecache,
+                clearSwPrecache,
+                clearLocalPreviewEdits,
+                getSwStatus,
+                getPendingChanges,
+                clearPendingChanges,
+                normalizePrecachePath,
+            } from "../lib/persistStore.js";
+
+            const wooshStore = createNSStore({ storage: localStorage, namespace: "woosh" });
+
+            const form = document.getElementById("woosh-config-form");
+            const successMsg = document.getElementById("woosh-success-msg");
+            const errorMsg = document.getElementById("woosh-error-msg");
+            const folderStatus = document.getElementById("folder-status");
+
+            const btnSelectFolder = document.getElementById("btn-select-folder");
+            const btnDisconnectFolder = document.getElementById("btn-disconnect-folder");
+
+            const domainInput = document.getElementById("config-domain");
+            const baseUrlInput = document.getElementById("config-baseUrl");
+
+            let isDomainUserModified = false;
+
+            // Live derivation of domain from base URL
+            baseUrlInput.addEventListener("input", () => {
+                const derived = extractDomainFromUrl(baseUrlInput.value);
+                if (derived && (!domainInput.value || !isDomainUserModified)) {
+                    domainInput.value = derived;
+                }
+            });
+
+            domainInput.addEventListener("input", () => {
+                isDomainUserModified = true;
+            });
+
+            domainInput.addEventListener("blur", () => {
+                if (domainInput.value) {
+                    domainInput.value = sanitizeDomain(domainInput.value);
+                }
+            });
+
+            function showSuccess(msg) {
+                successMsg.textContent = msg;
+                successMsg.classList.add("visible");
+                setTimeout(() => successMsg.classList.remove("visible"), 3000);
+            }
+
+            function showError(msg) {
+                errorMsg.textContent = msg;
+                errorMsg.classList.add("visible");
+                setTimeout(() => errorMsg.classList.remove("visible"), 5000);
+            }
+
+            // ── Directory Handle Management ──
+            async function updateFolderStatus() {
+                if (!("showDirectoryPicker" in window)) {
+                    folderStatus.innerHTML = "<span class='folder-status--error'>Unsupported in this browser: Directory Picker API is unavailable.</span>";
+                    btnDisconnectFolder.classList.remove("visible");
+                    return;
+                }
+                const handle = await getStoredDirHandle();
+                if (!handle) {
+                    folderStatus.innerHTML = "<span class='folder-status--error'>No local site directory connected.</span>";
+                    btnDisconnectFolder.classList.remove("visible");
+                    return;
+                }
+                const permitted = await verifyDirPermission(handle, true);
+                if (permitted) {
+                    folderStatus.innerHTML = `<span class='folder-status--connected'>Connected to directory: <b>${escapeHtml(handle.name)}</b> (Read/Write access active)</span>`;
+                    btnDisconnectFolder.classList.add("visible");
+                } else {
+                    folderStatus.innerHTML = `<span class='folder-status--warning'>Directory <b>${escapeHtml(handle.name)}</b> is saved, but permission is required. Click below to grant access.</span>`;
+                    btnDisconnectFolder.classList.add("visible");
+                }
+            }
+
+            btnSelectFolder.addEventListener("click", async () => {
+                try {
+                    if (!("showDirectoryPicker" in window)) {
+                        showError("Directory Picker API is not supported in this browser.");
+                        return;
+                    }
+                    const handle = await window.showDirectoryPicker({ mode: "readwrite" });
+                    await storeDirHandle(handle);
+                    await updateFolderStatus();
+                    showSuccess(`Directory "${handle.name}" connected.`);
+                } catch (err) {
+                    if (err.name !== "AbortError") {
+                        showError("Directory selection failed: " + err.message);
+                    }
+                }
+            });
+
+            btnDisconnectFolder.addEventListener("click", async () => {
+                await clearStoredDirHandle();
+                await updateFolderStatus();
+                showSuccess("Local directory disconnected.");
+            });
+
+            const btnOpenSitemapEditor = document.getElementById("btn-open-sitemap-editor");
+            if (btnOpenSitemapEditor) {
+                btnOpenSitemapEditor.addEventListener("click", async () => {
+                    if (!customElements.get("sitemap-editor")) {
+                        await import("./plugins/SitemapEditor.js");
+                    }
+                    let ed = document.querySelector("sitemap-editor");
+                    if (!ed) {
+                        ed = document.createElement("sitemap-editor");
+                        ed.setAttribute("mode", "modal");
+                        document.body.appendChild(ed);
+                    }
+                    if (typeof ed.open === "function") {
+                        ed.open();
+                    }
+                });
+            }
+
+            const btnReindexSitemapXml = document.getElementById("btn-reindex-sitemap-xml");
+            if (btnReindexSitemapXml) {
+                btnReindexSitemapXml.addEventListener("click", async () => {
+                    const labelEl = btnReindexSitemapXml.querySelector("span");
+                    const originalLabel = labelEl ? labelEl.textContent : "";
+                    btnReindexSitemapXml.disabled = true;
+                    if (labelEl) labelEl.textContent = "Reindexing from sitemap.xml...";
+                    try {
+                        const result = await reindexSitemapFromXml({ save: true });
+                        showSuccess(
+                            `Reindexed ${result.count} ${result.count === 1 ? "page" : "pages"} from ${result.xmlPath} into _WOOSH_/sitemap.html.`
+                        );
+                    } catch (err) {
+                        console.error("Reindex from sitemap.xml failed:", err);
+                        showError("Reindex failed: " + err.message);
+                    } finally {
+                        btnReindexSitemapXml.disabled = false;
+                        if (labelEl) labelEl.textContent = originalLabel;
+                    }
+                });
+            }
+
+            // ── Global JSON-LD Helpers ──
+            function buildDefaultGlobalJsonLd(configData = {}) {
+                const siteTitle = document.getElementById("config-title")?.value || configData.name?.title || "My Website";
+                const siteDesc = document.getElementById("config-desc")?.value || configData.name?.description || "";
+                const baseUrl = document.getElementById("config-baseUrl")?.value || configData.baseUrl || "/";
+                const type = document.getElementById("config-jsonld-type")?.value || configData.jsonLd?.type || "WebSite";
+                const name = document.getElementById("config-jsonld-name")?.value || configData.jsonLd?.name || siteTitle;
+                const pubType = document.getElementById("config-jsonld-publisher-type")?.value || configData.jsonLd?.publisher?.type || "Organization";
+                const pubName = document.getElementById("config-jsonld-publisher-name")?.value || configData.jsonLd?.publisher?.name || siteTitle;
+                const pubLogo = document.getElementById("config-jsonld-publisher-logo")?.value || (typeof configData.jsonLd?.publisher?.logo === "string" ? configData.jsonLd.publisher.logo : configData.jsonLd?.publisher?.logo?.url) || "./logo.svg";
+                const authorName = document.getElementById("config-jsonld-author-name")?.value || configData.jsonLd?.author?.name || "";
+
+                const obj = {
+                    "@context": "https://schema.org",
+                    "@type": type,
+                    "name": name,
+                    "url": baseUrl,
+                    "description": siteDesc,
+                    "publisher": {
+                        "@type": pubType,
+                        "name": pubName,
+                        "logo": {
+                            "@type": "ImageObject",
+                            "url": pubLogo
+                        }
+                    }
+                };
+                if (authorName) {
+                    obj.author = {
+                        "@type": "Person",
+                        "name": authorName
+                    };
+                }
+                return obj;
+            }
+
+            const btnSyncJsonLd = document.getElementById("btn-sync-jsonld-from-fields");
+            if (btnSyncJsonLd) {
+                btnSyncJsonLd.addEventListener("click", () => {
+                    const obj = buildDefaultGlobalJsonLd();
+                    document.getElementById("config-jsonld-raw").value = JSON.stringify(obj, null, 2);
+                    showSuccess("Generated JSON-LD from form fields.");
+                });
+            }
+
+            const btnFormatJsonLd = document.getElementById("btn-format-jsonld");
+            if (btnFormatJsonLd) {
+                btnFormatJsonLd.addEventListener("click", () => {
+                    const rawEl = document.getElementById("config-jsonld-raw");
+                    try {
+                        const parsed = JSON.parse(rawEl.value || "{}");
+                        rawEl.value = JSON.stringify(parsed, null, 2);
+                        showSuccess("JSON-LD validated and formatted.");
+                    } catch (e) {
+                        showError("Invalid JSON: " + e.message);
+                    }
+                });
+            }
+
+            // ── Load current configuration ──
+            async function loadConfig() {
+                try {
+                    const configData = await loadSiteConfig();
+                    if (configData) {
+                        document.getElementById("config-title").value = configData.name?.title || "My Website";
+                        document.getElementById("config-desc").value = configData.name?.description || "";
+                        document.getElementById("config-systemFolder").value = configData.systemFolder || "_WOOSH_";
+                        document.getElementById("config-sitemapPath").value = configData.sitemap?.path || "_WOOSH_/sitemap.html";
+                        document.getElementById("config-sitemapXmlPath").value = configData.sitemapXml?.path || "sitemap.xml";
+                        document.getElementById("config-atomPath").value = configData.atom?.path || "feed.xml";
+                        document.getElementById("config-domain").value = configData.domain || "";
+                        document.getElementById("config-baseUrl").value = configData.baseUrl || "";
+                        document.getElementById("config-autogen").checked = configData.sitemap?.autoGenerate !== false;
+                        document.getElementById("config-sitemapXmlAutogen").checked = configData.sitemapXml?.autoGenerate !== false;
+                        document.getElementById("config-atomAutogen").checked = configData.atom?.autoGenerate !== false;
+                        document.getElementById("config-version").value = configData.version || "2.0.0";
+
+                        // Load Global JSON-LD metadata
+                        const jld = configData.jsonLd || {};
+                        const jldTypeEl = document.getElementById("config-jsonld-type");
+                        const jldNameEl = document.getElementById("config-jsonld-name");
+                        const jldPubTypeEl = document.getElementById("config-jsonld-publisher-type");
+                        const jldPubNameEl = document.getElementById("config-jsonld-publisher-name");
+                        const jldPubLogoEl = document.getElementById("config-jsonld-publisher-logo");
+                        const jldAuthorNameEl = document.getElementById("config-jsonld-author-name");
+                        const jldRawEl = document.getElementById("config-jsonld-raw");
+
+                        if (jldTypeEl) jldTypeEl.value = jld.type || (jld.parsed && jld.parsed["@type"]) || "WebSite";
+                        if (jldNameEl) jldNameEl.value = jld.name || (jld.parsed && jld.parsed.name) || configData.name?.title || "";
+                        if (jldPubTypeEl) jldPubTypeEl.value = jld.publisher?.type || (jld.parsed?.publisher?.["@type"]) || "Organization";
+                        if (jldPubNameEl) jldPubNameEl.value = jld.publisher?.name || (jld.parsed?.publisher?.name) || configData.name?.title || "";
+                        if (jldPubLogoEl) jldPubLogoEl.value = (typeof jld.publisher?.logo === "string" ? jld.publisher.logo : (jld.publisher?.logo?.url || jld.parsed?.publisher?.logo?.url || jld.parsed?.publisher?.logo)) || "./logo.svg";
+                        if (jldAuthorNameEl) jldAuthorNameEl.value = jld.author?.name || (jld.parsed?.author?.name) || "";
+
+                        if (jldRawEl) {
+                            if (jld.raw && typeof jld.raw === "string") {
+                                jldRawEl.value = jld.raw;
+                            } else if (jld.parsed) {
+                                jldRawEl.value = JSON.stringify(jld.parsed, null, 2);
+                            } else if (configData.jsonLd && Object.keys(configData.jsonLd).length > 0) {
+                                jldRawEl.value = JSON.stringify(configData.jsonLd, null, 2);
+                            } else {
+                                jldRawEl.value = JSON.stringify(buildDefaultGlobalJsonLd(configData), null, 2);
+                            }
+                        }
+                    }
+                } catch (err) {
+                    console.error("Failed to load config:", err);
+                }
+            }
+
+            form.addEventListener("submit", async (e) => {
+                e.preventDefault();
+                const data = {};
+                const elements = form.querySelectorAll("input, textarea, select");
+
+                for (const el of elements) {
+                    if (!el.name) continue;
+                    const parts = el.name.split(".");
+                    let current = data;
+                    for (let i = 0; i < parts.length; i++) {
+                        const part = parts[i];
+                        if (i === parts.length - 1) {
+                            current[part] = el.type === "checkbox" ? el.checked : el.value;
+                        } else {
+                            current[part] = current[part] || {};
+                            current = current[part];
+                        }
+                    }
+                }
+
+                // Sanitize Base URL and Domain
+                if (data.baseUrl && data.baseUrl.trim()) {
+                    let base = data.baseUrl.trim();
+                    if (!/^https?:\/\//i.test(base)) {
+                        base = "https://" + base;
+                    }
+                    data.baseUrl = base;
+                    document.getElementById("config-baseUrl").value = base;
+                }
+
+                if (data.domain) {
+                    data.domain = sanitizeDomain(data.domain);
+                    document.getElementById("config-domain").value = data.domain;
+                } else if (data.baseUrl) {
+                    data.domain = extractDomainFromUrl(data.baseUrl);
+                    document.getElementById("config-domain").value = data.domain;
+                }
+
+                // Parse and validate Global JSON-LD raw string
+                if (data.jsonLd) {
+                    if (data.jsonLd.raw && data.jsonLd.raw.trim()) {
+                        try {
+                            data.jsonLd.parsed = JSON.parse(data.jsonLd.raw.trim());
+                        } catch (err) {
+                            showError("Global JSON-LD contains invalid JSON: " + err.message);
+                            return;
+                        }
+                    } else {
+                        data.jsonLd.parsed = buildDefaultGlobalJsonLd(data);
+                        data.jsonLd.raw = JSON.stringify(data.jsonLd.parsed, null, 2);
+                    }
+                }
+
+                try {
+                    const result = await saveSiteConfig(data);
+                    if (result.aborted) return;
+                    await loadConfig();
+                    showSuccess("Configuration saved successfully.");
+                } catch (err) {
+                    showError("Failed to save configuration: " + err.message);
+                }
+            });
+
+            document.getElementById("config-cancel").addEventListener("click", () => {
+                window.location.href = "/";
+            });
+
+            // ── Edit Mode Toggle ──
+            const toggle = document.getElementById("edit-mode-toggle");
+            const statusText = document.getElementById("edit-mode-status");
+
+            function updateStatusText(enabled) {
+                if (enabled) {
+                    statusText.textContent = "Editing capabilities are enabled. You will see authoring tools on WOOSH pages.";
+                    statusText.className = "status-text status-text--enabled";
+                } else {
+                    statusText.textContent = "Editing capabilities are disabled. Pages are read-only for standard visitors.";
+                    statusText.className = "status-text status-text--disabled";
+                }
+            }
+
+            const isEditMode = String(wooshStore.getItem("editMode") || "").toLowerCase() === "true";
+            toggle.checked = isEditMode;
+            updateStatusText(isEditMode);
+
+            toggle.addEventListener("change", (e) => {
+                const enabled = e.target.checked;
+                if (enabled) {
+                    wooshStore.setItem("editMode", "True");
+                } else {
+                    wooshStore.removeItem("editMode");
+                }
+                updateStatusText(enabled);
+                showSuccess(enabled ? "Edit mode enabled." : "Edit mode disabled.");
+            });
+
+            // ── History & Storage ──
+            const storageInfoEl = document.getElementById("storage-info");
+
+            function refreshStorageInfo() {
+                storageInfoEl.innerHTML = formatStorageInfo();
+            }
+
+            document.getElementById("btn-prune-day").addEventListener("click", () => {
+                const removed = pruneHistory(24 * 60 * 60 * 1000);
+                showSuccess(`Removed ${removed} old history entries.`);
+                refreshStorageInfo();
+            });
+
+            document.getElementById("btn-prune-week").addEventListener("click", () => {
+                const removed = pruneHistory(7 * 24 * 60 * 60 * 1000);
+                showSuccess(`Removed ${removed} old history entries.`);
+                refreshStorageInfo();
+            });
+
+            document.getElementById("btn-clear-all").addEventListener("click", () => {
+                if (!confirm("Are you SURE you want to delete ALL undo data and versions for every page? This cannot be undone.")) return;
+                clearAllHistory();
+                showSuccess("All history data cleared.");
+                refreshStorageInfo();
+            });
+
+            // ── Persistence & Service Worker Options ──
+            const persistOpfsCheck = document.getElementById("persist-use-opfs");
+            const persistSwCacheCheck = document.getElementById("persist-use-sw-cache");
+            const persistDownloadCheck = document.getElementById("persist-use-download");
+            const persistFsApiCheck = document.getElementById("persist-use-fs-api");
+            const persistPrecacheInput = document.getElementById("persist-sw-precache-path");
+            const persistOpfsAlert = document.getElementById("persist-opfs-fallback-alert");
+            const swStatusText = document.getElementById("sw-status-text");
+            const persistPendingStatus = document.getElementById("persist-pending-status");
+            const btnPersistSave = document.getElementById("btn-persist-save");
+            const btnSwRegenerate = document.getElementById("btn-sw-regenerate");
+            const btnSwWarmPrecache = document.getElementById("btn-sw-warm-precache");
+            const btnSwClearPrecache = document.getElementById("btn-sw-clear-precache");
+            const btnSwClearEdits = document.getElementById("btn-sw-clear-edits");
+            const btnClearPending = document.getElementById("btn-clear-pending");
+            const fsMasterDirSubbox = document.getElementById("fs-master-dir-subbox");
+
+            let browserCaps = null;
+
+            function setCapBadge(badgeId, rowId, supported, unsupportedLabel, supportedLabel = "Supported") {
+                const badge = document.getElementById(badgeId);
+                const row = document.getElementById(rowId);
+                if (badge) {
+                    badge.textContent = supported ? supportedLabel : unsupportedLabel;
+                    badge.className = `cap-status ${supported ? "cap-status--supported" : "cap-status--unsupported"}`;
+                }
+                if (row) {
+                    row.classList.toggle("is-unsupported", !supported);
+                }
+            }
+
+            async function refreshBrowserCapabilities() {
+                browserCaps = await probeAllPersistenceCapabilities();
+
+                // OPFS
+                setCapBadge(
+                    "cap-badge-opfs",
+                    "persist-row-opfs",
+                    browserCaps.opfs.supported,
+                    browserCaps.opfs.fallbackAvailable
+                        ? "Unsupported (SW Cache fallback active)"
+                        : "Unsupported in this browser",
+                    "Supported"
+                );
+
+                // SW Cache
+                setCapBadge(
+                    "cap-badge-sw-cache",
+                    "persist-row-sw-cache",
+                    browserCaps.swCache.supported,
+                    `Unsupported (${browserCaps.swCache.reason || "unavailable"})`,
+                    "Supported"
+                );
+                if (persistSwCacheCheck) {
+                    persistSwCacheCheck.disabled = !browserCaps.swCache.supported;
+                    if (!browserCaps.swCache.supported) persistSwCacheCheck.checked = false;
+                }
+                if (btnSwWarmPrecache) btnSwWarmPrecache.disabled = !browserCaps.swCache.supported;
+                if (btnSwClearPrecache) btnSwClearPrecache.disabled = !browserCaps.swCache.supported;
+
+                // Download
+                setCapBadge(
+                    "cap-badge-download",
+                    "persist-row-download",
+                    browserCaps.download.supported,
+                    "Unsupported in this browser",
+                    "Supported"
+                );
+                if (persistDownloadCheck) {
+                    persistDownloadCheck.disabled = !browserCaps.download.supported;
+                    if (!browserCaps.download.supported) persistDownloadCheck.checked = false;
+                }
+
+                // File System Access API + nested Master Directory chooser
+                setCapBadge(
+                    "cap-badge-fs-api",
+                    "persist-row-fs-api",
+                    browserCaps.fsApi.supported,
+                    "Unsupported in this browser",
+                    browserCaps.fsApi.dirPickerSupported ? "Supported" : "Single-file only"
+                );
+                if (persistFsApiCheck) {
+                    persistFsApiCheck.disabled = !browserCaps.fsApi.supported;
+                    if (!browserCaps.fsApi.supported) persistFsApiCheck.checked = false;
+                }
+                const dirUnsupported = !browserCaps.fsApi.dirPickerSupported;
+                if (fsMasterDirSubbox) fsMasterDirSubbox.classList.toggle("is-disabled", dirUnsupported);
+                if (btnSelectFolder) {
+                    btnSelectFolder.disabled = dirUnsupported;
+                    if (dirUnsupported) btnSelectFolder.title = "Directory picker is unsupported in this browser";
+                }
+                if (btnDisconnectFolder) {
+                    btnDisconnectFolder.disabled = dirUnsupported;
+                }
+                if (dirUnsupported && folderStatus) {
+                    folderStatus.innerHTML = "<span class='folder-status--error'>Unsupported in this browser: Directory Picker API is unavailable.</span>";
+                }
+
+                return browserCaps;
+            }
+
+            function showOpfsFallbackAlert(msg) {
+                if (!persistOpfsAlert) return;
+                if (msg) {
+                    persistOpfsAlert.textContent = msg;
+                    persistOpfsAlert.classList.add("visible");
+                } else {
+                    persistOpfsAlert.textContent = "";
+                    persistOpfsAlert.classList.remove("visible");
+                }
+            }
+
+            async function refreshSwAndPendingStatus() {
+                const pending = getPendingChanges();
+                if (persistPendingStatus) {
+                    persistPendingStatus.textContent =
+                        pending.length === 0
+                            ? "0 pending edited files queued for Cloudflare publication."
+                            : `${pending.length} pending edited file${pending.length === 1 ? "" : "s"} awaiting Cloudflare publication: ${pending.map((p) => p.path).slice(0, 6).join(", ")}${pending.length > 6 ? "..." : ""}`;
+                }
+                try {
+                    const status = await getSwStatus();
+                    if (!swStatusText) return;
+                    if (!status.supported) {
+                        swStatusText.textContent = "Service Workers are not supported in this browser.";
+                    } else if (!status.registered && status.scriptMissing) {
+                        swStatusText.textContent = "Root /woosh-sw.js not found yet. Click \"Regenerate /woosh-sw.js\" to generate it for your site root (/).";
+                    } else if (!status.registered) {
+                        swStatusText.textContent = "Service Worker ready at /woosh-sw.js (enable OPFS or SW Cache and save to activate).";
+                    } else {
+                        const modeParts = [];
+                        if (status.config?.useOpfs) modeParts.push("OPFS");
+                        if (status.config?.useSwCache) modeParts.push("SW Cache");
+                        const modeStr = modeParts.length ? modeParts.join(" + ") : "Network passthrough";
+                        swStatusText.textContent =
+                            `SW active (${modeStr}) · Precache ${status.config?.swPrecachePath || "/_WOOSH_/cached"}: ${status.precacheCount || 0} asset(s) cached · Local edit overrides: ${status.editsCount || 0}.`;
+                    }
+                } catch {}
+            }
+
+            async function renderPersistPanel() {
+                const prefs = loadPersistPrefs();
+                if (persistOpfsCheck) persistOpfsCheck.checked = prefs.useOpfs;
+                if (persistSwCacheCheck) persistSwCacheCheck.checked = prefs.useSwCache;
+                if (persistDownloadCheck) persistDownloadCheck.checked = prefs.useDownload;
+                if (persistFsApiCheck) persistFsApiCheck.checked = prefs.useFsApi;
+                if (persistPrecacheInput) persistPrecacheInput.value = prefs.swPrecachePath || "/_WOOSH_/cached";
+
+                const caps = await refreshBrowserCapabilities();
+
+                if (prefs.useOpfs || !caps.opfs.supported) {
+                    if (!caps.opfs.supported && prefs.useOpfs) {
+                        showOpfsFallbackAlert(
+                            `Alert: OPFS is unavailable in this browser (${caps.opfs.reason}). WOOSH will automatically use Service Worker Cache only for local edit previews.`
+                        );
+                    } else {
+                        showOpfsFallbackAlert("");
+                    }
+                } else {
+                    showOpfsFallbackAlert("");
+                }
+                await refreshSwAndPendingStatus();
+            }
+
+            async function applyAndSavePersistPrefs({ showToast = true } = {}) {
+                let useOpfs = Boolean(persistOpfsCheck?.checked);
+                let useSwCache = Boolean(persistSwCacheCheck?.checked);
+                const useDownload = Boolean(persistDownloadCheck?.checked && !persistDownloadCheck?.disabled);
+                const useFsApi = Boolean(persistFsApiCheck?.checked && !persistFsApiCheck?.disabled);
+                const swPrecachePath = normalizePrecachePath(persistPrecacheInput?.value || "/_WOOSH_/cached");
+                if (persistPrecacheInput) persistPrecacheInput.value = swPrecachePath;
+
+                let fallbackMsg = "";
+                if (useOpfs) {
+                    const probe = await probeOpfsSupport();
+                    if (!probe.supported) {
+                        useOpfs = false;
+                        useSwCache = true;
+                        if (persistOpfsCheck) persistOpfsCheck.checked = false;
+                        if (persistSwCacheCheck) persistSwCacheCheck.checked = true;
+                        fallbackMsg = `Alert: OPFS is unsupported (${probe.reason}). Falling back to Service Worker Cache only.`;
+                        showOpfsFallbackAlert(fallbackMsg);
+                    } else {
+                        showOpfsFallbackAlert("");
+                    }
+                } else {
+                    showOpfsFallbackAlert("");
+                }
+
+                const saved = savePersistPrefs({
+                    useOpfs,
+                    useSwCache,
+                    useDownload,
+                    useFsApi,
+                    swPrecachePath,
+                });
+
+                try {
+                    const swRes = await syncServiceWorkerWithPrefs(saved);
+                    if (swRes?.fallbackReason && !fallbackMsg) {
+                        fallbackMsg = `Alert: OPFS is unsupported (${swRes.fallbackReason}). Using Service Worker Cache only.`;
+                        showOpfsFallbackAlert(fallbackMsg);
+                    }
+                } catch (err) {
+                    showError("Service Worker configuration warning: " + err.message);
+                }
+
+                await refreshBrowserCapabilities();
+                await refreshSwAndPendingStatus();
+                if (fallbackMsg) {
+                    showError(fallbackMsg);
+                } else if (showToast) {
+                    showSuccess("Persistence options saved.");
+                }
+            }
+
+            btnPersistSave?.addEventListener("click", () => applyAndSavePersistPrefs({ showToast: true }));
+            persistOpfsCheck?.addEventListener("change", () => applyAndSavePersistPrefs({ showToast: false }));
+
+            btnSwRegenerate?.addEventListener("click", async () => {
+                try {
+                    const useOpfs = Boolean(persistOpfsCheck?.checked);
+                    const useSwCache = Boolean(persistSwCacheCheck?.checked);
+                    const swPrecachePath = normalizePrecachePath(persistPrecacheInput?.value || "/_WOOSH_/cached");
+                    const script = generateRootServiceWorkerScript({ useOpfs, useSwCache, swPrecachePath });
+
+                    const rootDirHandle = await getStoredDirHandle();
+                    if (rootDirHandle && (await verifyDirPermission(rootDirHandle, true))) {
+                        await writeFileToDir(rootDirHandle, "woosh-sw.js", script);
+                        await syncServiceWorkerWithPrefs({
+                            useOpfs,
+                            useSwCache,
+                            swPrecachePath,
+                        });
+                        await refreshSwAndPendingStatus();
+                        showSuccess("Regenerated /woosh-sw.js directly in your connected site root directory.");
+                    } else {
+                        downloadAsBlob(script, "woosh-sw.js", "application/javascript");
+                        showSuccess("Generated woosh-sw.js download — place it at your site root (/) so zero custom HTTP headers are needed.");
+                    }
+                } catch (err) {
+                    showError("Failed to regenerate /woosh-sw.js: " + err.message);
+                }
+            });
+
+            btnSwWarmPrecache?.addEventListener("click", async () => {
+                try {
+                    const path = normalizePrecachePath(persistPrecacheInput?.value || "/_WOOSH_/cached");
+                    await applyAndSavePersistPrefs({ showToast: false });
+                    const res = await warmSwPrecache(path);
+                    await refreshSwAndPendingStatus();
+                    showSuccess(`Precached ${res.count || 0} asset(s) from ${res.dir || path}.`);
+                } catch (err) {
+                    showError("SW precache failed: " + err.message);
+                }
+            });
+
+            btnSwClearPrecache?.addEventListener("click", async () => {
+                try {
+                    await clearSwPrecache();
+                    await refreshSwAndPendingStatus();
+                    showSuccess("Cleared Service Worker startup assets precache.");
+                } catch (err) {
+                    showError("Failed to clear SW assets precache: " + err.message);
+                }
+            });
+
+            btnSwClearEdits?.addEventListener("click", async () => {
+                try {
+                    await clearLocalPreviewEdits();
+                    await refreshSwAndPendingStatus();
+                    showSuccess("Cleared locally persisted OPFS and Service Worker Cache preview edits.");
+                } catch (err) {
+                    showError("Failed to clear local preview edits: " + err.message);
+                }
+            });
+
+            btnClearPending?.addEventListener("click", async () => {
+                if (!confirm("Clear the list of pending edited files awaiting Cloudflare Worker publication?")) return;
+                await clearPendingChanges();
+                await refreshSwAndPendingStatus();
+                showSuccess("Cleared pending edits queue.");
+            });
+
+            // Init
+            loadConfig();
+            updateFolderStatus();
+            refreshStorageInfo();
+            renderPersistPanel();
+
+            try {
+                const { loadGitWorkerPrefs } = await import("./lib/gitWorkerClient.js");
+                const gitPrefs = loadGitWorkerPrefs();
+                const gitStatusEl = document.getElementById("git-link-panel-status");
+                if (gitStatusEl) {
+                    if (gitPrefs.enabled) {
+                        gitStatusEl.textContent = `Status: Enabled (${gitPrefs.provider}: ${gitPrefs.repo || gitPrefs.endpoint || "configured"} @ ${gitPrefs.branch})`;
+                        gitStatusEl.className = "status-text status-text--enabled";
+                    } else {
+                        gitStatusEl.textContent = "Status: Disabled by default";
+                        gitStatusEl.className = "status-text status-text--disabled";
+                    }
+                }
+            } catch {}
+
+            // Clear siteStructure from localStorage so only config and undo history remain
+            try {
+                localStorage.removeItem("woosh:siteStructure");
+                localStorage.removeItem("siteStructure");
+                wooshStore.removeItem("siteStructure");
+            } catch (e) {}
+        </script>
+    </body>
+</html>

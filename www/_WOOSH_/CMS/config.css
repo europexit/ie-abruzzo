@@ -1,0 +1,686 @@
+/* WOOSH CMS Configuration Page Styles
+ * Aligns strictly with /assets/site.css theme tokens (dark & light)
+ */
+
+:root,
+[data-theme="dark"] {
+    --config-accent: #5fe082;
+    --config-accent-hover: #7ae898;
+    --config-accent-text: #0b1410;
+    --config-focus-ring: rgba(95, 224, 130, 0.22);
+
+    --config-success: #5fe082;
+    --config-success-bg: rgba(95, 224, 130, 0.1);
+    --config-success-border: rgba(95, 224, 130, 0.35);
+
+    --config-warning: #fbbf24;
+    --config-error: #f87171;
+    --config-error-bg: rgba(248, 113, 113, 0.1);
+    --config-error-border: rgba(248, 113, 113, 0.35);
+
+    --config-switch-track: #1e3629;
+    --config-switch-knob: #c8ebd0;
+}
+
+[data-theme="light"] {
+    --config-accent: #1b7a43;
+    --config-accent-hover: #156235;
+    --config-accent-text: #ffffff;
+    --config-focus-ring: rgba(27, 122, 67, 0.18);
+
+    --config-success: #1b7a43;
+    --config-success-bg: #eaf3ed;
+    --config-success-border: #9ec9ad;
+
+    --config-warning: #b45309;
+    --config-error: #b91c1c;
+    --config-error-bg: #fef2f2;
+    --config-error-border: #fecaca;
+
+    --config-switch-track: #cde2d3;
+    --config-switch-knob: #ffffff;
+}
+
+/* Ionicons SVG compatibility */
+.icon,
+svg.icon {
+    width: 1.15rem;
+    height: 1.15rem;
+    display: inline-block;
+    vertical-align: middle;
+    color: currentColor;
+    flex-shrink: 0;
+}
+
+svg.ionicon {
+    stroke: currentColor;
+}
+
+svg .ionicon-fill-none {
+    fill: none;
+}
+
+svg .ionicon-stroke-width {
+    stroke-width: var(--ionicon-stroke-width, 32px);
+}
+
+/* Page container inside <article> */
+.woosh-config-page {
+    width: 100%;
+    padding-bottom: 2rem;
+}
+
+.woosh-config-page .config-lead-title {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--heading-color);
+    margin: 0.5rem 0 0.5rem;
+}
+
+.woosh-config-page .config-lead-title .icon {
+    color: var(--link-color);
+}
+
+.woosh-config-page p.subtitle {
+    color: var(--text-color);
+    opacity: 0.88;
+    margin: 0 0 1.5rem;
+}
+
+/* Panels */
+.settings-panel {
+    background-color: var(--surface-color);
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    padding: 1.25rem 1.35rem;
+    margin-bottom: 1.5rem;
+}
+
+.settings-panel h2,
+.settings-panel h3 {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: var(--font-size-h3);
+    color: var(--heading-color);
+    margin: 0 0 0.5rem;
+}
+
+.settings-panel h2 .icon,
+.settings-panel h3 .icon {
+    color: var(--link-color);
+}
+
+.settings-panel > p {
+    margin: 0 0 1.25rem;
+    font-size: 0.95rem;
+    color: var(--text-color);
+    opacity: 0.9;
+}
+
+/* Form groups & controls */
+.woosh-form-group {
+    margin-bottom: 1.15rem;
+    padding-bottom: 1.15rem;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.woosh-form-group:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+    margin-bottom: 0;
+}
+
+.woosh-form-group--borderless {
+    border-bottom: none;
+    padding-bottom: 0;
+}
+
+.woosh-form-group label {
+    display: block;
+    font-weight: 600;
+    margin-bottom: 0.45rem;
+    color: var(--heading-color);
+    font-size: 0.95rem;
+}
+
+.woosh-form-group input[type="text"],
+.woosh-form-group input[type="url"],
+.woosh-form-group input[type="password"],
+.woosh-form-group textarea,
+.woosh-form-group select {
+    width: 100%;
+    padding: 0.55rem 0.75rem;
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    font-size: 0.95rem;
+    font-family: var(--font-family);
+    background-color: var(--bg-color);
+    color: var(--text-color);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.woosh-form-group textarea {
+    min-height: 92px;
+    resize: vertical;
+}
+
+.woosh-form-group textarea.jsonld-textarea {
+    font-family: var(--font-family);
+    font-size: 0.85rem;
+    line-height: 1.45;
+    min-height: 190px;
+}
+
+.woosh-form-group input[readonly] {
+    opacity: 0.75;
+    cursor: default;
+}
+
+.woosh-form-group input:focus,
+.woosh-form-group textarea:focus,
+.woosh-form-group select:focus {
+    outline: none;
+    border-color: var(--link-color);
+    box-shadow: 0 0 0 2px var(--config-focus-ring);
+}
+
+.woosh-help-text {
+    font-size: 0.85rem;
+    color: var(--text-color);
+    opacity: 0.78;
+    margin: 0.4rem 0 0;
+}
+
+.woosh-section-intro {
+    font-size: 0.92rem;
+    margin: 0 0 1.25rem;
+    opacity: 0.9;
+}
+
+.woosh-separator {
+    margin: 1.75rem 0 1.25rem;
+    width: 100%;
+    height: 1px;
+    background-color: var(--border-color);
+}
+
+/* Checkboxes */
+.woosh-form-group label.checkbox-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin-bottom: 0;
+    cursor: pointer;
+    font-weight: 500;
+    color: var(--text-color);
+}
+
+.checkbox-label input[type="checkbox"] {
+    width: 1.05rem;
+    height: 1.05rem;
+    padding: 0;
+    margin: 0;
+    accent-color: var(--config-accent);
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+/* Settings groups & toggle switch */
+.settings-group {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.settings-group--vertical {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
+}
+
+.settings-label {
+    font-weight: 600;
+    color: var(--heading-color);
+    cursor: pointer;
+}
+
+.switch {
+    position: relative;
+    display: inline-block;
+    width: 48px;
+    height: 26px;
+    flex-shrink: 0;
+}
+
+.switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.slider {
+    position: absolute;
+    cursor: pointer;
+    inset: 0;
+    background-color: var(--config-switch-track);
+    border: 1px solid var(--border-color);
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+    border-radius: 26px;
+}
+
+.slider::before {
+    position: absolute;
+    content: "";
+    height: 18px;
+    width: 18px;
+    left: 3px;
+    bottom: 3px;
+    background-color: var(--config-switch-knob);
+    transition: transform 0.2s ease;
+    border-radius: 50%;
+}
+
+.switch input:checked + .slider {
+    background-color: var(--config-accent);
+    border-color: var(--config-accent);
+}
+
+.switch input:checked + .slider::before {
+    background-color: var(--config-accent-text);
+    transform: translateX(22px);
+}
+
+.switch input:focus-visible + .slider {
+    outline: 2px solid var(--link-color);
+    outline-offset: 2px;
+}
+
+/* Status text */
+.status-text {
+    font-size: 0.9rem;
+    color: var(--text-color);
+    opacity: 0.85;
+    margin-top: 0.25rem;
+}
+
+.status-text--folder {
+    margin-top: 0;
+    margin-bottom: 1rem;
+    font-weight: 500;
+    opacity: 1;
+}
+
+.folder-status--error {
+    color: var(--config-error);
+}
+
+.folder-status--connected {
+    color: var(--config-success);
+}
+
+.folder-status--warning {
+    color: var(--config-warning);
+}
+
+.status-text--enabled {
+    color: var(--config-success);
+    opacity: 1;
+}
+
+.status-text--disabled {
+    color: var(--text-color);
+    opacity: 0.78;
+}
+
+/* Buttons */
+.btn-row {
+    display: flex;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+.btn-row--compact {
+    margin-top: 0.65rem;
+}
+
+.history-btn-row {
+    display: flex;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+.config-btn {
+    padding: 0.55rem 1rem;
+    min-height: 40px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 0.92rem;
+    font-weight: 600;
+    font-family: var(--font-family);
+    border: 1px solid var(--border-color);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    white-space: nowrap;
+}
+
+.config-btn--sm {
+    padding: 0.4rem 0.85rem;
+    min-height: 36px;
+    font-size: 0.85rem;
+}
+
+.config-btn .icon,
+.btn-danger .icon,
+.config-btn span,
+.btn-danger span {
+    color: currentColor;
+}
+
+.config-btn.primary {
+    background-color: var(--config-accent);
+    border-color: var(--config-accent);
+    color: var(--config-accent-text);
+}
+
+.config-btn.primary:hover {
+    background-color: var(--config-accent-hover);
+    border-color: var(--config-accent-hover);
+    color: var(--config-accent-text);
+}
+
+.config-btn.secondary {
+    background-color: var(--btn-bg);
+    border-color: var(--border-color);
+    color: var(--text-color);
+}
+
+.config-btn.secondary:hover {
+    background-color: var(--surface-color);
+    border-color: var(--link-color);
+    color: var(--heading-color);
+}
+
+.woosh-config-page .btn-danger {
+    padding: 0.55rem 1rem;
+    min-height: 40px;
+    border-radius: 4px;
+    border: 1px solid var(--config-error-border);
+    background-color: var(--config-error-bg);
+    color: var(--config-error);
+    font-family: var(--font-family);
+    font-size: 0.92rem;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+    white-space: nowrap;
+}
+
+.woosh-config-page .btn-danger:hover {
+    border-color: var(--config-error);
+    background-color: var(--config-error-bg);
+}
+
+.config-btn.disconnect-btn {
+    display: none;
+}
+
+.config-btn.disconnect-btn.visible {
+    display: inline-flex;
+}
+
+.form-actions {
+    display: flex;
+    gap: 0.75rem;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    margin-top: 1.25rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--border-color);
+}
+
+/* Feedback banners */
+.woosh-success,
+.woosh-error {
+    padding: 0.75rem 1rem;
+    border-radius: 4px;
+    margin-bottom: 1.25rem;
+    font-size: 0.95rem;
+    font-weight: 500;
+    display: none;
+}
+
+.woosh-success {
+    background-color: var(--config-success-bg);
+    border: 1px solid var(--config-success-border);
+    color: var(--config-success);
+}
+
+.woosh-error {
+    background-color: var(--config-error-bg);
+    border: 1px solid var(--config-error-border);
+    color: var(--config-error);
+}
+
+.woosh-success.visible,
+.woosh-error.visible {
+    display: block;
+}
+
+.woosh-warning-alert {
+    display: none;
+    padding: 0.75rem 1rem;
+    border-radius: 4px;
+    margin: 0.75rem 0 1rem;
+    font-size: 0.9rem;
+    font-weight: 500;
+    background-color: rgba(245, 158, 11, 0.12);
+    border: 1px solid var(--config-warning);
+    color: var(--config-warning);
+}
+
+.woosh-warning-alert.visible {
+    display: block;
+}
+
+.persist-subbox {
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border-color);
+}
+
+.persist-subbox h4 {
+    margin: 0 0 0.45rem;
+    font-size: 0.98rem;
+    color: var(--heading-color);
+}
+
+.persist-checkbox-row {
+    margin-bottom: 0.75rem;
+}
+
+.persist-option-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+.cap-status {
+    font-size: 0.8rem;
+    font-weight: 600;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.cap-status--supported {
+    color: var(--config-success);
+}
+
+.cap-status--unsupported {
+    color: var(--config-error);
+}
+
+.persist-checkbox-row.is-unsupported .checkbox-label {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+.persist-checkbox-row.is-unsupported input[type="checkbox"]:disabled {
+    cursor: not-allowed;
+}
+
+.persist-fs-dir-subbox {
+    margin-top: 0.75rem;
+    margin-left: 1.65rem;
+    padding: 0.85rem 1rem;
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    background-color: var(--bg-color);
+}
+
+.persist-fs-dir-subbox h4 {
+    margin: 0 0 0.35rem;
+    font-size: 0.92rem;
+    color: var(--heading-color);
+}
+
+.persist-fs-dir-subbox.is-disabled {
+    opacity: 0.7;
+}
+
+.config-btn:disabled,
+.btn-danger:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* CF Worker download & CLI deploy guide */
+.cfw-file-list {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    overflow: hidden;
+    margin-bottom: 1.15rem;
+}
+
+.cfw-file-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.6rem 0.85rem;
+    border-bottom: 1px solid var(--border-color);
+    background-color: var(--bg-color);
+    flex-wrap: wrap;
+}
+
+.cfw-file-row:last-child {
+    border-bottom: none;
+}
+
+.cfw-file-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    min-width: 0;
+    flex: 1 1 260px;
+}
+
+.cfw-file-path {
+    font-family: monospace;
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: var(--heading-color);
+    word-break: break-all;
+}
+
+.cfw-file-desc {
+    font-size: 0.8rem;
+    color: var(--text-color);
+    opacity: 0.8;
+}
+
+.cfw-file-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-shrink: 0;
+}
+
+.cfw-cmd-step {
+    margin-bottom: 1rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.cfw-cmd-step:last-child {
+    margin-bottom: 0;
+    padding-bottom: 0;
+    border-bottom: none;
+}
+
+.cfw-cmd-step h4 {
+    margin: 0 0 0.35rem;
+    font-size: 0.94rem;
+    color: var(--heading-color);
+}
+
+.cfw-cmd-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.65rem 0.85rem;
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    background-color: var(--bg-color);
+    margin-top: 0.45rem;
+}
+
+.cfw-cmd-box pre {
+    margin: 0;
+    font-family: monospace;
+    font-size: 0.83rem;
+    line-height: 1.45;
+    overflow-x: auto;
+    color: var(--text-color);
+    flex: 1 1 auto;
+}
+
+/* Back link */
+.config-back-link {
+    margin-top: 1.5rem;
+}
+
+.config-back-link a {
+    color: var(--link-color);
+    font-weight: 600;
+}
+
+@media (max-width: 600px) {
+    .settings-panel {
+        padding: 1rem;
+    }
+
+    .persist-fs-dir-subbox {
+        margin-left: 0;
+    }
+
+    .form-actions {
+        justify-content: stretch;
+    }
+
+    .form-actions .config-btn {
+        flex: 1 1 auto;
+        justify-content: center;
+    }
+}

@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "url": "/news.html",
+  "title": "News - WOOSH CMS",
+  "description": "News archive for WOOSH CMS.",
+  "lang": "en",
+  "lastmod": "2026-11-30T13:43:04.133Z",
+  "sections": [
+    {
+      "id": "main-content",
+      "heading": "News - WOOSH CMS",
+      "text": "",
+      "anchor": "#main-content"
+    }
+  ],
+  "terms": {
+    "new": {
+      "tf": 2,
+      "headings": [
+        "News - WOOSH CMS"
+      ],
+      "positions": [
+        0,
+        3
+      ]
+    },
+    "woosh": {
+      "tf": 2,
+      "headings": [
+        "News - WOOSH CMS"
+      ],
+      "positions": [
+        1,
+        5
+      ]
+    },
+    "cm": {
+      "tf": 2,
+      "headings": [
+        "News - WOOSH CMS"
+      ],
+      "positions": [
+        2,
+        6
+      ]
+    },
+    "archiv": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        4
+      ]
+    }
+  },
+  "totalWords": 7
+}

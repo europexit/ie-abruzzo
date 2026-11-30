@@ -1,0 +1,361 @@
+{
+  "version": 1,
+  "url": "/contact.html",
+  "title": "Contact & Contributing - WOOSH CMS",
+  "description": "Maintainer and contribution guidance for WOOSH CMS.",
+  "lang": "en",
+  "lastmod": "2026-11-30T13:43:04.132Z",
+  "sections": [
+    {
+      "id": "section-1",
+      "heading": "Feedback & Contributions",
+      "text": "WOOSH CMS is distributed as Alpha quality free software under AGPL-3.0-only. Bug reports, patches to the ES6 components under /_WOOSH_/, and documentation improvements are welcome through your site deployment's source repository. Before reporting issues with inline saving or form authoring, check th",
+      "anchor": "#main-content"
+    }
+  ],
+  "terms": {
+    "contact": {
+      "tf": 1,
+      "headings": [
+        "Contact & Contributing - WOOSH CMS"
+      ],
+      "positions": [
+        0
+      ]
+    },
+    "contribut": {
+      "tf": 3,
+      "headings": [
+        "Contact & Contributing - WOOSH CMS",
+        "Feedback & Contributions"
+      ],
+      "positions": [
+        1,
+        5,
+        10
+      ]
+    },
+    "woosh": {
+      "tf": 3,
+      "headings": [
+        "Contact & Contributing - WOOSH CMS"
+      ],
+      "positions": [
+        2,
+        7,
+        11
+      ]
+    },
+    "cm": {
+      "tf": 3,
+      "headings": [
+        "Contact & Contributing - WOOSH CMS"
+      ],
+      "positions": [
+        3,
+        8,
+        12
+      ]
+    },
+    "maintain": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        4
+      ]
+    },
+    "guidanc": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        6
+      ]
+    },
+    "feedback": {
+      "tf": 1,
+      "headings": [
+        "Feedback & Contributions"
+      ],
+      "positions": [
+        9
+      ]
+    },
+    "distribut": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        13
+      ]
+    },
+    "alpha": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        14
+      ]
+    },
+    "qualiti": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        15
+      ]
+    },
+    "free": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        16
+      ]
+    },
+    "softwar": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        17
+      ]
+    },
+    "agpl": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        18
+      ]
+    },
+    "3.0": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        19
+      ]
+    },
+    "bug": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        20
+      ]
+    },
+    "report": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        21,
+        33
+      ]
+    },
+    "patch": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        22
+      ]
+    },
+    "es6": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        23
+      ]
+    },
+    "compon": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        24,
+        53
+      ]
+    },
+    "_woosh_": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        25
+      ]
+    },
+    "document": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        26
+      ]
+    },
+    "improv": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        27
+      ]
+    },
+    "welcom": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        28
+      ]
+    },
+    "site": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        29,
+        49
+      ]
+    },
+    "deployment'": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        30
+      ]
+    },
+    "sourc": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        31
+      ]
+    },
+    "repositori": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        32
+      ]
+    },
+    "issu": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        34
+      ]
+    },
+    "inlin": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        35
+      ]
+    },
+    "save": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        36
+      ]
+    },
+    "form": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        37
+      ]
+    },
+    "author": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        38
+      ]
+    },
+    "check": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        39
+      ]
+    },
+    "user": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        40
+      ]
+    },
+    "manual": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        41
+      ]
+    },
+    "verifi": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        42
+      ]
+    },
+    "browser'": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        43
+      ]
+    },
+    "file": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        44
+      ]
+    },
+    "system": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        45
+      ]
+    },
+    "access": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        46
+      ]
+    },
+    "api": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        47
+      ]
+    },
+    "permiss": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        48
+      ]
+    },
+    "configur": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        50
+      ]
+    },
+    "inspect": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        51
+      ]
+    },
+    "web": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        52
+      ]
+    },
+    "refer": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        54
+      ]
+    }
+  },
+  "totalWords": 55
+}

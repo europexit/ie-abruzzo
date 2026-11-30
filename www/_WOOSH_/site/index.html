@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <!-- Primary Meta Tags -->
+    <title>WOOSH CMS</title>
+    <meta name="description" content="Plain ES6 JavaScript, HTML5, and CSS-variables Web Components for webmasters building database-free multi-page websites with browser-native File System editing.">
+    <meta name="keywords" content="woosh, woosh cms, web components, static cms, es6, html5, css variables, agpl-3.0-only">
+    <meta name="author" content="Woosh">
+
+    <!-- Open Graph / Facebook -->
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="http://localhost:3000/">
+    <meta property="og:title" content="WOOSH CMS">
+    <meta property="og:description" content="Plain ES6 JavaScript, HTML5, and CSS-variables Web Components for webmasters building database-free multi-page websites.">
+    <meta property="og:image" content="/_WOOSH_/site/blank/logo.svg">
+    <meta property="article:published_time" content="2026-11-03">
+    <meta property="article:author" content="Woosh">
+    <meta property="article:section" content="General">
+
+    <!-- Twitter/X -->
+    <meta property="twitter:card" content="summary_large_image">
+    <meta property="twitter:title" content="WOOSH CMS">
+    <meta property="twitter:description" content="Plain ES6 JavaScript, HTML5, and CSS-variables Web Components for webmasters building database-free multi-page websites.">
+    <meta property="twitter:image" content="/_WOOSH_/site/blank/logo.svg">
+
+    <!-- Canonical URL -->
+    <link rel="canonical" href="http://localhost:3000/">
+
+    <!-- Breadcrumb Navigation -->
+    <link rel="up" href="/" title="Home">
+
+    <!-- Page-Specific JSON-LD Structured Data -->
+    <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebPage",
+  "headline": "WOOSH CMS",
+  "description": "Plain ES6 JavaScript, HTML5, and CSS-variables Web Components for webmasters building database-free multi-page websites.",
+  "image": "/_WOOSH_/site/blank/logo.svg",
+  "datePublished": "2026-11-03",
+  "dateModified": "2026-11-13",
+  "author": {
+    "@type": "Organization",
+    "name": "Woosh"
+  },
+  "mainEntityOfPage": "http://localhost:3000/"
+}
+    </script>
+
+    <link rel="icon" type="image/x-icon" href="/favicon.ico">
+    <link rel="icon" type="image/svg+xml" href="/favicon.ico">
+    <meta name="color-scheme" content="light dark">
+    <script>
+        try {
+            const store = JSON.parse(localStorage.getItem("site-theme") || "{}");
+            const t = store.theme || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+            if (t) document.documentElement.dataset.theme = t;
+        } catch(e) {}
+    </script>
+    <link rel="stylesheet" href="/_WOOSH_/site/blank/style.css">
+
+    <!-- Single Woosh entry-point script (handles themes, components & CMS toolbar) -->
+    <script type="module" src="/_WOOSH_/woosh.js"></script>
+</head>
+
+<body>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+    <header>
+        <a href="/_WOOSH_/site/index.html" class="logo" aria-label="WOOSH CMS Home">
+            <img src="/_WOOSH_/site/blank/logo.svg" alt="Woosh Logo">
+        </a>
+        <input class="menu-btn" type="checkbox" id="menu-btn">
+        <label class="menu-icon" for="menu-btn" aria-label="Toggle navigation menu">
+            <span></span>
+        </label>
+
+        <nav>
+            <include-html src="/_WOOSH_/site/assets/nav.html" shadow="none"></include-html>
+            <noscript><a href="/_WOOSH_/sitemap.html">Static Navigation Map</a></noscript>
+        </nav>
+    </header>
+
+    <main id="main-content">
+        <section class="hero-section">
+            <auto-page-title></auto-page-title>
+        </section>
+        <div class="content-layout">
+            <article>
+                <p>
+                    <auto-breadcrumbs root-label="Home"></auto-breadcrumbs>
+                </p>
+                <block-editor id="woosh-editable-content">
+                    <div class="woosh-notice">
+                        <strong>Status: Alpha Quality &middot; License: GNU Affero General Public License v3.0 only (AGPL-3.0-only)</strong>
+                        <p style="margin: 0.45rem 0 0;">WOOSH CMS is under active early development. Always maintain backups of your local site directory before writing edits directly to disk.</p>
+                    </div>
+
+                    <h2>Web Components CMS for Standard Multi-Page Websites</h2>
+                    <p>
+                        <strong>WOOSH CMS</strong> is a collection of standard Web Components built with <strong>plain ES6 JavaScript, HTML5, and CSS with CSS variables</strong>. It is designed for webmasters who know HTML and how to deploy static sites, providing a complete browser-based authoring and site management layer without bundlers, frameworks, or server-side runtimes.
+                    </p>
+
+                    <div class="woosh-actions-row">
+                        <a href="/_WOOSH_/site/docs/index.html" class="btn">
+                            <svg-icon src="/_WOOSH_/ionicons/svg/book.svg" class="icon"></svg-icon>
+                            <span>Read Documentation</span>
+                        </a>
+                        <a href="/_WOOSH_/CMS/config.html" class="btn">
+                            <svg-icon src="/_WOOSH_/ionicons/svg/settings.svg" class="icon"></svg-icon>
+                            <span>Site Config &amp; Edit Mode</span>
+                        </a>
+                        <a href="/_WOOSH_/site/blank/index.html" class="btn">
+                            <svg-icon src="/_WOOSH_/ionicons/svg/document-text.svg" class="icon"></svg-icon>
+                            <span>Blank Starter Page</span>
+                        </a>
+                        <a href="/_WOOSH_/sitemap.html" class="btn">
+                            <svg-icon src="/_WOOSH_/ionicons/svg/map.svg" class="icon"></svg-icon>
+                            <span>Static Navigation Map</span>
+                        </a>
+                    </div>
+
+                    <h3>Core Capabilities</h3>
+                    <div class="woosh-grid">
+                        <div class="woosh-card">
+                            <h4>Zero Database</h4>
+                            <p>WOOSH uses no database. All page content, structural hierarchy, global site configuration, and metadata reside directly inside the HTML files and the consolidated <code>_WOOSH_/sitemap.html</code> source of truth.</p>
+                        </div>
+                        <div class="woosh-card">
+                            <h4>File System Access API &amp; Download</h4>
+                            <p>Saves edited pages, sitemaps, and feeds directly to your local folder via the browser <strong>File System Access API</strong> in supported browsers, with automatic fallback to manual file download.</p>
+                        </div>
+                        <div class="woosh-card">
+                            <h4>Component Navigation + <code>&lt;noscript&gt;</code> Map</h4>
+                            <p>Shared menus, breadcrumbs, folder indexes, and peer section listings are delegated to JS Web Components. Non-JS user agents receive <code>&lt;noscript&gt;</code> fallback links to the static navigation map.</p>
+                        </div>
+                        <div class="woosh-card">
+                            <h4>Optional Static HTML Output</h4>
+                            <p>Unchecking the toolbar's <code>Orig</code> option exports fully expanded, pre-rendered static HTML instead of structural component tags, suited for traffic-heavy sections or pure HTML delivery.</p>
+                        </div>
+                        <div class="woosh-card">
+                            <h4>HTML, Markdown &amp; Forms Editor</h4>
+                            <p>Edit content blocks inline as raw HTML or CommonMark Markdown (with live undo history and snapshots), and inspect or restructure marked <code>data-woosh-form</code> forms from the integrated Form Editor.</p>
+                        </div>
+                        <div class="woosh-card">
+                            <h4>Metadata, SEO &amp; Atom Feed</h4>
+                            <p>Maintains page-level <code>&lt;head&gt;</code> tags, Open Graph, Twitter Cards, and interconnected Schema.org JSON-LD graphs, while generating <code>_WOOSH_/sitemap.html</code>, <code>sitemap.xml</code>, and Atom <code>feed.xml</code>.</p>
+                        </div>
+                    </div>
+
+                    <h3>Site Sections</h3>
+                    <ul>
+                        <li><a href="/_WOOSH_/site/docs/index.html"><strong>Docs</strong></a> &mdash; General Design, User Manual, and Reference for all current Web Components.</li>
+                        <li><a href="/_WOOSH_/site/news.html"><strong>News</strong></a> &mdash; Empty announcement stream ready for site updates.</li>
+                        <li><a href="/_WOOSH_/site/blank/index.html"><strong>Blank Template</strong></a> &mdash; Content-less HTML5 starter page for authoring new pages.</li>
+                        <li><a href="/_WOOSH_/CMS/config.html"><strong>Site Configuration</strong></a> &mdash; Enable Edit Mode, connect a local site folder, edit global JSON-LD, or manage browser history storage.</li>
+                    </ul>
+                </block-editor>
+            </article>
+            <include-html src="/_WOOSH_/site/assets/sidebar.html" shadow="none"></include-html>
+        </div>
+    </main>
+
+    <footer>
+        <include-html src="/_WOOSH_/site/assets/footer.html"></include-html>
+    </footer>
+    <seo-auditor></seo-auditor>
+</body>
+</html>
