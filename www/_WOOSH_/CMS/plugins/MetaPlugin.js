@@ -1,12 +1,17 @@
 /**
  * @file MetaPlugin.js
  * @module woosh/cms/plugins/MetaPlugin
- * @description CMS Web Component plugin (`<woosh-meta-plugin>`) providing the
- * Page Metadata & Schema.org Graph editor modal and the post-save Online Conflict warning modal.
- * Communicates strictly via DOM events on `document`.
+ * @description CMS Web Component plugin (`<woosh-meta-plugin>`) providing role-aware
+ * metadata editing:
+ * - **Editor Mode**: Safe Page Metadata Form (SEO, Social/OG, Schema.org summary, Keywords,
+ *   Canonical/Up links, Language, and Autofill candidate picker) without raw `<head>` scripts/styles.
+ * - **Admin Mode**: Full generic `<woosh-head-editor>` for any `<head>` element, attributes,
+ *   JSON-LD innerHTML block, and raw `<head>` HTML.
+ * Also hosts the post-save Online Conflict warning modal.
  *
  * @customElement woosh-meta-plugin
  * @listens woosh:open-meta-editor
+ * @listens woosh:edit-role-change
  * @listens woosh:online-conflict
  * @listens woosh:close-overlays
  * @fires woosh:content-dirty
@@ -15,25 +20,33 @@
  * @license AGPL-3.0-only
  */
 
+import "./HeadEditor.js";
+import {
+  buildMetaSummaryFromBlocks,
+  extractHeadBlocksFromDocument,
+  extractPageContext,
+  scanAutofillCandidates,
+} from "../lib/headEditorCore.js";
 import {
   readPageMeta,
   applyPageMeta,
   autofillMeta,
   resolveBaseUrl,
-  buildUnifiedSchemaGraph,
 } from "../lib/syncMetadata.js";
+import { gatherSiteHeadSnapshots } from "../lib/siteScanner.js";
 import { loadSiteConfig } from "../../lib/siteConfigStore.js";
 import { OverlayManager } from "../../lib/OverlayManager.js";
-import { formatReadableDate } from "../../lib/utils.js";
+import { escapeHtml, formatReadableDate } from "../../lib/utils.js";
 import {
   WOOSH_EVENTS,
   emitWooshEvent,
   onWooshEvent,
   registerWooshPlugin,
+  isAdminMode,
 } from "../../lib/engine.js";
 
 /**
- * Decoupled Page Metadata & Online Conflict modal Web Component.
+ * Role-aware Page Metadata / Head Editor & Online Conflict modal Web Component.
  * @extends HTMLElement
  */
 export class MetaPlugin extends HTMLElement {
@@ -41,10 +54,13 @@ export class MetaPlugin extends HTMLElement {
     super();
     this.attachShadow({ mode: "open" });
     this._unsubs = [];
-    this._jsonLdExtra = {};
-    this._customMeta = [];
     this._metaManager = null;
     this._conflictOverlay = null;
+    this._activeMode = "editor"; // "editor" | "admin"
+    this._preservedCustomMeta = [];
+    this._preservedJsonLdExtra = {};
+    this._siteConfig = null;
+    this._sitePagesCache = null;
   }
 
   connectedCallback() {
@@ -67,150 +83,302 @@ export class MetaPlugin extends HTMLElement {
     this.shadowRoot.innerHTML = `
       <style>
         @import '${cssUrl}';
+
+        .wsm-role-banner {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          flex-wrap: wrap;
+          padding: 8px 12px;
+          border: 1px solid var(--border);
+          border-radius: 10px;
+          background: var(--background-main);
+          font-size: 0.8rem;
+          color: var(--text-alt);
+          margin-bottom: 12px;
+        }
+        .wsm-role-pill {
+          font-size: 0.72rem;
+          font-weight: 800;
+          text-transform: uppercase;
+          letter-spacing: 0.04em;
+          padding: 3px 8px;
+          border-radius: 6px;
+          border: 1px solid var(--border);
+          background: var(--background-alt);
+          color: var(--text-main);
+        }
+        .wsm-role-pill.admin {
+          border-color: var(--warning);
+          color: var(--warning);
+        }
+        .wsm-role-pill.editor {
+          border-color: var(--success);
+          color: var(--success);
+        }
+        .wsm-editor-scroll {
+          max-height: 68vh;
+          overflow-y: auto;
+          padding-right: 4px;
+        }
+        .wsm-grid-2 {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 12px;
+        }
+        .wsm-input-with-btn {
+          display: flex;
+          gap: 6px;
+          align-items: stretch;
+        }
+        .wsm-input-with-btn input {
+          flex: 1 1 auto;
+          min-width: 0;
+        }
+        .wsm-autofill-btn {
+          min-height: 36px;
+          padding: 6px 10px;
+          font-size: 0.78rem;
+          flex-shrink: 0;
+        }
+        .wsm-autofill-drawer {
+          border: 1px solid var(--accent);
+          border-radius: 10px;
+          background: var(--background-main);
+          padding: 10px 12px;
+          margin-bottom: 14px;
+        }
+        .wsm-autofill-header {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+          margin-bottom: 8px;
+          font-size: 0.84rem;
+          font-weight: 700;
+        }
+        .wsm-autofill-list {
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+          max-height: 180px;
+          overflow-y: auto;
+        }
+        .wsm-autofill-item {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          padding: 7px 10px;
+          border: 1px solid var(--border);
+          border-radius: 8px;
+          background: var(--background-alt);
+          color: var(--text-main);
+          cursor: pointer;
+          text-align: left;
+          font-family: inherit;
+          font-size: 0.8rem;
+        }
+        .wsm-autofill-item:hover {
+          border-color: var(--accent);
+        }
+        .wsm-autofill-val {
+          font-weight: 600;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        .wsm-autofill-src {
+          font-size: 0.72rem;
+          color: var(--text-alt);
+          flex-shrink: 0;
+        }
+        @media (max-width: 680px) {
+          .wsm-grid-2 {
+            grid-template-columns: 1fr;
+          }
+        }
       </style>
 
-      <!-- PAGE META MODAL -->
+      <!-- ROLE-AWARE META / HEAD EDITOR MODAL -->
       <div id="woosh-meta-overlay" hidden>
         <div id="woosh-meta-modal">
-          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.25rem;">
-            <h2 style="margin: 0;"><svg-icon src="/_WOOSH_/ionicons/svg/pricetag.svg" class="icon"></svg-icon> Page Metadata &amp; SEO</h2>
-            <button type="button" class="woosh-btn woosh-overlay-cancel" id="woosh-meta-close-btn" title="Close" aria-label="Close" style="min-height: 36px; min-width: 36px; padding: 4px 10px; font-size: 14px; border-radius: 8px;">✕</button>
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.65rem; gap: 12px;">
+            <div style="min-width: 0;">
+              <h2 style="margin: 0;" id="woosh-meta-heading">
+                <svg-icon src="/_WOOSH_/ionicons/svg/pricetag.svg" class="icon"></svg-icon>
+                <span id="woosh-meta-title-text">Page Metadata Editor</span>
+              </h2>
+              <p id="woosh-meta-subtitle" style="margin: 4px 0 0 0; font-size: 0.82rem; color: var(--text-alt, #334155);">
+                Edit page title, description, social preview, and SEO fields.
+              </p>
+            </div>
+            <button type="button" class="woosh-btn woosh-overlay-cancel" id="woosh-meta-close-btn" title="Close" aria-label="Close" style="min-height: 36px; min-width: 36px; padding: 4px 10px; font-size: 14px; border-radius: 8px; flex-shrink: 0;">✕</button>
           </div>
-          <div style="max-height: 60vh; overflow-y: auto; padding-right: 10px;">
-            <p class="woosh-help-text" style="font-size:0.85rem; margin:0 0 16px 0; color:var(--text-secondary, #64748b);">
-              Define your page metadata once. Woosh automatically generates standard HTML meta, OpenGraph, Twitter Cards, and interconnected Schema.org JSON-LD.
-            </p>
+
+          <div class="wsm-role-banner" id="woosh-meta-role-banner">
+            <span id="woosh-meta-role-desc">Safe metadata form active. Raw <code>&lt;head&gt;</code> source editing is restricted to Admin Mode in Config.</span>
+            <span class="wsm-role-pill editor" id="woosh-meta-role-pill">Editor Mode</span>
+          </div>
+
+          <!-- SAFE EDITOR MODE METADATA FORM -->
+          <div id="woosh-safe-meta-panel" class="wsm-editor-scroll">
+            <div id="wsm-autofill-drawer" class="wsm-autofill-drawer" hidden>
+              <div class="wsm-autofill-header">
+                <span id="wsm-autofill-title">Autofill Suggestions</span>
+                <button type="button" class="woosh-btn" id="wsm-autofill-close" style="min-height: 26px; padding: 2px 8px; font-size: 0.75rem;">Close</button>
+              </div>
+              <div id="wsm-autofill-list" class="wsm-autofill-list"></div>
+            </div>
 
             <div class="woosh-form-group">
-              <label for="woosh-meta-title">Page Title</label>
-              <input type="text" id="woosh-meta-title" placeholder="My Page Title">
-            </div>
-            <div class="woosh-form-group">
-              <label for="woosh-meta-desc">Description</label>
-              <textarea id="woosh-meta-desc" placeholder="A concise summary of this page (150-160 characters recommended)"></textarea>
-            </div>
-            <div class="woosh-form-group">
-              <label for="woosh-meta-image">Featured / Social Image URL</label>
-              <div style="display: flex; gap: 8px;">
-                <input type="text" id="woosh-meta-image" placeholder="https://example.com/banner.jpg or /assets/banner.jpg" style="flex: 1;">
-                <button type="button" class="woosh-btn" id="woosh-meta-img-preview-btn" style="min-height: 36px; padding: 4px 10px; font-size: 12px;">Inspect</button>
-              </div>
-              <div id="woosh-meta-img-thumb" style="display: none; margin-top: 8px; border-radius: 6px; overflow: hidden; max-height: 120px; border: 1px solid var(--border-color, #e2e8f0);">
-                <img src="" alt="Preview" style="max-width: 100%; height: auto; display: block; object-fit: cover;">
-              </div>
-            </div>
-
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
-              <div class="woosh-form-group">
-                <label for="woosh-meta-type">Content Type</label>
-                <select id="woosh-meta-type">
-                  <option value="WebPage">WebPage (General)</option>
-                  <option value="Article">Article</option>
-                  <option value="BlogPosting">Blog Post</option>
-                  <option value="NewsArticle">News Article</option>
-                  <option value="AboutPage">About Page</option>
-                  <option value="ContactPage">Contact Page</option>
-                  <option value="FAQPage">FAQ Page</option>
-                  <option value="Product">Product</option>
-                  <option value="Event">Event</option>
-                </select>
-              </div>
-              <div class="woosh-form-group">
-                <label for="woosh-meta-lang">Language</label>
-                <input type="text" id="woosh-meta-lang" placeholder="it, en, fr...">
+              <label for="wsm-title">Page Title (<code>&lt;title&gt;</code>)</label>
+              <div class="wsm-input-with-btn">
+                <input type="text" id="wsm-title" placeholder="Page Title" />
+                <button type="button" class="woosh-btn wsm-autofill-btn" data-autofill-field="title" title="Scan similar titles">Autofill</button>
               </div>
             </div>
 
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
-              <div class="woosh-form-group">
-                <label for="woosh-meta-author-name">Author Name</label>
-                <input type="text" id="woosh-meta-author-name" placeholder="Author or Creator">
+            <div class="woosh-form-group">
+              <label for="wsm-desc">Meta Description</label>
+              <div class="wsm-input-with-btn">
+                <textarea id="wsm-desc" rows="2" placeholder="Concise summary for search engines and social shares"></textarea>
+                <button type="button" class="woosh-btn wsm-autofill-btn" data-autofill-field="description" title="Scan similar descriptions">Autofill</button>
               </div>
+            </div>
+
+            <div class="wsm-grid-2">
               <div class="woosh-form-group">
-                <label for="woosh-meta-author-type">Author Type</label>
-                <select id="woosh-meta-author-type">
+                <label for="wsm-keywords">Keywords (comma-separated)</label>
+                <div class="wsm-input-with-btn">
+                  <input type="text" id="wsm-keywords" placeholder="keyword one, keyword two" />
+                  <button type="button" class="woosh-btn wsm-autofill-btn" data-autofill-field="keywords" title="Scan similar keywords">Autofill</button>
+                </div>
+              </div>
+
+              <div class="woosh-form-group">
+                <label for="wsm-lang">Language (<code>&lt;html lang&gt;</code>)</label>
+                <input type="text" id="wsm-lang" placeholder="en" />
+              </div>
+            </div>
+
+            <div class="wsm-grid-2">
+              <div class="woosh-form-group">
+                <label for="wsm-author">Author Name</label>
+                <div class="wsm-input-with-btn">
+                  <input type="text" id="wsm-author" placeholder="Author or Organization" />
+                  <button type="button" class="woosh-btn wsm-autofill-btn" data-autofill-field="author" title="Scan similar authors">Autofill</button>
+                </div>
+              </div>
+
+              <div class="woosh-form-group">
+                <label for="wsm-author-type">Author Entity Type</label>
+                <select id="wsm-author-type">
                   <option value="Person">Person</option>
                   <option value="Organization">Organization</option>
                 </select>
               </div>
             </div>
 
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+            <div class="wsm-grid-2">
               <div class="woosh-form-group">
-                <label for="woosh-meta-date">Publication Date</label>
-                <input type="text" id="woosh-meta-date" placeholder="YYYY-MM-DD">
+                <label for="wsm-type">Schema.org Page Type</label>
+                <select id="wsm-type">
+                  <option value="WebPage">WebPage</option>
+                  <option value="Article">Article</option>
+                  <option value="BlogPosting">BlogPosting</option>
+                  <option value="NewsArticle">NewsArticle</option>
+                  <option value="CollectionPage">CollectionPage</option>
+                  <option value="AboutPage">AboutPage</option>
+                  <option value="ContactPage">ContactPage</option>
+                </select>
               </div>
+
               <div class="woosh-form-group">
-                <label for="woosh-meta-canonical">Canonical URL</label>
-                <input type="text" id="woosh-meta-canonical" placeholder="https://example.com/page.html">
+                <label for="wsm-date">Publication Date (YYYY-MM-DD)</label>
+                <input type="text" id="wsm-date" placeholder="2026-12-01" />
               </div>
             </div>
 
-            <details class="woosh-meta-section" id="woosh-meta-overrides-details" style="margin-top: 14px;">
-              <summary style="font-weight: 600; cursor: pointer; color: var(--text-primary, inherit);">Advanced &amp; Social Overrides</summary>
-              <div class="woosh-meta-section-body" style="padding-top: 12px;">
-                <p class="woosh-help-text" style="font-size:0.8rem; margin:0 0 10px 0; color:var(--text-secondary, #64748b);">
-                  Leave empty to automatically use the core metadata above.
-                </p>
+            <div class="wsm-grid-2">
+              <div class="woosh-form-group">
+                <label for="wsm-canonical">Canonical URL</label>
+                <div class="wsm-input-with-btn">
+                  <input type="text" id="wsm-canonical" placeholder="https://example.com/page.html" />
+                  <button type="button" class="woosh-btn wsm-autofill-btn" data-autofill-field="canonical" title="Suggest canonical URL">Autofill</button>
+                </div>
+              </div>
 
-                <div class="woosh-form-group">
-                  <label for="woosh-meta-ogtitle">Custom OG Title</label>
-                  <input type="text" id="woosh-meta-ogtitle" placeholder="Falls back to Page Title">
+              <div class="woosh-form-group">
+                <label for="wsm-up">Parent Breadcrumb Link (<code>rel="up"</code>)</label>
+                <div class="wsm-input-with-btn">
+                  <input type="text" id="wsm-up" placeholder="/ or ../index.html" />
+                  <button type="button" class="woosh-btn wsm-autofill-btn" data-autofill-field="up" title="Suggest parent page link">Autofill</button>
                 </div>
-                <div class="woosh-form-group">
-                  <label for="woosh-meta-ogdesc">Custom OG Description</label>
-                  <textarea id="woosh-meta-ogdesc" placeholder="Falls back to Description"></textarea>
-                </div>
-                <div class="woosh-form-group">
-                  <label for="woosh-meta-ogimage">Custom OG Image URL</label>
-                  <input type="text" id="woosh-meta-ogimage" placeholder="Falls back to Featured Image">
-                </div>
+              </div>
+            </div>
 
-                <div class="woosh-separator" style="margin: 12px 0; width: 100%; height: 1px; background: var(--border-color, #e2e8f0);"></div>
+            <div class="woosh-form-group">
+              <label for="wsm-image">Featured / Social Image URL</label>
+              <div class="wsm-input-with-btn">
+                <input type="text" id="wsm-image" placeholder="/_WOOSH_/site/blank/logo.svg" />
+                <button type="button" class="woosh-btn wsm-autofill-btn" data-autofill-field="image" title="Scan page images">Autofill</button>
+              </div>
+            </div>
 
-                <div class="woosh-form-group">
-                  <label for="woosh-meta-twcard">Twitter Card Type</label>
-                  <select id="woosh-meta-twcard">
-                    <option value="">— auto (summary / summary_large_image) —</option>
-                    <option value="summary">summary</option>
-                    <option value="summary_large_image">summary_large_image</option>
-                    <option value="player">player</option>
-                    <option value="app">app</option>
-                  </select>
+            <details class="woosh-meta-section">
+              <summary>Open Graph &amp; Twitter Card Overrides (Optional)</summary>
+              <div class="woosh-meta-section-body">
+                <div class="wsm-grid-2">
+                  <div class="woosh-form-group">
+                    <label for="wsm-og-title">Open Graph Title (<code>og:title</code>)</label>
+                    <input type="text" id="wsm-og-title" placeholder="Defaults to Page Title" />
+                  </div>
+                  <div class="woosh-form-group">
+                    <label for="wsm-og-image">Open Graph Image (<code>og:image</code>)</label>
+                    <input type="text" id="wsm-og-image" placeholder="Defaults to Featured Image" />
+                  </div>
                 </div>
                 <div class="woosh-form-group">
-                  <label for="woosh-meta-twtitle">Custom Twitter Title</label>
-                  <input type="text" id="woosh-meta-twtitle" placeholder="Falls back to Page Title">
+                  <label for="wsm-og-desc">Open Graph Description (<code>og:description</code>)</label>
+                  <textarea id="wsm-og-desc" rows="2" placeholder="Defaults to Meta Description"></textarea>
                 </div>
-                <div class="woosh-form-group">
-                  <label for="woosh-meta-twdesc">Custom Twitter Description</label>
-                  <textarea id="woosh-meta-twdesc" placeholder="Falls back to Description"></textarea>
+                <div class="wsm-grid-2">
+                  <div class="woosh-form-group">
+                    <label for="wsm-tw-card">Twitter Card Type</label>
+                    <select id="wsm-tw-card">
+                      <option value="">Auto</option>
+                      <option value="summary_large_image">summary_large_image</option>
+                      <option value="summary">summary</option>
+                    </select>
+                  </div>
+                  <div class="woosh-form-group">
+                    <label for="wsm-tw-title">Twitter Title</label>
+                    <input type="text" id="wsm-tw-title" placeholder="Defaults to Page Title" />
+                  </div>
                 </div>
-
-                <div class="woosh-separator" style="margin: 12px 0; width: 100%; height: 1px; background: var(--border-color, #e2e8f0);"></div>
-
-                <div class="woosh-form-group">
-                  <label for="woosh-meta-up">rel="up" (Parent Directory / Page)</label>
-                  <input type="text" id="woosh-meta-up" placeholder="../index.html">
-                  <p class="woosh-help-text" style="font-size: 0.75rem; margin-top: 4px; color: var(--text-secondary, #64748b);">
-                    Page reading order and Previous / Next sequence are inferred directly from their position in the Sitemap. Click the <strong style="color: var(--accent-primary, #6366f1);">Sitemap</strong> button on the toolbar to re-arrange pages and folders.
-                  </p>
-                </div>
-
-                <div class="woosh-separator" style="margin: 12px 0; width: 100%; height: 1px; background: var(--border-color, #e2e8f0);"></div>
-                <div class="woosh-form-group">
-                  <label for="woosh-meta-jsonld-preview" style="display: flex; justify-content: space-between; align-items: center;">
-                    <span>Generated Schema.org Graph</span>
-                    <span style="font-size: 0.75rem; color: var(--accent-primary, #6366f1); font-weight: normal;">Live Linked Preview</span>
-                  </label>
-                  <pre id="woosh-meta-jsonld-preview" style="margin: 0; padding: 10px; background: var(--bg-tertiary, #0f172a); color: var(--text-code, #38bdf8); font-family: monospace; font-size: 0.75rem; border-radius: 6px; overflow-x: auto; max-height: 180px;"></pre>
+                <div class="woosh-form-group" style="margin-bottom: 0;">
+                  <label for="wsm-tw-desc">Twitter Description</label>
+                  <textarea id="wsm-tw-desc" rows="2" placeholder="Defaults to Meta Description"></textarea>
                 </div>
               </div>
             </details>
+
+            <div style="display: flex; justify-content: flex-start;">
+              <button type="button" class="woosh-btn" id="wsm-fill-defaults-btn" style="min-height: 36px; padding: 6px 12px; font-size: 0.82rem;">
+                <svg-icon src="/_WOOSH_/ionicons/svg/sparkles.svg" class="icon"></svg-icon>
+                <span>Auto-Fill Empty SEO Fields</span>
+              </button>
+            </div>
           </div>
-          <div id="woosh-meta-actions" style="margin-top: 20px; display: flex; gap: 10px; justify-content: flex-end;">
-            <button class="woosh-btn woosh-overlay-cancel" id="woosh-meta-cancel">Cancel</button>
-            <button class="woosh-btn active woosh-overlay-apply" id="woosh-meta-apply">✅ Apply &amp; Sync</button>
+
+          <!-- ADMIN MODE FULL HEAD EDITOR -->
+          <woosh-head-editor id="woosh-head-editor" hidden></woosh-head-editor>
+
+          <div id="woosh-meta-actions" style="margin-top: 16px; display: flex; gap: 10px; justify-content: flex-end;">
+            <button type="button" class="woosh-btn woosh-overlay-cancel" id="woosh-meta-cancel">Cancel</button>
+            <button type="button" class="woosh-btn active woosh-overlay-apply" id="woosh-meta-apply">Apply &amp; Sync</button>
           </div>
         </div>
       </div>
@@ -244,6 +412,205 @@ export class MetaPlugin extends HTMLElement {
     `;
   }
 
+  _syncRoleHeader() {
+    const admin = isAdminMode();
+    this._activeMode = admin ? "admin" : "editor";
+
+    const titleText = this._id("woosh-meta-title-text");
+    const subtitle = this._id("woosh-meta-subtitle");
+    const roleDesc = this._id("woosh-meta-role-desc");
+    const rolePill = this._id("woosh-meta-role-pill");
+    const safePanel = this._id("woosh-safe-meta-panel");
+    const headEditor = this._id("woosh-head-editor");
+
+    if (admin) {
+      if (titleText) titleText.textContent = "Head & Metadata Editor";
+      if (subtitle) {
+        subtitle.innerHTML =
+          'Edit any <code>&lt;head&gt;</code> tag, attributes, JSON-LD innerHTML block, or click <strong>Autofill</strong> to pick from scanned similar values.';
+      }
+      if (roleDesc) {
+        roleDesc.innerHTML =
+          'Admin Mode active: Full control over all <code>&lt;head&gt;</code> tags, raw HTML, scripts, and styles.';
+      }
+      if (rolePill) {
+        rolePill.textContent = "Admin Mode";
+        rolePill.className = "wsm-role-pill admin";
+      }
+      safePanel?.setAttribute("hidden", "");
+      headEditor?.removeAttribute("hidden");
+    } else {
+      if (titleText) titleText.textContent = "Page Metadata Editor";
+      if (subtitle) {
+        subtitle.textContent =
+          "Safely edit page title, description, keywords, social previews, canonical/parent links, and structured data.";
+      }
+      if (roleDesc) {
+        roleDesc.innerHTML =
+          'Editor Mode: Safe metadata form active. Raw <code>&lt;head&gt;</code> editing requires Admin Mode in Config.';
+      }
+      if (rolePill) {
+        rolePill.textContent = "Editor Mode";
+        rolePill.className = "wsm-role-pill editor";
+      }
+      headEditor?.setAttribute("hidden", "");
+      safePanel?.removeAttribute("hidden");
+    }
+  }
+
+  _loadSafeMetaForm() {
+    const v = readPageMeta();
+    const keywordsEntry = (v.customMeta || []).find(
+      (cm) => String(cm.name || "").toLowerCase() === "keywords"
+    );
+    this._preservedCustomMeta = (v.customMeta || []).filter(
+      (cm) => String(cm.name || "").toLowerCase() !== "keywords"
+    );
+    this._preservedJsonLdExtra = v.jsonLd?._extra || {};
+
+    const setVal = (id, val) => {
+      const el = this._id(id);
+      if (el) el.value = val ?? "";
+    };
+
+    setVal("wsm-title", v.title || "");
+    setVal("wsm-desc", v.desc || "");
+    setVal("wsm-keywords", keywordsEntry?.content || "");
+    setVal("wsm-lang", v.lang || document.documentElement.lang || "en");
+    setVal("wsm-author", v.authorName || "");
+    setVal("wsm-author-type", v.authorType || "Person");
+    setVal("wsm-type", v.type || "WebPage");
+    setVal("wsm-date", v.date || "");
+    setVal("wsm-canonical", v.canonical || "");
+    setVal("wsm-up", v.up || "");
+    setVal("wsm-image", v.image || "");
+    setVal("wsm-og-title", v.ogTitle || "");
+    setVal("wsm-og-desc", v.ogDesc || "");
+    setVal("wsm-og-image", v.ogImage || "");
+    setVal("wsm-tw-card", v.twCard || "");
+    setVal("wsm-tw-title", v.twTitle || "");
+    setVal("wsm-tw-desc", v.twDesc || "");
+
+    const drawer = this._id("wsm-autofill-drawer");
+    if (drawer) drawer.setAttribute("hidden", "");
+  }
+
+  _collectSafeMetaValues() {
+    const val = (id) => (this._id(id)?.value ?? "").trim();
+    const keywordsVal = val("wsm-keywords");
+    const customMeta = [...this._preservedCustomMeta];
+    if (keywordsVal) {
+      customMeta.push({ name: "keywords", property: "", content: keywordsVal });
+    }
+
+    return {
+      title: val("wsm-title"),
+      desc: val("wsm-desc"),
+      lang: val("wsm-lang") || "en",
+      authorName: val("wsm-author"),
+      authorType: val("wsm-author-type") || "Person",
+      type: val("wsm-type") || "WebPage",
+      date: val("wsm-date"),
+      canonical: val("wsm-canonical"),
+      up: val("wsm-up"),
+      image: val("wsm-image"),
+      ogTitle: val("wsm-og-title"),
+      ogDesc: val("wsm-og-desc"),
+      ogImage: val("wsm-og-image"),
+      twCard: val("wsm-tw-card"),
+      twTitle: val("wsm-tw-title"),
+      twDesc: val("wsm-tw-desc"),
+      customMeta,
+      jsonLd: { _extra: this._preservedJsonLdExtra },
+    };
+  }
+
+  async _openSafeAutofill(fieldKey) {
+    const drawer = this._id("wsm-autofill-drawer");
+    const listEl = this._id("wsm-autofill-list");
+    const titleEl = this._id("wsm-autofill-title");
+    if (!drawer || !listEl) return;
+
+    drawer.removeAttribute("hidden");
+    if (titleEl) titleEl.textContent = `Autofill Suggestions — ${fieldKey}`;
+    listEl.innerHTML = '<div style="font-size:0.8rem;color:var(--text-alt);">Scanning page &amp; site metadata...</div>';
+
+    if (!this._sitePagesCache) {
+      try {
+        this._sitePagesCache = await gatherSiteHeadSnapshots();
+      } catch {
+        this._sitePagesCache = [];
+      }
+    }
+
+    const extracted = extractHeadBlocksFromDocument(document);
+    const pageContext = extractPageContext(document);
+    let syntheticBlock;
+    let targetAttr = "content";
+    let inputId = "wsm-title";
+
+    if (fieldKey === "title") {
+      syntheticBlock = { id: "safe-title", tag: "title", attrs: [], innerHTML: this._id("wsm-title")?.value || "" };
+      targetAttr = null;
+      inputId = "wsm-title";
+    } else if (fieldKey === "canonical") {
+      syntheticBlock = { id: "safe-canonical", tag: "link", attrs: [{ name: "rel", value: "canonical" }, { name: "href", value: this._id("wsm-canonical")?.value || "" }], innerHTML: "" };
+      targetAttr = "href";
+      inputId = "wsm-canonical";
+    } else if (fieldKey === "up") {
+      syntheticBlock = { id: "safe-up", tag: "link", attrs: [{ name: "rel", value: "up" }, { name: "href", value: this._id("wsm-up")?.value || "" }], innerHTML: "" };
+      targetAttr = "href";
+      inputId = "wsm-up";
+    } else if (fieldKey === "image") {
+      syntheticBlock = { id: "safe-img", tag: "meta", attrs: [{ name: "property", value: "og:image" }, { name: "content", value: this._id("wsm-image")?.value || "" }], innerHTML: "" };
+      targetAttr = "content";
+      inputId = "wsm-image";
+    } else {
+      syntheticBlock = { id: `safe-${fieldKey}`, tag: "meta", attrs: [{ name: "name", value: fieldKey }, { name: "content", value: this._id(`wsm-${fieldKey === "description" ? "desc" : fieldKey}`)?.value || "" }], innerHTML: "" };
+      targetAttr = "content";
+      inputId = fieldKey === "description" ? "wsm-desc" : `wsm-${fieldKey}`;
+    }
+
+    const candidates = scanAutofillCandidates({
+      block: syntheticBlock,
+      targetAttr,
+      blocks: extracted.blocks,
+      htmlLang: extracted.htmlLang,
+      pageContext,
+      siteConfig: this._siteConfig,
+      sitePages: this._sitePagesCache || [],
+    });
+
+    if (candidates.length === 0) {
+      listEl.innerHTML = '<div style="font-size:0.8rem;color:var(--text-alt);">No similar metadata values found on this page or site yet.</div>';
+      return;
+    }
+
+    listEl.innerHTML = candidates
+      .slice(0, 12)
+      .map(
+        (c, idx) => `
+          <button type="button" class="wsm-autofill-item" data-candidate-idx="${idx}">
+            <span class="wsm-autofill-val">${escapeHtml(c.value)}</span>
+            <span class="wsm-autofill-src">${escapeHtml(c.source)} &middot; ${escapeHtml(c.matchLabel)}</span>
+          </button>
+        `
+      )
+      .join("");
+
+    listEl.querySelectorAll("[data-candidate-idx]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.getAttribute("data-candidate-idx"));
+        const chosen = candidates[idx];
+        const input = this._id(inputId);
+        if (chosen && input) {
+          input.value = chosen.value;
+          drawer.setAttribute("hidden", "");
+        }
+      });
+    });
+  }
+
   _bindEvents() {
     this._unsubs.forEach((fn) => fn());
     this._unsubs = [];
@@ -251,191 +618,90 @@ export class MetaPlugin extends HTMLElement {
     const id = (i) => this._id(i);
     const metaOverlay = id("woosh-meta-overlay");
     const metaModal = id("woosh-meta-modal");
-    const metaTitle = id("woosh-meta-title");
-    const metaDesc = id("woosh-meta-desc");
-    const metaImage = id("woosh-meta-image");
-    const metaImgPreviewBtn = id("woosh-meta-img-preview-btn");
-    const metaImgThumb = id("woosh-meta-img-thumb");
-    const metaType = id("woosh-meta-type");
-    const metaLang = id("woosh-meta-lang");
-    const metaAuthorName = id("woosh-meta-author-name");
-    const metaAuthorType = id("woosh-meta-author-type");
-    const metaDate = id("woosh-meta-date");
-    const metaCanonical = id("woosh-meta-canonical");
-    const metaOgTitle = id("woosh-meta-ogtitle");
-    const metaOgDesc = id("woosh-meta-ogdesc");
-    const metaOgImage = id("woosh-meta-ogimage");
-    const metaTwCard = id("woosh-meta-twcard");
-    const metaTwTitle = id("woosh-meta-twtitle");
-    const metaTwDesc = id("woosh-meta-twdesc");
-    const metaUp = id("woosh-meta-up");
-    const metaJsonLdPreview = id("woosh-meta-jsonld-preview");
-
-    let activeSiteConfig = null;
-
-    const updateImageThumb = (url) => {
-      if (!metaImgThumb) return;
-      const img = metaImgThumb.querySelector("img");
-      if (url && url.trim()) {
-        if (img) img.src = url.trim();
-        metaImgThumb.style.display = "block";
-      } else {
-        metaImgThumb.style.display = "none";
-        if (img) img.src = "";
-      }
-    };
-
-    const collectMetaFields = () => ({
-      title: metaTitle.value.trim(),
-      desc: metaDesc.value.trim(),
-      image: metaImage.value.trim(),
-      type: metaType.value || "WebPage",
-      lang: metaLang.value.trim() || "it",
-      authorName: metaAuthorName.value.trim(),
-      authorType: metaAuthorType.value || "Person",
-      date: metaDate.value.trim(),
-      canonical: metaCanonical.value.trim(),
-      ogTitle: metaOgTitle.value.trim(),
-      ogDesc: metaOgDesc.value.trim(),
-      ogImage: metaOgImage.value.trim(),
-      twCard: metaTwCard.value.trim(),
-      twTitle: metaTwTitle.value.trim(),
-      twDesc: metaTwDesc.value.trim(),
-      up: metaUp.value.trim(),
-      jsonLd: {
-        type: metaType.value || "WebPage",
-        headline: metaTitle.value.trim(),
-        image: metaImage.value.trim() || metaOgImage.value.trim(),
-        description: metaDesc.value.trim(),
-        authorType: metaAuthorType.value || "Person",
-        authorName: metaAuthorName.value.trim(),
-        datePublished: metaDate.value.trim(),
-        inLanguage: metaLang.value.trim() || "it",
-        _extra: this._jsonLdExtra || {},
-      },
-      customMeta: this._customMeta || [],
-    });
-
-    const updateLiveGraphPreview = () => {
-      if (!metaJsonLdPreview) return;
-      try {
-        const fields = collectMetaFields();
-        const graph = buildUnifiedSchemaGraph(fields, activeSiteConfig);
-        metaJsonLdPreview.textContent = JSON.stringify(graph, null, 2);
-      } catch (e) {
-        metaJsonLdPreview.textContent = "// Error generating graph: " + e.message;
-      }
-    };
-
-    const populateMetaFields = (v) => {
-      metaTitle.value = v.title || "";
-      metaDesc.value = v.desc || "";
-      metaImage.value = v.image || v.ogImage || "";
-      metaType.value = v.type || "WebPage";
-      metaLang.value = v.lang || "it";
-      metaAuthorName.value = v.authorName || "";
-      metaAuthorType.value = v.authorType || "Person";
-      metaDate.value = v.date || "";
-      metaCanonical.value = v.canonical || "";
-      metaOgTitle.value = v.ogTitle || "";
-      metaOgDesc.value = v.ogDesc || "";
-      metaOgImage.value = v.ogImage || "";
-      metaTwCard.value = v.twCard || "";
-      metaTwTitle.value = v.twTitle || "";
-      metaTwDesc.value = v.twDesc || "";
-      metaUp.value = v.up || "";
-
-      metaOgTitle.placeholder = v.title ? `Falls back to: "${v.title}"` : "Falls back to Page Title";
-      metaOgDesc.placeholder = v.desc ? `Falls back to: "${v.desc.slice(0, 32)}..."` : "Falls back to Description";
-      metaOgImage.placeholder =
-        v.image || v.ogImage
-          ? `Falls back to: "${(v.image || v.ogImage).slice(0, 32)}..."`
-          : "Falls back to Featured Image";
-      metaTwTitle.placeholder = v.title ? `Falls back to: "${v.title}"` : "Falls back to Page Title";
-      metaTwDesc.placeholder = v.desc ? `Falls back to: "${v.desc.slice(0, 32)}..."` : "Falls back to Description";
-
-      updateImageThumb(v.image || v.ogImage);
-      updateLiveGraphPreview();
-    };
-
-    const onCoreFieldChange = () => {
-      const curTitle = metaTitle.value.trim();
-      const curDesc = metaDesc.value.trim();
-      const curImg = metaImage.value.trim();
-
-      metaOgTitle.placeholder = curTitle ? `Falls back to: "${curTitle}"` : "Falls back to Page Title";
-      metaOgDesc.placeholder = curDesc ? `Falls back to: "${curDesc.slice(0, 32)}..."` : "Falls back to Description";
-      metaOgImage.placeholder = curImg ? `Falls back to: "${curImg.slice(0, 32)}..."` : "Falls back to Featured Image";
-      metaTwTitle.placeholder = curTitle ? `Falls back to: "${curTitle}"` : "Falls back to Page Title";
-      metaTwDesc.placeholder = curDesc ? `Falls back to: "${curDesc.slice(0, 32)}..."` : "Falls back to Description";
-
-      updateImageThumb(curImg || metaOgImage.value.trim());
-      updateLiveGraphPreview();
-    };
-
-    [
-      metaTitle,
-      metaDesc,
-      metaImage,
-      metaType,
-      metaLang,
-      metaAuthorName,
-      metaAuthorType,
-      metaDate,
-      metaCanonical,
-      metaOgTitle,
-      metaOgDesc,
-      metaOgImage,
-      metaTwCard,
-      metaTwTitle,
-      metaTwDesc,
-      metaUp,
-    ]
-      .filter(Boolean)
-      .forEach((el) => {
-        el.addEventListener("input", onCoreFieldChange);
-        el.addEventListener("change", onCoreFieldChange);
-      });
-
-    metaImgPreviewBtn?.addEventListener("click", () => {
-      const url = metaImage.value.trim() || metaOgImage.value.trim();
-      if (url) {
-        updateImageThumb(url);
-        emitWooshEvent(WOOSH_EVENTS.FLASH, { message: "Inspecting image preview" });
-      } else {
-        emitWooshEvent(WOOSH_EVENTS.FLASH, {
-          message: "Please enter an image URL first",
-          isError: true,
-        });
-      }
-    });
+    const headEditor = id("woosh-head-editor");
 
     if (metaModal) {
       metaModal.addEventListener("mousedown", (e) => e.stopPropagation());
       metaModal.addEventListener("click", (e) => e.stopPropagation());
     }
 
+    id("wsm-autofill-close")?.addEventListener("click", () => {
+      id("wsm-autofill-drawer")?.setAttribute("hidden", "");
+    });
+
+    this.shadowRoot.querySelectorAll("[data-autofill-field]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const key = btn.getAttribute("data-autofill-field");
+        if (key) this._openSafeAutofill(key);
+      });
+    });
+
+    id("wsm-fill-defaults-btn")?.addEventListener("click", () => {
+      const vals = this._collectSafeMetaValues();
+      const baseUrl = resolveBaseUrl(this._siteConfig);
+      autofillMeta(vals, baseUrl);
+      if (id("wsm-canonical")) id("wsm-canonical").value = vals.canonical || "";
+      if (id("wsm-date")) id("wsm-date").value = vals.date || "";
+      if (id("wsm-type")) id("wsm-type").value = vals.type || "WebPage";
+      if (id("wsm-tw-card")) id("wsm-tw-card").value = vals.twCard || "";
+    });
+
     this._metaManager = new OverlayManager(metaOverlay, {
       closeOnBackdrop: false,
       onOpen: async () => {
-        const values = readPageMeta();
-        this._jsonLdExtra = values.jsonLd?._extra || {};
-        this._customMeta = values.customMeta || [];
-        activeSiteConfig = await loadSiteConfig();
-        autofillMeta(values, resolveBaseUrl(activeSiteConfig));
-        populateMetaFields(values);
+        this._siteConfig = await loadSiteConfig();
+        this._syncRoleHeader();
+        if (this._activeMode === "admin") {
+          await headEditor?.loadFromDocument(document, this._siteConfig);
+        } else {
+          this._loadSafeMetaForm();
+        }
       },
       onApply: () => {
-        const fields = collectMetaFields();
-        applyPageMeta(fields, activeSiteConfig);
-        emitWooshEvent(WOOSH_EVENTS.CONTENT_DIRTY, { source: "meta-plugin" });
+        if (this._activeMode === "admin") {
+          if (!headEditor) return;
+          const state = headEditor.applyToDocument(document);
+          const fields = buildMetaSummaryFromBlocks(state.blocks, state.htmlLang);
+          const jsonLdErrors = headEditor.getJsonLdErrors();
+
+          emitWooshEvent(WOOSH_EVENTS.CONTENT_DIRTY, { source: "meta-plugin" });
+          emitWooshEvent("woosh:meta-updated", {
+            fields,
+            headBlocks: state.blocks,
+            htmlLang: state.htmlLang,
+            siteConfig: this._siteConfig,
+          });
+
+          if (jsonLdErrors.length > 0) {
+            emitWooshEvent(WOOSH_EVENTS.FLASH, {
+              message: `⚠️ Head updated, but ${jsonLdErrors[0].title} has invalid JSON (${jsonLdErrors[0].error}).`,
+              isError: true,
+            });
+          } else {
+            emitWooshEvent(WOOSH_EVENTS.FLASH, {
+              message: "✅ <head> elements & metadata updated",
+            });
+          }
+          return;
+        }
+
+        // Editor Mode: apply safe metadata fields without touching raw scripts/styles
+        const values = this._collectSafeMetaValues();
+        applyPageMeta(values, this._siteConfig);
+
+        emitWooshEvent(WOOSH_EVENTS.CONTENT_DIRTY, { source: "meta-plugin-safe" });
         emitWooshEvent("woosh:meta-updated", {
-          fields,
-          siteConfig: activeSiteConfig,
+          fields: values,
+          htmlLang: values.lang,
+          siteConfig: this._siteConfig,
         });
         emitWooshEvent(WOOSH_EVENTS.FLASH, {
-          message: "✅ Meta information & Schema.org graph updated",
+          message: "✅ Page metadata updated (Editor Mode)",
         });
+      },
+      onCancel: () => {
+        headEditor?.closeAutofillPanel();
+        id("wsm-autofill-drawer")?.setAttribute("hidden", "");
       },
     });
 
@@ -453,6 +719,9 @@ export class MetaPlugin extends HTMLElement {
     this._unsubs.push(
       onWooshEvent(WOOSH_EVENTS.OPEN_META_EDITOR, () => {
         this._metaManager?.open();
+      }),
+      onWooshEvent(WOOSH_EVENTS.EDIT_ROLE_CHANGE, () => {
+        this._syncRoleHeader();
       }),
       onWooshEvent(WOOSH_EVENTS.ONLINE_CONFLICT, (e) => {
         if (e.detail?.conflictInfo) {
@@ -517,5 +786,5 @@ registerWooshPlugin({
   id: "cms-meta-editor",
   category: "cms",
   tagName: "woosh-meta-plugin",
-  description: "Page metadata, Schema.org graph preview, and online conflict warning modals.",
+  description: "Role-aware Metadata Editor (safe form in Editor Mode, full Head Editor in Admin Mode) and online conflict warning.",
 });

@@ -69,6 +69,7 @@ import {
   onWooshEvent,
   registerWooshPlugin,
   setOrigMode,
+  isAdminMode,
 } from "../../lib/engine.js";
 
 const wooshStore = createNSStore({ storage: localStorage, namespace: "woosh" });
@@ -274,8 +275,11 @@ export class WooshEngine extends HTMLElement {
         <button class="woosh-btn" id="woosh-import-btn" title="Import HTML Document">
           <svg-icon src="/_WOOSH_/ionicons/svg/log-in.svg" class="icon"></svg-icon> <span class="woosh-btn-label">Import</span>
         </button>
-        <button class="woosh-btn" id="woosh-meta-btn" title="Edit Page Meta (desc, rel=up)">
+        <button class="woosh-btn" id="woosh-meta-btn" title="Edit Page Metadata (Editor Mode)">
           <svg-icon src="/_WOOSH_/ionicons/svg/pricetag.svg" class="icon"></svg-icon> <span class="woosh-btn-label">Meta</span>
+        </button>
+        <button class="woosh-btn woosh-admin-btn" id="woosh-source-btn" title="Admin Source Studio: Edit &lt;body&gt;, CSS, Fragments &amp; Site Files" hidden>
+          <svg-icon src="/_WOOSH_/ionicons/svg/code-slash.svg" class="icon"></svg-icon> <span class="woosh-btn-label">Source</span>
         </button>
         <button class="woosh-btn" id="woosh-sitemap-btn" title="Sitemap &amp; Order Re-arranger">
           <svg-icon src="/_WOOSH_/ionicons/svg/map.svg" class="icon"></svg-icon> <span class="woosh-btn-label">Sitemap</span>
@@ -374,6 +378,7 @@ export class WooshEngine extends HTMLElement {
     this.$ui.downloadBtn = id("woosh-download-btn");
     this.$ui.importBtn = id("woosh-import-btn");
     this.$ui.metaBtn = id("woosh-meta-btn");
+    this.$ui.sourceBtn = id("woosh-source-btn");
     this.$ui.sitemapBtn = id("woosh-sitemap-btn");
     this.$ui.baseUrlBtn = id("woosh-baseurl-btn");
     this.$ui.formsBtn = id("woosh-forms-btn");
@@ -402,6 +407,7 @@ export class WooshEngine extends HTMLElement {
       downloadBtn,
       importBtn,
       metaBtn,
+      sourceBtn,
       sitemapBtn,
       baseUrlBtn,
       formsBtn,
@@ -553,6 +559,10 @@ export class WooshEngine extends HTMLElement {
       emitWooshEvent(WOOSH_EVENTS.OPEN_META_EDITOR, { wooshUi: this });
     });
 
+    sourceBtn?.addEventListener("click", () => {
+      emitWooshEvent(WOOSH_EVENTS.OPEN_SOURCE_STUDIO, { wooshUi: this });
+    });
+
     sitemapBtn?.addEventListener("click", () => {
       emitWooshEvent(WOOSH_EVENTS.OPEN_SITEMAP_EDITOR, { wooshUi: this });
     });
@@ -639,6 +649,7 @@ export class WooshEngine extends HTMLElement {
           );
         }
       }),
+      onWooshEvent(WOOSH_EVENTS.EDIT_ROLE_CHANGE, () => this._syncRoleUi()),
       onWooshEvent(WOOSH_EVENTS.PROMOTE_DRAFT, (e) => {
         const promise = this.promoteCurrentDraft();
         if (typeof e.detail?.setPromise === "function") {
@@ -646,6 +657,8 @@ export class WooshEngine extends HTMLElement {
         }
       })
     );
+
+    this._syncRoleUi();
 
     // ── Keyboard Shortcuts & Dirty Guard ──
     this._keydownHandler = (e) => {
@@ -1255,6 +1268,26 @@ export class WooshEngine extends HTMLElement {
       renderOriginal: this.$ui.renderOriginal?.checked ?? true,
       $ui: this.$ui,
     });
+  }
+
+  _syncRoleUi() {
+    const admin = isAdminMode();
+    const { toolbar, sourceBtn, metaBtn } = this.$ui;
+    if (toolbar) {
+      toolbar.setAttribute("data-woosh-role", admin ? "admin" : "editor");
+    }
+    if (sourceBtn) {
+      if (admin) {
+        sourceBtn.removeAttribute("hidden");
+      } else {
+        sourceBtn.setAttribute("hidden", "");
+      }
+    }
+    if (metaBtn) {
+      metaBtn.title = admin
+        ? "Edit HTML <head> & Metadata (Admin Mode)"
+        : "Edit Page Metadata (Editor Mode)";
+    }
   }
 
   _updatePendingBadge() {

@@ -19,6 +19,7 @@ import "./plugins/FormEditor.js";
 import "./plugins/SitemapEditor.js";
 import "./plugins/BaseUrlEditor.js";
 import "./plugins/MetaPlugin.js";
+import "./plugins/SourceStudio.js";
 import "./plugins/PageActionsPlugin.js";
 import "./plugins/CfPublisherPlugin.js";
 import "./plugins/GitPersisterPlugin.js";
@@ -44,6 +45,7 @@ export async function initWooshCms() {
 
   ensureElement("woosh-ui");
   ensureElement("woosh-meta-plugin");
+  ensureElement("woosh-source-studio");
   ensureElement("woosh-page-actions");
   ensureElement("woosh-cf-publisher");
   ensureElement("woosh-git-persister");

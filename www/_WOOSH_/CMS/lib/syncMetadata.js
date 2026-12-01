@@ -37,6 +37,28 @@ const KNOWN_META_SELECTORS = [
   'meta[name="twitter:url"]',
 ];
 
+const RUNTIME_ARTIFACT_IDS = new Set([
+  "woosh-structural-fallback-css",
+  "pagemesh-search-structural-style",
+  "woosh-block-editor-global-styles",
+  "woosh-form-editor-global-styles",
+]);
+
+/**
+ * Checks whether a `<head>` element is a transient CMS/runtime artifact
+ * that should NOT be edited or persisted as authored page HTML.
+ * @param {Element} el
+ * @returns {boolean}
+ */
+export function isRuntimeHeadArtifact(el) {
+  if (!el || el.nodeType !== 1) return false;
+  if (typeof el.hasAttribute === "function" && el.hasAttribute("data-woosh-artifact")) {
+    return true;
+  }
+  const id = el.id || (typeof el.getAttribute === "function" ? el.getAttribute("id") : "") || "";
+  return RUNTIME_ARTIFACT_IDS.has(id);
+}
+
 /**
  * Reads href from a `<link rel="…">` in `document.head`.
  * @param {string} rel - The rel attribute value.
@@ -49,159 +71,51 @@ function getLinkRelHref(rel, doc = document) {
 
 // ── syncMetadata ───────────────────────────────────────────────────────────
 /**
- * Synchronizes SEO, OpenGraph, and unified JSON-LD metadata from the live page context to target document.
+ * Synchronizes all non-artifact `<head>` elements and `<html lang>` from the live
+ * page document to the target document being serialized.
  * @param {Document} targetDoc - The Document object representing the page being saved/processed.
+ * @param {Document} [sourceDoc=document] - Optional source Document (defaults to live `document`).
  */
-export function syncMetadata(targetDoc) {
-  // 1. Lang & Title
-  if (document.documentElement && targetDoc.documentElement) {
-    targetDoc.documentElement.lang = document.documentElement.lang || "it";
-  }
-  targetDoc.title = document.title;
+export function syncMetadata(targetDoc, sourceDoc = typeof document !== "undefined" ? document : null) {
+  if (!targetDoc || !targetDoc.head || !sourceDoc || !sourceDoc.head) return;
 
-  function updateMeta(attr, value, content, isProperty = false) {
-    if (content === null || content === undefined) return;
-    const selector = isProperty
-      ? `meta[property="${value}"]`
-      : `meta[${attr}="${value}"]`;
-    let meta = targetDoc.head.querySelector(selector);
-
-    if (!meta && content.trim()) {
-      meta = targetDoc.createElement("meta");
-      meta.setAttribute(isProperty ? "property" : attr, value);
-      targetDoc.head.appendChild(meta);
-    }
-    if (meta) {
-      meta.setAttribute("content", content.trim());
-    }
-  }
-
-  // 2. SEO / Social / Custom Metas
-  const knownNames = [
-    "description",
-    "keywords",
-    "author",
-    "twitter:card",
-    "twitter:title",
-    "twitter:description",
-    "twitter:image",
-    "twitter:url",
-    "date",
-  ];
-  const knownProperties = [
-    "og:title",
-    "og:description",
-    "og:image",
-    "og:url",
-    "og:type",
-    "article:published_time",
-    "article:author",
-    "article:section",
-  ];
-
-  knownNames.forEach((n) => {
-    const liveMeta = document.head.querySelector(`meta[name="${n}"]`);
-    updateMeta("name", n, liveMeta ? liveMeta.getAttribute("content") : "");
-  });
-
-  knownProperties.forEach((p) => {
-    const liveMeta = document.head.querySelector(`meta[property="${p}"]`);
-    updateMeta("property", p, liveMeta ? liveMeta.getAttribute("content") : "", true);
-  });
-
-  const handledSelectors = new Set([
-    ...knownNames.map((n) => `meta[name="${n}"]`),
-    ...knownProperties.map((p) => `meta[property="${p}"]`),
-  ]);
-
-  document.head.querySelectorAll("meta").forEach((liveMeta) => {
-    const name = liveMeta.getAttribute("name");
-    const property = liveMeta.getAttribute("property");
-    const content = liveMeta.getAttribute("content");
-
-    if (name && name !== "viewport" && !liveMeta.hasAttribute("charset")) {
-      const sel = `meta[name="${name}"]`;
-      if (!handledSelectors.has(sel)) {
-        updateMeta("name", name, content || "");
-        handledSelectors.add(sel);
-      }
-    } else if (property) {
-      const sel = `meta[property="${property}"]`;
-      if (!handledSelectors.has(sel)) {
-        updateMeta("property", property, content || "", true);
-        handledSelectors.add(sel);
-      }
-    }
-  });
-
-  // Remove any custom meta tags in targetDoc that are NOT in live doc
-  targetDoc.head.querySelectorAll("meta").forEach((targetMeta) => {
-    const name = targetMeta.getAttribute("name");
-    const property = targetMeta.getAttribute("property");
-    if (name && name !== "viewport" && !targetMeta.hasAttribute("charset")) {
-      const sel = `meta[name="${name}"]`;
-      if (!handledSelectors.has(sel)) targetMeta.remove();
-    } else if (property) {
-      const sel = `meta[property="${property}"]`;
-      if (!handledSelectors.has(sel)) targetMeta.remove();
-    }
-  });
-
-  // 3. Links (canonical, up) - Page sequence is inferred by Sitemap position
-  ["canonical", "up"].forEach((rel) => {
-    const liveLink = document.head.querySelector(`link[rel="${rel}"]`);
-    let tLink = targetDoc.head.querySelector(`link[rel="${rel}"]`);
-    const href = liveLink ? liveLink.getAttribute("href") : "";
-
-    if (!tLink && href) {
-      tLink = targetDoc.createElement("link");
-      tLink.setAttribute("rel", rel);
-      targetDoc.head.appendChild(tLink);
-    }
-    if (tLink) {
-      tLink.setAttribute("href", href);
-      const title = liveLink ? liveLink.getAttribute("title") : "";
-      if (title) tLink.setAttribute("title", title);
-    }
-  });
-
-  // 4. JSON-LD Structured Data (prefer unified graph)
-  const liveJsonLd = document.head.querySelector(
-    'script[type="application/ld+json"]:not(#woosh-global-jsonld)',
-  );
-  const targetScript = targetDoc.head.querySelector(
-    'script[type="application/ld+json"]:not(#woosh-global-jsonld)',
-  );
-
-  if (liveJsonLd) {
-    if (targetScript) {
-      targetScript.id = liveJsonLd.id || "woosh-jsonld-graph";
-      targetScript.textContent = liveJsonLd.textContent;
+  // 1. Sync <html lang>
+  if (sourceDoc.documentElement && targetDoc.documentElement) {
+    const lang = sourceDoc.documentElement.getAttribute("lang");
+    if (lang !== null && lang.trim() !== "") {
+      targetDoc.documentElement.setAttribute("lang", lang.trim());
+    } else if (sourceDoc.documentElement.hasAttribute("lang")) {
+      targetDoc.documentElement.setAttribute("lang", "");
     } else {
-      const newNode = targetDoc.createElement("script");
-      newNode.setAttribute("type", "application/ld+json");
-      if (liveJsonLd.id) newNode.id = liveJsonLd.id;
-      newNode.textContent = liveJsonLd.textContent;
-      targetDoc.head.appendChild(newNode);
+      targetDoc.documentElement.removeAttribute("lang");
     }
-  } else if (targetScript) {
-    targetScript.remove();
   }
 
-  // 5. Base tag (<base href="...">)
-  const liveBase = document.head.querySelector("base");
-  let tBase = targetDoc.head.querySelector("base");
-  const baseHref = liveBase ? liveBase.getAttribute("href") : "";
+  // 2. Collect all authored (non-artifact) elements from live <head>
+  const liveElements = Array.from(sourceDoc.head.children).filter(
+    (el) => !isRuntimeHeadArtifact(el)
+  );
 
-  if (baseHref && baseHref.trim()) {
-    if (!tBase) {
-      tBase = targetDoc.createElement("base");
-      targetDoc.head.insertBefore(tBase, targetDoc.head.firstChild);
+  // 3. Preserve any HTML comments from targetDoc.head while replacing elements cleanly
+  const preservedComments = [];
+  Array.from(targetDoc.head.childNodes).forEach((node) => {
+    if (node.nodeType === 8) {
+      preservedComments.push(node);
     }
-    tBase.setAttribute("href", baseHref.trim());
-  } else if (tBase) {
-    tBase.remove();
-  }
+    node.remove();
+  });
+
+  liveElements.forEach((el) => {
+    targetDoc.head.appendChild(targetDoc.createTextNode("\n    "));
+    targetDoc.head.appendChild(targetDoc.importNode(el, true));
+  });
+
+  preservedComments.forEach((commentNode) => {
+    targetDoc.head.appendChild(targetDoc.createTextNode("\n    "));
+    targetDoc.head.appendChild(commentNode);
+  });
+
+  targetDoc.head.appendChild(targetDoc.createTextNode("\n"));
 }
 
 // ── JSON-LD & Schema.org Graph Engine ──────────────────────────────────────
@@ -330,10 +244,15 @@ export function parseJsonLd(doc = document) {
  * @returns {Object} Valid Schema.org graph object.
  */
 export function buildUnifiedSchemaGraph(meta, siteConfig = null) {
-  const resolvedBase = resolveBaseUrl(siteConfig) || window.location.origin || "";
+  const winOrigin = typeof window !== "undefined" ? window.location?.origin || "" : "";
+  const winHref = typeof window !== "undefined" ? window.location?.href || "" : "";
+  const rawPathname = typeof window !== "undefined" ? window.location?.pathname || "/" : "/";
+  const docTitle = typeof document !== "undefined" ? document.title || "" : "";
+
+  const resolvedBase = resolveBaseUrl(siteConfig) || winOrigin || "";
   const cleanBase = resolvedBase.replace(/\/$/, "");
 
-  const siteTitle = siteConfig?.name?.title || document.title || "WOOSH CMS";
+  const siteTitle = siteConfig?.name?.title || docTitle || "WOOSH CMS";
   const siteDesc = siteConfig?.name?.description || "";
 
   // Publisher details
@@ -343,11 +262,9 @@ export function buildUnifiedSchemaGraph(meta, siteConfig = null) {
   const publisherLogo = siteConfig?.jsonLd?.publisher?.logo || null;
 
   // Canonical page URL
-  const pathname = window.location.pathname.startsWith("/")
-    ? window.location.pathname
-    : "/" + window.location.pathname;
+  const pathname = rawPathname.startsWith("/") ? rawPathname : "/" + rawPathname;
   const canonicalUrl = meta.canonical?.trim() ||
-    (cleanBase ? `${cleanBase}${pathname}` : window.location.href);
+    (cleanBase ? `${cleanBase}${pathname}` : winHref);
 
   // Determine Page Type
   const pageType = meta.type || meta.jsonLd?.type || "WebPage";

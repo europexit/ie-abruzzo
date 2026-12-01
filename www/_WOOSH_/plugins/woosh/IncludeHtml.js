@@ -56,7 +56,39 @@
  */
 
 import { registerLifecycleHook } from "../../lib/lifecycleRegistry.js";
-import { registerWooshPlugin, WOOSH_EVENTS } from "../../lib/engine.js";
+import { registerWooshPlugin, WOOSH_EVENTS, isEditMode } from "../../lib/engine.js";
+import { readLocalPersistedText } from "../../lib/persistStore.js";
+
+const FRAGMENT_REGISTRY_KEY = "__wooshFragmentRegistry";
+
+function getFragmentRegistry() {
+  const root = typeof globalThis !== "undefined" ? globalThis : window;
+  if (!Array.isArray(root[FRAGMENT_REGISTRY_KEY])) {
+    root[FRAGMENT_REGISTRY_KEY] = [];
+  }
+  return root[FRAGMENT_REGISTRY_KEY];
+}
+
+function resolveFragmentPathname(src) {
+  if (!src) return "";
+  try {
+    const base = typeof window !== "undefined" ? window.location.href : "http://localhost/";
+    return new URL(src, base).pathname;
+  } catch {
+    return src.startsWith("/") ? src : "/" + src;
+  }
+}
+
+/**
+ * Returns active tracked `<include-html>` instances/regions for CMS inspection.
+ * @returns {Array<Object>}
+ */
+export function getTrackedIncludes() {
+  return getFragmentRegistry().filter((entry) => {
+    const host = entry.element || entry.parentElement;
+    return host && host.isConnected;
+  });
+}
 
 /**
  * Extracts filtered content from an HTML string based on the provided filters.
@@ -89,6 +121,23 @@ function extractBodyContent({html, regexp, tagname}) {
     }
   }
   return extracted;
+}
+
+function replaceRangeWithHtml(startMarker, endMarker, html) {
+  const parent = startMarker?.parentNode;
+  if (!parent || !endMarker || endMarker.parentNode !== parent) return false;
+
+  let cur = startMarker.nextSibling;
+  while (cur && cur !== endMarker) {
+    const next = cur.nextSibling;
+    cur.remove();
+    cur = next;
+  }
+
+  const tpl = document.createElement("template");
+  tpl.innerHTML = html;
+  parent.insertBefore(tpl.content, endMarker);
+  return true;
 }
 
 /**
@@ -135,24 +184,78 @@ export class IncludeHtml extends HTMLElement {
       this._abortController?.abort();
       this._abortController = new AbortController();
 
-      fetch(src, { signal: this._abortController.signal })
-        .then(response => {
-          if (!response.ok) {
-            throw new Error(`HTTP ${response.status} (${response.statusText || "Failed to load"})`);
+      const resolvedPath = resolveFragmentPathname(src);
+
+      const loadHtml = async () => {
+        if (isEditMode() && resolvedPath) {
+          const localOverride = await readLocalPersistedText(resolvedPath).catch(() => null);
+          if (typeof localOverride === "string") {
+            return localOverride;
           }
-          return response.text();
-        })
+        }
+        const response = await fetch(src, { signal: this._abortController.signal });
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status} (${response.statusText || "Failed to load"})`);
+        }
+        return response.text();
+      };
+
+      loadHtml()
         .then(html => {
           if (!this.isConnected) return;
           const content = extractBodyContent({ html, tagname: tag, regexp });
           this._loaded = true;
 
+          const registry = getFragmentRegistry();
+
           // Replace host tag only when unshadowed and shadow is not "none";
           // ShadowRoot and shadow="none" always receive innerHTML.
           if (shadowMode === "none" || this._shadowRoot) {
             target.innerHTML = content;
+            const entry = {
+              src,
+              resolvedPath,
+              shadow: shadowMode || "",
+              filterTag: tag || "",
+              filterRegexp: regexp || "",
+              element: this,
+              parentElement: this.parentElement,
+              updateContent: (rawHtml) => {
+                if (!this.isConnected) return false;
+                target.innerHTML = extractBodyContent({ html: rawHtml, tagname: tag, regexp });
+                return true;
+              },
+            };
+            const existingIdx = registry.findIndex((item) => item.element === this);
+            if (existingIdx >= 0) registry[existingIdx] = entry;
+            else registry.push(entry);
           } else {
-            this.outerHTML = content;
+            const parent = this.parentElement;
+            if (isEditMode() && parent) {
+              const startMarker = document.createComment(`woosh-fragment-start:${resolvedPath}`);
+              const endMarker = document.createComment(`woosh-fragment-end:${resolvedPath}`);
+              parent.insertBefore(startMarker, this);
+              parent.insertBefore(endMarker, this);
+              this.remove();
+              replaceRangeWithHtml(startMarker, endMarker, content);
+              registry.push({
+                src,
+                resolvedPath,
+                shadow: "",
+                filterTag: tag || "",
+                filterRegexp: regexp || "",
+                element: null,
+                parentElement: parent,
+                startMarker,
+                endMarker,
+                updateContent: (rawHtml) => {
+                  const nextContent = extractBodyContent({ html: rawHtml, tagname: tag, regexp });
+                  return replaceRangeWithHtml(startMarker, endMarker, nextContent);
+                },
+              });
+            } else {
+              this.outerHTML = content;
+            }
           }
 
           this.dispatchEvent(new CustomEvent('load', {
@@ -191,6 +294,22 @@ export class IncludeHtml extends HTMLElement {
 
 if (typeof customElements !== "undefined" && !customElements.get("include-html")) {
   customElements.define("include-html", IncludeHtml);
+}
+
+// Listen for live fragment edits from Admin Source Studio
+if (typeof document !== "undefined" && !globalThis.__wooshIncludeFragmentListenerBound) {
+  globalThis.__wooshIncludeFragmentListenerBound = true;
+  document.addEventListener(WOOSH_EVENTS.FRAGMENT_UPDATED, (e) => {
+    const targetPath = resolveFragmentPathname(e.detail?.path || "");
+    const nextHtml = e.detail?.content;
+    if (!targetPath || typeof nextHtml !== "string") return;
+
+    for (const entry of getFragmentRegistry()) {
+      if (entry.resolvedPath === targetPath && typeof entry.updateContent === "function") {
+        entry.updateContent(nextHtml);
+      }
+    }
+  });
 }
 
 // Self-register lifecycle barrier for non-Original (live DOM) serialization

@@ -9,8 +9,55 @@
 import { getStoredDirHandle, verifyDirPermission } from "../../lib/dirStore.js";
 import { resolvePath } from "../../lib/fileIO.js";
 import { createNSStore } from "../../lib/async-nsstore.js";
+import { isRuntimeHeadArtifact } from "./syncMetadata.js";
+import { getSitemapSequence } from "../../lib/sitemap-generator.js";
+import { getPendingChanges } from "../../lib/persistStore.js";
+import {
+  IGNORED_DIR_NAMES,
+  isTextEditablePath,
+  sanitizeSitePath,
+  filterEditableSiteFiles,
+} from "./sourceStudioCore.js";
 
 const siteCacheStore = createNSStore({ storage: localStorage, namespace: "woosh-site-cache" });
+const _headSnapshotSessionCache = new Map();
+
+const SNAPSHOT_HEAD_TAGS = new Set(["title", "meta", "link", "base"]);
+
+/**
+ * Extracts a compact serializable list of `<head>` metadata tags for cross-page
+ * autofill similarity scanning.
+ * @param {Document} doc
+ * @returns {Array<{ tag: string, attrs: Array<{ name: string, value: string }>, text: string }>}
+ */
+export function extractHeadTagsSnapshot(doc) {
+  if (!doc || !doc.head) return [];
+  const tags = [];
+
+  Array.from(doc.head.children).forEach((el) => {
+    if (isRuntimeHeadArtifact(el)) return;
+    const tag = el.tagName.toLowerCase();
+    const typeAttr = (el.getAttribute("type") || "").trim().toLowerCase();
+    const isJsonLd = tag === "script" && typeAttr === "application/ld+json";
+    if (!SNAPSHOT_HEAD_TAGS.has(tag) && !isJsonLd) return;
+
+    const attrs = Array.from(el.attributes || []).map((a) => ({
+      name: a.name,
+      value: a.value,
+    }));
+
+    let text = "";
+    if (tag === "title") {
+      text = (el.textContent || "").trim().slice(0, 500);
+    } else if (isJsonLd) {
+      text = (el.textContent || "").trim().slice(0, 8000);
+    }
+
+    tags.push({ tag, attrs, text });
+  });
+
+  return tags;
+}
 
 /**
  * Reads metadata from a parsed HTML Document or string.
@@ -38,6 +85,7 @@ export function extractPageInfo(doc, pagePath) {
     description: getMeta('meta[name="description"]'),
     up: getRel("up"),
     status,
+    headTags: extractHeadTagsSnapshot(doc),
     lastScanned: Date.now(),
   };
 }
@@ -263,3 +311,288 @@ export async function markDraftPublishedInCache(draftPath) {
     console.warn("Failed to mark draft published in cache:", e);
   }
 }
+
+/**
+ * Normalizes a candidate site link to a pathname starting with `/`.
+ * Returns null for external origins, hash links, or CMS-internal tools.
+ * @param {string} rawHref
+ * @returns {string|null}
+ */
+function normalizeInternalPagePath(rawHref) {
+  if (!rawHref || typeof rawHref !== "string") return null;
+  const trimmed = rawHref.trim();
+  if (
+    !trimmed ||
+    trimmed.startsWith("#") ||
+    trimmed.startsWith("mailto:") ||
+    trimmed.startsWith("tel:") ||
+    trimmed.startsWith("javascript:")
+  ) {
+    return null;
+  }
+
+  try {
+    const base = typeof window !== "undefined" ? window.location.href : "http://localhost/";
+    const resolved = new URL(trimmed, base);
+    if (typeof window !== "undefined" && resolved.origin !== window.location.origin) {
+      return null;
+    }
+    let pathname = resolved.pathname || "/";
+    if (pathname === "/") pathname = "/index.html";
+    else if (pathname.endsWith("/")) pathname = `${pathname}index.html`;
+
+    const lower = pathname.toLowerCase();
+    if (!lower.endsWith(".html") && !lower.endsWith(".htm")) return null;
+
+    // Exclude CMS control panels & internal tooling pages
+    if (
+      lower.startsWith("/_woosh_/cms/") ||
+      lower.startsWith("/_woosh_/cached/") ||
+      lower === "/_woosh_/sitemap.html"
+    ) {
+      return null;
+    }
+    return pathname;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Gathers metadata & `<head>` tag snapshots across known and peer site pages for
+ * the Metadata Autofill scanner. Uses cached entries and lazily fetches any
+ * missing HTML pages discovered via sitemap or page navigation links.
+ *
+ * @param {{ forceRescan?: boolean, maxFetch?: number }} [opts]
+ * @returns {Promise<Array<Object>>}
+ */
+export async function gatherSiteHeadSnapshots({ forceRescan = false, maxFetch = 15 } = {}) {
+  const byPath = new Map();
+
+  if (forceRescan) {
+    _headSnapshotSessionCache.clear();
+  } else {
+    _headSnapshotSessionCache.forEach((info, path) => {
+      byPath.set(path, info);
+    });
+  }
+
+  // 1. Seed from persistent site cache if not forcing rescan
+  if (!forceRescan) {
+    const existingCache = await getSiteCache();
+    if (existingCache?.pages) {
+      Object.entries(existingCache.pages).forEach(([rawPath, info]) => {
+        const normPath = normalizeInternalPagePath(rawPath) || rawPath;
+        if (!byPath.has(normPath) && info) {
+          byPath.set(normPath, { ...info, path: normPath });
+        }
+      });
+    }
+  }
+
+  // 2. Discover candidate paths from sitemap + DOM links + current page context
+  const candidatePaths = new Set(["/index.html"]);
+  try {
+    const seq = await getSitemapSequence();
+    if (Array.isArray(seq)) {
+      seq.forEach((p) => {
+        const norm = normalizeInternalPagePath(p);
+        if (norm) candidatePaths.add(norm);
+      });
+    }
+  } catch {}
+
+  if (typeof document !== "undefined") {
+    const linkEls = document.querySelectorAll(
+      'nav a, header a, footer a, .woosh-dynamic-indexer-list a, auto-breadcrumbs a, block-editor a[href$=".html"], link[rel="up"], link[rel="prev"], link[rel="next"], link[rel="alternate"]'
+    );
+    linkEls.forEach((el) => {
+      const norm = normalizeInternalPagePath(el.getAttribute("href"));
+      if (norm) candidatePaths.add(norm);
+    });
+  }
+
+  const currentNormPath =
+    typeof window !== "undefined" ? normalizeInternalPagePath(window.location.pathname) : null;
+
+  // 3. Lazily fetch pages that don't yet have `headTags`
+  const toFetch = [];
+  for (const p of candidatePaths) {
+    if (p === currentNormPath) continue;
+    const cached = byPath.get(p);
+    if (!cached || !Array.isArray(cached.headTags) || cached.headTags.length === 0) {
+      toFetch.push(p);
+    }
+    if (toFetch.length >= maxFetch) break;
+  }
+
+  if (toFetch.length > 0 && typeof fetch === "function" && typeof DOMParser !== "undefined") {
+    const parser = new DOMParser();
+    const fetchedEntries = await Promise.allSettled(
+      toFetch.map(async (pagePath) => {
+        const res = await fetch(pagePath, { cache: forceRescan ? "no-cache" : "default" });
+        if (!res.ok) return null;
+        const ctype = (res.headers?.get("content-type") || "").toLowerCase();
+        if (ctype && !ctype.includes("text/html") && !ctype.includes("application/xhtml")) {
+          return null;
+        }
+        const html = await res.text();
+        const doc = parser.parseFromString(html, "text/html");
+        return extractPageInfo(doc, pagePath);
+      })
+    );
+
+    const newInfos = [];
+    for (const r of fetchedEntries) {
+      if (r.status === "fulfilled" && r.value) {
+        const info = r.value;
+        byPath.set(info.path, info);
+        _headSnapshotSessionCache.set(info.path, info);
+        newInfos.push(info);
+      }
+    }
+
+    if (newInfos.length > 0) {
+      try {
+        await siteCacheStore.update((storeData = {}) => {
+          const cache = storeData.cache || { pages: {}, drafts: [], lastSync: Date.now() };
+          if (!cache.pages) cache.pages = {};
+          for (const info of newInfos) {
+            cache.pages[info.path] = info;
+          }
+          cache.lastSync = Date.now();
+          storeData.cache = cache;
+          return storeData;
+        });
+      } catch {}
+    }
+  }
+
+  return Array.from(byPath.values());
+}
+
+/**
+ * Recursively collects all editable text file paths inside a connected directory handle.
+ *
+ * @param {FileSystemDirectoryHandle} dirHandle
+ * @param {string} [currentPath=""]
+ * @param {string[]} [acc=[]]
+ * @returns {Promise<string[]>}
+ */
+async function scanDirectoryTextPaths(dirHandle, currentPath = "", acc = []) {
+  for await (const entry of dirHandle.values()) {
+    if (IGNORED_DIR_NAMES.has(entry.name) || entry.name.startsWith(".")) continue;
+    const entryPath = currentPath ? `${currentPath}/${entry.name}` : entry.name;
+    if (entry.kind === "directory") {
+      await scanDirectoryTextPaths(entry, entryPath, acc);
+    } else if (entry.kind === "file") {
+      const candidate = `/${entryPath}`;
+      if (isTextEditablePath(candidate)) {
+        acc.push(candidate);
+      }
+    }
+  }
+  return acc;
+}
+
+/**
+ * Discovers all editable text site files (pages, fragments, stylesheets, scripts, XML/JSON configs).
+ * Prefers scanning the connected FileSystemDirectoryHandle when permitted, and always merges
+ * known sitemap entries, pending local edits, current page assets/fragments, and core config paths.
+ *
+ * @param {{ additionalPaths?: string[], knownFragments?: string[], query?: string }} [opts]
+ * @returns {Promise<{ files: Array<{ path: string, category: string }>, fromDirectory: boolean }>}
+ */
+export async function listEditableSiteFiles({
+  additionalPaths = [],
+  knownFragments = [],
+  query = "",
+} = {}) {
+  const discovered = new Set();
+  let fromDirectory = false;
+
+  // 1. Connected Master Directory recursive scan (all text site files)
+  try {
+    const dirHandle = await getStoredDirHandle();
+    if (dirHandle && (await verifyDirPermission(dirHandle, false))) {
+      const dirPaths = await scanDirectoryTextPaths(dirHandle);
+      dirPaths.forEach((p) => discovered.add(p));
+      fromDirectory = true;
+    }
+  } catch (err) {
+    console.warn("Directory text scan warning:", err);
+  }
+
+  // 2. Always include core site metadata/config/feed files & sitemap sequence
+  const baselinePaths = [
+    "/index.html",
+    "/sitemap.xml",
+    "/feed.xml",
+    "/_WOOSH_/sitemap.html",
+    "/_WOOSH_/site-config.json",
+    "/_WOOSH_/site/assets/nav.html",
+    "/_WOOSH_/site/assets/footer.html",
+    "/_WOOSH_/site/assets/sidebar.html",
+    "/_WOOSH_/site/assets/site.css",
+    "/_WOOSH_/site/blank/style.css",
+  ];
+  baselinePaths.forEach((p) => discovered.add(p));
+
+  if (typeof window !== "undefined") {
+    const cur = window.location.pathname;
+    const normCur = cur === "/" ? "/index.html" : cur.endsWith("/") ? `${cur}index.html` : cur;
+    discovered.add(normCur);
+  }
+
+  try {
+    const seq = await getSitemapSequence();
+    if (Array.isArray(seq)) {
+      seq.forEach((p) => {
+        const clean = sanitizeSitePath(p, "/");
+        if (clean.ok) discovered.add(clean.path);
+      });
+    }
+  } catch {}
+
+  try {
+    const existingCache = await getSiteCache();
+    if (existingCache?.pages) {
+      Object.keys(existingCache.pages).forEach((p) => {
+        const clean = sanitizeSitePath(p, "/");
+        if (clean.ok) discovered.add(clean.path);
+      });
+    }
+  } catch {}
+
+  try {
+    getPendingChanges().forEach((entry) => {
+      if (entry?.path) {
+        const clean = sanitizeSitePath(entry.path, "/");
+        if (clean.ok) discovered.add(clean.path);
+      }
+    });
+  } catch {}
+
+  // 3. Collect additional explicit paths (page links, CSS @imports, include-html srcs)
+  for (const p of additionalPaths) {
+    const clean = sanitizeSitePath(p, typeof window !== "undefined" ? window.location.pathname : "/");
+    if (clean.ok) discovered.add(clean.path);
+  }
+
+  // 4. Live document stylesheet & nav links
+  if (typeof document !== "undefined") {
+    document.querySelectorAll('link[rel="stylesheet"][href], script[src]').forEach((el) => {
+      if (el.hasAttribute("data-woosh-artifact")) return;
+      const attr = el.getAttribute("href") || el.getAttribute("src");
+      const clean = sanitizeSitePath(attr, window.location.pathname);
+      if (clean.ok) discovered.add(clean.path);
+    });
+  }
+
+  return {
+    files: filterEditableSiteFiles(Array.from(discovered), { query, knownFragments }),
+    fromDirectory,
+  };
+}
+
+

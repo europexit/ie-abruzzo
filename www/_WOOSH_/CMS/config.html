@@ -78,6 +78,39 @@
                                     </div>
                                 </div>
                             </div>
+
+                            <div class="role-mode-section" id="cms-role-section">
+                                <div class="role-mode-header">
+                                    <h4>
+                                        <svg-icon src="../ionicons/svg/construct.svg" class="icon"></svg-icon>
+                                        <span>CMS Capability Mode</span>
+                                    </h4>
+                                    <span id="cms-role-badge" class="role-mode-badge role-mode-badge--editor">Editor Mode</span>
+                                </div>
+                                <p class="woosh-help-text" style="margin-top: 0; margin-bottom: 0.75rem;">Choose whether authoring is restricted to safe content &amp; metadata editing or grants full structural, stylesheet, and site-file control.</p>
+
+                                <div class="role-mode-grid" role="radiogroup" aria-label="CMS Capability Mode">
+                                    <label class="role-mode-card is-selected" id="role-card-editor">
+                                        <input type="radio" name="cms-role-mode" id="role-editor-radio" value="editor" checked />
+                                        <div>
+                                            <div class="role-mode-card-title">Editor Mode (Safe)</div>
+                                            <div class="role-mode-card-desc">Edit page content inside <code>&lt;block-editor&gt;</code>, forms, and page metadata fields (Title, Description, Open Graph, JSON-LD summary).</div>
+                                        </div>
+                                    </label>
+
+                                    <label class="role-mode-card role-mode-card--admin" id="role-card-admin">
+                                        <input type="radio" name="cms-role-mode" id="role-admin-radio" value="admin" />
+                                        <div>
+                                            <div class="role-mode-card-title">Admin Mode (Full Access)</div>
+                                            <div class="role-mode-card-desc">Unlock raw <code>&lt;head&gt;</code> editing, full <code>&lt;body&gt;</code> HTML, CSS stylesheets, <code>&lt;include-html&gt;</code> fragments, and all text site files.</div>
+                                        </div>
+                                    </label>
+                                </div>
+
+                                <div id="admin-mode-warning" class="woosh-warning-alert role-mode-warning" role="alert">
+                                    <strong>Admin Mode Active:</strong> You can directly modify raw <code>&lt;head&gt;</code> tags, full page <code>&lt;body&gt;</code> structure, CSS stylesheets, shared fragments, and site files. Uncareful edits can break site-wide layout or scripts.
+                                </div>
+                            </div>
                         </div>
 
                         <!-- ═══ PERSISTENCE & LOCAL PREVIEW OPTIONS ═══ -->
@@ -424,6 +457,7 @@
 
         <script type="module">
             import { createNSStore } from "../lib/nsstore.js";
+            import { getEditRole, setEditRole } from "../lib/engine.js";
             import { loadSiteConfig, saveSiteConfig } from "../lib/siteConfigStore.js";
             import { reindexSitemapFromXml } from "../lib/sitemap-generator.js";
             import { getStoredDirHandle, storeDirHandle, clearStoredDirHandle, verifyDirPermission, validateMasterDirectory } from "../lib/dirStore.js";
@@ -844,6 +878,42 @@
                 }
                 updateStatusText(enabled);
                 showSuccess(enabled ? "Edit mode enabled." : "Edit mode disabled.");
+            });
+
+            // ── CMS Capability Role Switch (Editor vs Admin) ──
+            const roleEditorRadio = document.getElementById("role-editor-radio");
+            const roleAdminRadio = document.getElementById("role-admin-radio");
+            const roleCardEditor = document.getElementById("role-card-editor");
+            const roleCardAdmin = document.getElementById("role-card-admin");
+            const roleBadge = document.getElementById("cms-role-badge");
+            const adminWarningBanner = document.getElementById("admin-mode-warning");
+
+            function syncRoleUi(role) {
+                const isAdmin = role === "admin";
+                if (roleEditorRadio) roleEditorRadio.checked = !isAdmin;
+                if (roleAdminRadio) roleAdminRadio.checked = isAdmin;
+                roleCardEditor?.classList.toggle("is-selected", !isAdmin);
+                roleCardAdmin?.classList.toggle("is-selected", isAdmin);
+                if (roleBadge) {
+                    roleBadge.textContent = isAdmin ? "Admin Mode" : "Editor Mode";
+                    roleBadge.className = `role-mode-badge ${isAdmin ? "role-mode-badge--admin" : "role-mode-badge--editor"}`;
+                }
+                adminWarningBanner?.classList.toggle("visible", isAdmin);
+            }
+
+            syncRoleUi(getEditRole());
+
+            [roleEditorRadio, roleAdminRadio].forEach((radio) => {
+                radio?.addEventListener("change", (e) => {
+                    if (!e.target.checked) return;
+                    const nextRole = setEditRole(e.target.value);
+                    syncRoleUi(nextRole);
+                    showSuccess(
+                        nextRole === "admin"
+                            ? "Admin Mode enabled (full Head, Body, CSS, Fragment & Site File access)."
+                            : "Editor Mode enabled (safe block & metadata editing)."
+                    );
+                });
             });
 
             // ── History & Storage ──

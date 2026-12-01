@@ -8,10 +8,57 @@
  */
 
 import { syncMetadata } from "./syncMetadata.js";
+import { stripTransientCmsMarkersFromHtml } from "./sourceStudioCore.js";
+import { readLocalPersistedText } from "../../lib/persistStore.js";
+
+let _bodySourceOverride = null;
+let _bodyOverridePathname = null;
+
+/**
+ * Stores or clears an Admin-edited full `<body>` innerHTML override for the active page.
+ * Ensures subsequent `getCleanHTML({ renderOriginal: true })` serializations preserve
+ * structural edits outside `<block-editor>`.
+ *
+ * @param {string|null} bodyHtml
+ */
+export function setBodySourceOverride(bodyHtml) {
+  if (typeof bodyHtml === "string") {
+    _bodySourceOverride = stripTransientCmsMarkersFromHtml(bodyHtml);
+    _bodyOverridePathname = typeof window !== "undefined" ? window.location.pathname : "/";
+  } else {
+    _bodySourceOverride = null;
+    _bodyOverridePathname = null;
+  }
+}
+
+/**
+ * Returns true if an Admin full `<body>` override is active for the current pathname.
+ * @returns {boolean}
+ */
+export function hasBodySourceOverride() {
+  if (typeof _bodySourceOverride !== "string") return false;
+  if (typeof window === "undefined") return true;
+  return _bodyOverridePathname === window.location.pathname;
+}
+
+/**
+ * Returns the active Admin full `<body>` innerHTML override, or `null`.
+ * @returns {string|null}
+ */
+export function getBodySourceOverride() {
+  return hasBodySourceOverride() ? _bodySourceOverride : null;
+}
 
 async function getPristineDocument() {
-  // Fetch the current page again to get the raw HTML source
-  const response = await fetch(window.location.href);
+  if (typeof window !== "undefined") {
+    try {
+      const persisted = await readLocalPersistedText(window.location.pathname);
+      if (typeof persisted === "string" && persisted.trim()) {
+        return persisted;
+      }
+    } catch {}
+  }
+  const response = await fetch(window.location.href, { cache: "no-store" });
   const htmlString = await response.text();
   return htmlString;
 }
@@ -28,7 +75,7 @@ export function cleanCmsArtifacts(root) {
   // 1. Remove the WOOSH UI component, CMS plugin hosts, and all data-woosh-artifact elements
   root.removeAttribute("data-woosh-orig");
   findAll(
-    "woosh-ui, woosh-meta-plugin, woosh-page-actions, woosh-cf-publisher, woosh-git-persister"
+    "woosh-ui, woosh-meta-plugin, woosh-head-editor, woosh-source-studio, woosh-page-actions, woosh-cf-publisher, woosh-git-persister"
   ).forEach((el) => el.remove());
   findAll("[data-woosh-artifact]").forEach((el) => el.remove());
   find("#woosh-init-scripts")?.remove();
@@ -36,6 +83,19 @@ export function cleanCmsArtifacts(root) {
   findAll("page-mesh-search").forEach((el) => {
     el.innerHTML = "";
   });
+
+  // Remove transient fragment markers inserted during Edit Mode
+  if (typeof NodeFilter !== "undefined" && root.ownerDocument?.createTreeWalker) {
+    const walker = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_COMMENT);
+    const toRemove = [];
+    let node;
+    while ((node = walker.nextNode())) {
+      if (/^\s*woosh-fragment-(?:start|end):/i.test(node.nodeValue || "")) {
+        toRemove.push(node);
+      }
+    }
+    toRemove.forEach((n) => n.remove());
+  }
 
   // 2. Remove editing classes from body
   const body = find("body");
@@ -135,6 +195,13 @@ export async function getCleanHTML(opts = {}) {
     // 1. Sync metadata from live document to template
     syncMetadata(tDoc);
 
+    // 1.5 Apply Admin full-body override if present before syncing block-editor / forms
+    const bodyOverride = getBodySourceOverride();
+    if (typeof bodyOverride === "string" && tDoc.body) {
+      tDoc.body.innerHTML = bodyOverride;
+      cleanCmsArtifacts(tDoc.documentElement);
+    }
+
     // 2. Sync block-editor content
     tDoc.querySelectorAll("block-editor").forEach((tBlock) => {
       const id = tBlock.id;
@@ -206,3 +273,18 @@ export async function getCleanHTML(opts = {}) {
 
   return "<!DOCTYPE html>\n" + rootClone.outerHTML;
 }
+
+/**
+ * Returns clean, editable `<body>` innerHTML combining any active Admin body override
+ * with live `<block-editor>` content and standalone form edits for Source Studio.
+ *
+ * @returns {Promise<string>}
+ */
+export async function getCleanBodyHtmlForEditor() {
+  const fullHtml = await getCleanHTML({ renderOriginal: true });
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(fullHtml, "text/html");
+  cleanCmsArtifacts(doc.documentElement);
+  return (doc.body?.innerHTML || "").replace(/^\n+|\n+$/g, "");
+}
+

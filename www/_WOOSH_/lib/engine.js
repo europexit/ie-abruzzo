@@ -20,7 +20,10 @@
 import { createNSStore } from "./nsstore.js";
 import { loadPersistPrefs, syncServiceWorkerWithPrefs } from "./persistStore.js";
 
-const wooshStore = createNSStore({ storage: localStorage, namespace: "woosh" });
+const wooshStore = createNSStore({
+  storage: typeof localStorage !== "undefined" ? localStorage : null,
+  namespace: "woosh",
+});
 const PLUGIN_REGISTRY_KEY = "__wooshPluginRegistry";
 
 /**
@@ -48,6 +51,7 @@ export const WOOSH_EVENTS = Object.freeze({
   SITEMAP_GENERATED: "woosh:sitemap-generated",
   EDIT_MODE_CHANGE: "woosh:edit-mode-change",
   ORIG_CHANGE: "woosh:orig-change",
+  EDIT_ROLE_CHANGE: "woosh:edit-role-change",
   CMS_READY: "woosh:cms-ready",
   PLUGIN_REGISTERED: "woosh:plugin-registered",
   FLASH: "woosh:flash",
@@ -56,9 +60,13 @@ export const WOOSH_EVENTS = Object.freeze({
   PENDING_UPDATED: "woosh:pending-updated",
   ONLINE_CONFLICT: "woosh:online-conflict",
   KEYPAIR_STATE_CHANGED: "woosh:keypair-state-changed",
+  BODY_SOURCE_UPDATED: "woosh:body-source-updated",
+  FRAGMENT_UPDATED: "woosh:fragment-updated",
+  CSS_UPDATED: "woosh:css-updated",
 
   // Decoupled CMS Plugin Action & Persistence Events
   OPEN_META_EDITOR: "woosh:open-meta-editor",
+  OPEN_SOURCE_STUDIO: "woosh:open-source-studio",
   OPEN_PAGE_CREATOR: "woosh:open-page-creator",
   OPEN_FORM_EDITOR: "woosh:open-form-editor",
   OPEN_SITEMAP_EDITOR: "woosh:open-sitemap-editor",
@@ -98,6 +106,74 @@ export function isEditMode() {
   } catch {
     return false;
   }
+}
+
+/**
+ * Normalizes a CMS role string to `"admin"` or `"editor"` (defaults cleanly to `"editor"`).
+ *
+ * @param {unknown} rawRole
+ * @returns {"editor"|"admin"}
+ */
+export function normalizeEditRole(rawRole) {
+  return String(rawRole || "").trim().toLowerCase() === "admin" ? "admin" : "editor";
+}
+
+/**
+ * Reads the active CMS capability role (`"editor"` or `"admin"`) from storage.
+ * Safe-by-default: returns `"editor"` unless explicitly set to `"admin"`.
+ *
+ * @param {Pick<Storage, "getItem">|null} [storage=null] - Optional Storage override for tests.
+ * @returns {"editor"|"admin"}
+ */
+export function getEditRole(storage = null) {
+  try {
+    if (storage) {
+      const raw = storage.getItem("woosh.editRole") ?? storage.getItem("editRole");
+      if (raw && raw.startsWith('"')) {
+        try {
+          return normalizeEditRole(JSON.parse(raw));
+        } catch {}
+      }
+      return normalizeEditRole(raw);
+    }
+    return normalizeEditRole(wooshStore.getItem("editRole"));
+  } catch {
+    return "editor";
+  }
+}
+
+/**
+ * Returns true when Admin Mode (`editRole === "admin"`) is active.
+ *
+ * @param {Pick<Storage, "getItem">|null} [storage=null] - Optional Storage override for tests.
+ * @returns {boolean}
+ */
+export function isAdminMode(storage = null) {
+  return getEditRole(storage) === "admin";
+}
+
+/**
+ * Persists the active CMS capability role (`"editor"` | `"admin"`) and broadcasts `woosh:edit-role-change`.
+ *
+ * @param {"editor"|"admin"} role
+ * @param {{ storage?: Pick<Storage, "setItem">|null }} [opts]
+ * @returns {"editor"|"admin"}
+ */
+export function setEditRole(role, { storage = null } = {}) {
+  const normalized = normalizeEditRole(role);
+  try {
+    if (storage) {
+      storage.setItem("woosh.editRole", JSON.stringify(normalized));
+    } else {
+      wooshStore.setItem("editRole", normalized);
+    }
+  } catch {}
+
+  emitWooshEvent(WOOSH_EVENTS.EDIT_ROLE_CHANGE, {
+    role: normalized,
+    isAdmin: normalized === "admin",
+  });
+  return normalized;
 }
 
 /**
