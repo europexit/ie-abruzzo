@@ -4,30 +4,30 @@
   "title": "Documentation - WOOSH CMS",
   "description": "General design, user manual, and complete Web Components reference for WOOSH CMS.",
   "lang": "en",
-  "lastmod": "2026-11-30T13:43:04.141Z",
+  "lastmod": "2026-12-01T18:57:23.568Z",
   "sections": [
     {
       "id": "section-1",
       "heading": "Documentation Sections",
-      "text": "",
+      "text": "1. General Design Zero-database file layout, dual-tier metadata ownership, hosting topology, and CSS variable theming. 2. User Manual Setup, Editor vs Admin modes, block/form/source editing, publishing, and Custom JavaScript Events.",
       "anchor": "#main-content"
     },
     {
       "id": "section-2",
       "heading": "1. General Design",
-      "text": "Architecture, folder layout, zero-database storage, Dual-Tier Metadata Ownership, File System Access API vs manual downloads, <noscript> navigation fallback, static HTML saving (Orig toggle), and CSS variable theming.",
+      "text": "Zero-database file layout, dual-tier metadata ownership, hosting topology, and CSS variable theming.",
       "anchor": "#main-content"
     },
     {
       "id": "section-3",
       "heading": "2. User Manual",
-      "text": "Step-by-step guide to enabling Edit Mode, connecting a local folder, editing HTML and Markdown in <block-editor>, managing forms in <form-editor>, auditing SEO, publishing drafts, and extending Woosh with Custom JavaScript Events.",
+      "text": "Setup, Editor vs Admin modes, block/form/source editing, publishing, and Custom JavaScript Events.",
       "anchor": "#main-content"
     },
     {
       "id": "section-4",
       "heading": "3. Web Components Reference",
-      "text": "Complete technical reference for all built-site plugins in /_WOOSH_/plugins/ (including <page-mesh-search>) and optional CMS authoring plugins in /_WOOSH_/CMS/, tag names, attributes, methods, events, and how to skip unused components.",
+      "text": "API reference for built-site and CMS elements (including <page-mesh-search>) and pruning unused components.",
       "anchor": "#main-content"
     },
     {
@@ -39,41 +39,35 @@
   ],
   "terms": {
     "document": {
-      "tf": 4,
+      "tf": 2,
       "headings": [
         "Documentation - WOOSH CMS",
         "Documentation Sections"
       ],
       "positions": [
         0,
-        14,
-        18,
-        33
+        13
       ]
     },
     "woosh": {
-      "tf": 4,
+      "tf": 2,
       "headings": [
         "Documentation - WOOSH CMS"
       ],
       "positions": [
         1,
-        11,
-        22,
-        90
+        11
       ]
     },
     "cm": {
-      "tf": 5,
+      "tf": 3,
       "headings": [
         "Documentation - WOOSH CMS"
       ],
       "positions": [
         2,
         12,
-        23,
-        110,
-        114
+        52
       ]
     },
     "gener": {
@@ -84,8 +78,8 @@
       ],
       "positions": [
         3,
-        35,
-        125
+        15,
+        63
       ]
     },
     "design": {
@@ -95,7 +89,7 @@
       ],
       "positions": [
         4,
-        36
+        16
       ]
     },
     "user": {
@@ -105,27 +99,24 @@
       ],
       "positions": [
         5,
-        65
+        30
       ]
     },
     "manual": {
-      "tf": 4,
+      "tf": 2,
       "headings": [
         "2. User Manual"
       ],
       "positions": [
         6,
-        17,
-        52,
-        66
+        31
       ]
     },
     "complet": {
-      "tf": 2,
+      "tf": 1,
       "headings": [],
       "positions": [
-        7,
-        97
+        7
       ]
     },
     "web": {
@@ -135,7 +126,7 @@
       ],
       "positions": [
         8,
-        94
+        45
       ]
     },
     "compon": {
@@ -145,8 +136,8 @@
       ],
       "positions": [
         9,
-        95,
-        122
+        46,
+        60
       ]
     },
     "refer": {
@@ -156,112 +147,8 @@
       ],
       "positions": [
         10,
-        96,
-        99
-      ]
-    },
-    "alpha": {
-      "tf": 2,
-      "headings": [],
-      "positions": [
-        13,
-        20
-      ]
-    },
-    "agpl": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        15
-      ]
-    },
-    "3.0": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        16
-      ]
-    },
-    "current": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        19
-      ]
-    },
-    "releas": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        21
-      ]
-    },
-    "plain": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        24
-      ]
-    },
-    "es6": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        25
-      ]
-    },
-    "javascript": {
-      "tf": 2,
-      "headings": [],
-      "positions": [
-        26,
-        92
-      ]
-    },
-    "html5": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        27
-      ]
-    },
-    "css": {
-      "tf": 2,
-      "headings": [],
-      "positions": [
-        28,
-        62
-      ]
-    },
-    "custom": {
-      "tf": 2,
-      "headings": [],
-      "positions": [
-        29,
-        91
-      ]
-    },
-    "properti": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        30
-      ]
-    },
-    "zero": {
-      "tf": 2,
-      "headings": [],
-      "positions": [
-        31,
-        40
-      ]
-    },
-    "databas": {
-      "tf": 2,
-      "headings": [],
-      "positions": [
-        32,
-        41
+        47,
+        49
       ]
     },
     "section": {
@@ -270,430 +157,259 @@
         "Documentation Sections"
       ],
       "positions": [
-        34
+        14
       ]
     },
-    "architectur": {
+    "zero": {
       "tf": 1,
       "headings": [],
       "positions": [
-        37
+        17
       ]
     },
-    "folder": {
-      "tf": 2,
-      "headings": [],
-      "positions": [
-        38,
-        75
-      ]
-    },
-    "layout": {
+    "databas": {
       "tf": 1,
       "headings": [],
       "positions": [
-        39
-      ]
-    },
-    "storag": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        42
-      ]
-    },
-    "dual": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        43
-      ]
-    },
-    "tier": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        44
-      ]
-    },
-    "metadata": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        45
-      ]
-    },
-    "ownership": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        46
+        18
       ]
     },
     "file": {
       "tf": 1,
       "headings": [],
       "positions": [
-        47
+        19
       ]
     },
-    "system": {
+    "layout": {
       "tf": 1,
       "headings": [],
       "positions": [
-        48
+        20
       ]
     },
-    "access": {
+    "dual": {
       "tf": 1,
       "headings": [],
       "positions": [
-        49
+        21
       ]
     },
-    "api": {
+    "tier": {
       "tf": 1,
       "headings": [],
       "positions": [
-        50
+        22
       ]
     },
-    "vs": {
+    "metadata": {
       "tf": 1,
       "headings": [],
       "positions": [
-        51
+        23
       ]
     },
-    "download": {
+    "ownership": {
       "tf": 1,
       "headings": [],
       "positions": [
-        53
+        24
       ]
     },
-    "noscript": {
+    "host": {
       "tf": 1,
       "headings": [],
       "positions": [
-        54
+        25
       ]
     },
-    "navig": {
+    "topolog": {
       "tf": 1,
       "headings": [],
       "positions": [
-        55
+        26
       ]
     },
-    "fallback": {
+    "css": {
       "tf": 1,
       "headings": [],
       "positions": [
-        56
-      ]
-    },
-    "static": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        57
-      ]
-    },
-    "html": {
-      "tf": 2,
-      "headings": [],
-      "positions": [
-        58,
-        77
-      ]
-    },
-    "save": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        59
-      ]
-    },
-    "orig": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        60
-      ]
-    },
-    "toggl": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        61
+        27
       ]
     },
     "variabl": {
       "tf": 1,
       "headings": [],
       "positions": [
-        63
+        28
       ]
     },
     "theme": {
       "tf": 1,
       "headings": [],
       "positions": [
-        64
+        29
       ]
     },
-    "step": {
-      "tf": 2,
-      "headings": [],
-      "positions": [
-        67,
-        68
-      ]
-    },
-    "guid": {
+    "setup": {
       "tf": 1,
       "headings": [],
       "positions": [
-        69
+        32
       ]
     },
-    "enabl": {
+    "editor": {
       "tf": 1,
       "headings": [],
       "positions": [
-        70
+        33
       ]
     },
-    "edit": {
-      "tf": 2,
+    "vs": {
+      "tf": 1,
       "headings": [],
       "positions": [
-        71,
-        76
+        34
+      ]
+    },
+    "admin": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        35
       ]
     },
     "mode": {
       "tf": 1,
       "headings": [],
       "positions": [
-        72
-      ]
-    },
-    "connect": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        73
-      ]
-    },
-    "local": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        74
-      ]
-    },
-    "markdown": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        78
+        36
       ]
     },
     "block": {
       "tf": 1,
       "headings": [],
       "positions": [
-        79
-      ]
-    },
-    "editor": {
-      "tf": 2,
-      "headings": [],
-      "positions": [
-        80,
-        84
-      ]
-    },
-    "manag": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        81
+        37
       ]
     },
     "form": {
-      "tf": 2,
-      "headings": [],
-      "positions": [
-        82,
-        83
-      ]
-    },
-    "audit": {
       "tf": 1,
       "headings": [],
       "positions": [
-        85
+        38
       ]
     },
-    "seo": {
+    "sourc": {
       "tf": 1,
       "headings": [],
       "positions": [
-        86
+        39
+      ]
+    },
+    "edit": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        40
       ]
     },
     "publish": {
       "tf": 1,
       "headings": [],
       "positions": [
-        87
+        41
       ]
     },
-    "draft": {
+    "custom": {
       "tf": 1,
       "headings": [],
       "positions": [
-        88
+        42
       ]
     },
-    "extend": {
+    "javascript": {
       "tf": 1,
       "headings": [],
       "positions": [
-        89
+        43
       ]
     },
     "event": {
-      "tf": 2,
-      "headings": [],
-      "positions": [
-        93,
-        119
-      ]
-    },
-    "technic": {
       "tf": 1,
       "headings": [],
       "positions": [
-        98
+        44
+      ]
+    },
+    "api": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        48
       ]
     },
     "built": {
       "tf": 1,
       "headings": [],
       "positions": [
-        100
+        50
       ]
     },
     "site": {
       "tf": 1,
       "headings": [],
       "positions": [
-        101
+        51
       ]
     },
-    "plugin": {
-      "tf": 3,
+    "element": {
+      "tf": 1,
       "headings": [],
       "positions": [
-        102,
-        104,
-        112
-      ]
-    },
-    "_woosh_": {
-      "tf": 2,
-      "headings": [],
-      "positions": [
-        103,
-        113
+        53
       ]
     },
     "includ": {
       "tf": 1,
       "headings": [],
       "positions": [
-        105
+        54
       ]
     },
     "page": {
       "tf": 1,
       "headings": [],
       "positions": [
-        106
+        55
       ]
     },
     "mesh": {
       "tf": 1,
       "headings": [],
       "positions": [
-        107
+        56
       ]
     },
     "search": {
       "tf": 1,
       "headings": [],
       "positions": [
-        108
+        57
       ]
     },
-    "option": {
+    "prune": {
       "tf": 1,
       "headings": [],
       "positions": [
-        109
-      ]
-    },
-    "author": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        111
-      ]
-    },
-    "tag": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        115
-      ]
-    },
-    "name": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        116
-      ]
-    },
-    "attribut": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        117
-      ]
-    },
-    "method": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        118
-      ]
-    },
-    "skip": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        120
+        58
       ]
     },
     "unus": {
       "tf": 1,
       "headings": [],
       "positions": [
-        121
+        59
       ]
     },
     "directori": {
@@ -702,7 +418,7 @@
         "Directory Index (Generated by <dynamic-indexer>)"
       ],
       "positions": [
-        123
+        61
       ]
     },
     "index": {
@@ -711,8 +427,8 @@
         "Directory Index (Generated by <dynamic-indexer>)"
       ],
       "positions": [
-        124,
-        127
+        62,
+        65
       ]
     },
     "dynam": {
@@ -721,9 +437,9 @@
         "Directory Index (Generated by <dynamic-indexer>)"
       ],
       "positions": [
-        126
+        64
       ]
     }
   },
-  "totalWords": 128
+  "totalWords": 66
 }

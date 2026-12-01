@@ -4,12 +4,12 @@
   "title": "Contact & Contributing - WOOSH CMS",
   "description": "Maintainer and contribution guidance for WOOSH CMS.",
   "lang": "en",
-  "lastmod": "2026-11-30T13:43:04.132Z",
+  "lastmod": "2026-12-01T18:57:21.795Z",
   "sections": [
     {
       "id": "section-1",
       "heading": "Feedback & Contributions",
-      "text": "WOOSH CMS is distributed as Alpha quality free software under AGPL-3.0-only. Bug reports, patches to the ES6 components under /_WOOSH_/, and documentation improvements are welcome through your site deployment's source repository. Before reporting issues with inline saving or form authoring, check th",
+      "text": "Bug reports, patches to components under /_WOOSH_/, and documentation improvements are welcome through your deployment's source repository. Before reporting saving or editing issues, check the User Manual, verify directory permissions in Site Configuration, and inspect the Components Reference.",
       "anchor": "#main-content"
     }
   ],
@@ -36,25 +36,23 @@
       ]
     },
     "woosh": {
-      "tf": 3,
+      "tf": 2,
       "headings": [
         "Contact & Contributing - WOOSH CMS"
       ],
       "positions": [
         2,
-        7,
-        11
+        7
       ]
     },
     "cm": {
-      "tf": 3,
+      "tf": 2,
       "headings": [
         "Contact & Contributing - WOOSH CMS"
       ],
       "positions": [
         3,
-        8,
-        12
+        8
       ]
     },
     "maintain": {
@@ -80,282 +78,176 @@
         9
       ]
     },
-    "distribut": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        13
-      ]
-    },
-    "alpha": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        14
-      ]
-    },
-    "qualiti": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        15
-      ]
-    },
-    "free": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        16
-      ]
-    },
-    "softwar": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        17
-      ]
-    },
-    "agpl": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        18
-      ]
-    },
-    "3.0": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        19
-      ]
-    },
     "bug": {
       "tf": 1,
       "headings": [],
       "positions": [
-        20
+        11
       ]
     },
     "report": {
       "tf": 2,
       "headings": [],
       "positions": [
-        21,
-        33
+        12,
+        22
       ]
     },
     "patch": {
       "tf": 1,
       "headings": [],
       "positions": [
-        22
-      ]
-    },
-    "es6": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        23
+        13
       ]
     },
     "compon": {
       "tf": 2,
       "headings": [],
       "positions": [
-        24,
-        53
+        14,
+        35
       ]
     },
     "_woosh_": {
       "tf": 1,
       "headings": [],
       "positions": [
-        25
+        15
       ]
     },
     "document": {
       "tf": 1,
       "headings": [],
       "positions": [
-        26
+        16
       ]
     },
     "improv": {
       "tf": 1,
       "headings": [],
       "positions": [
-        27
+        17
       ]
     },
     "welcom": {
       "tf": 1,
       "headings": [],
       "positions": [
-        28
-      ]
-    },
-    "site": {
-      "tf": 2,
-      "headings": [],
-      "positions": [
-        29,
-        49
+        18
       ]
     },
     "deployment'": {
       "tf": 1,
       "headings": [],
       "positions": [
-        30
+        19
       ]
     },
     "sourc": {
       "tf": 1,
       "headings": [],
       "positions": [
-        31
+        20
       ]
     },
     "repositori": {
       "tf": 1,
       "headings": [],
       "positions": [
-        32
-      ]
-    },
-    "issu": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        34
-      ]
-    },
-    "inlin": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        35
+        21
       ]
     },
     "save": {
       "tf": 1,
       "headings": [],
       "positions": [
-        36
+        23
       ]
     },
-    "form": {
+    "edit": {
       "tf": 1,
       "headings": [],
       "positions": [
-        37
+        24
       ]
     },
-    "author": {
+    "issu": {
       "tf": 1,
       "headings": [],
       "positions": [
-        38
+        25
       ]
     },
     "check": {
       "tf": 1,
       "headings": [],
       "positions": [
-        39
+        26
       ]
     },
     "user": {
       "tf": 1,
       "headings": [],
       "positions": [
-        40
+        27
       ]
     },
     "manual": {
       "tf": 1,
       "headings": [],
       "positions": [
-        41
+        28
       ]
     },
     "verifi": {
       "tf": 1,
       "headings": [],
       "positions": [
-        42
+        29
       ]
     },
-    "browser'": {
+    "directori": {
       "tf": 1,
       "headings": [],
       "positions": [
-        43
-      ]
-    },
-    "file": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        44
-      ]
-    },
-    "system": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        45
-      ]
-    },
-    "access": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        46
-      ]
-    },
-    "api": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        47
+        30
       ]
     },
     "permiss": {
       "tf": 1,
       "headings": [],
       "positions": [
-        48
+        31
+      ]
+    },
+    "site": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        32
       ]
     },
     "configur": {
       "tf": 1,
       "headings": [],
       "positions": [
-        50
+        33
       ]
     },
     "inspect": {
       "tf": 1,
       "headings": [],
       "positions": [
-        51
-      ]
-    },
-    "web": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        52
+        34
       ]
     },
     "refer": {
       "tf": 1,
       "headings": [],
       "positions": [
-        54
+        36
       ]
     }
   },
-  "totalWords": 55
+  "totalWords": 37
 }

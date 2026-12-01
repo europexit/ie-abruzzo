@@ -93,14 +93,9 @@
                     <auto-breadcrumbs root-label="Home"></auto-breadcrumbs>
                 </p>
                 <block-editor id="woosh-editable-content">
-                    <div class="woosh-notice">
-                        <strong>Status: Alpha Quality &middot; License: GNU Affero General Public License v3.0 only (AGPL-3.0-only)</strong>
-                        <p style="margin: 0.45rem 0 0;">WOOSH CMS is under active early development. Always maintain backups of your local site directory before writing edits directly to disk.</p>
-                    </div>
-
                     <h2>Web Components CMS for Standard Multi-Page Websites</h2>
                     <p>
-                        <strong>WOOSH CMS</strong> is a collection of standard Web Components built with <strong>plain ES6 JavaScript, HTML5, and CSS with CSS variables</strong>. It is designed for webmasters who know HTML and how to deploy static sites, providing a complete browser-based authoring and site management layer without bundlers, frameworks, or server-side runtimes.
+                        <strong>WOOSH CMS</strong> turns plain HTML5 files into an editable multi-page site using standard ES6 Web Components and CSS variables&mdash;no database, bundler, or build pipeline required. Back up your site directory before enabling direct disk writes.
                     </p>
 
                     <div class="woosh-actions-row">
@@ -125,38 +120,30 @@
                     <h3>Core Capabilities</h3>
                     <div class="woosh-grid">
                         <div class="woosh-card">
-                            <h4>Zero Database</h4>
-                            <p>WOOSH uses no database. All page content, structural hierarchy, global site configuration, and metadata reside directly inside the HTML files and the consolidated <code>_WOOSH_/sitemap.html</code> source of truth.</p>
+                            <h4>File-Based Storage</h4>
+                            <p>Content, metadata, and site-wide defaults live in your HTML files and <code>_WOOSH_/sitemap.html</code> instead of an external database.</p>
                         </div>
                         <div class="woosh-card">
-                            <h4>File System Access API &amp; Download</h4>
-                            <p>Saves edited pages, sitemaps, and feeds directly to your local folder via the browser <strong>File System Access API</strong> in supported browsers, with automatic fallback to manual file download.</p>
+                            <h4>Local &amp; Remote Persistence</h4>
+                            <p>Write edits straight to a local folder via the browser File System Access API, preview in OPFS/Service Worker Cache, download files, or publish via Workers.</p>
                         </div>
                         <div class="woosh-card">
-                            <h4>Component Navigation + <code>&lt;noscript&gt;</code> Map</h4>
-                            <p>Shared menus, breadcrumbs, folder indexes, and peer section listings are delegated to JS Web Components. Non-JS user agents receive <code>&lt;noscript&gt;</code> fallback links to the static navigation map.</p>
+                            <h4>Editor &amp; Admin Roles</h4>
+                            <p>Authors get safe inline HTML/Markdown blocks, forms, and metadata forms; Admins unlock full <code>&lt;head&gt;</code>, <code>&lt;body&gt;</code>, CSS, and fragment editing.</p>
                         </div>
                         <div class="woosh-card">
-                            <h4>Optional Static HTML Output</h4>
-                            <p>Unchecking the toolbar's <code>Orig</code> option exports fully expanded, pre-rendered static HTML instead of structural component tags, suited for traffic-heavy sections or pure HTML delivery.</p>
+                            <h4>Dynamic or Static Output</h4>
+                            <p>Keep structural component tags intact by default, or uncheck <code>Orig</code> to export pre-rendered static HTML alongside <code>&lt;noscript&gt;</code> fallback links.</p>
                         </div>
                         <div class="woosh-card">
-                            <h4>HTML, Markdown &amp; Forms Editor</h4>
-                            <p>Edit content blocks inline as raw HTML or CommonMark Markdown (with live undo history and snapshots), and inspect or restructure marked <code>data-woosh-form</code> forms from the integrated Form Editor.</p>
+                            <h4>Metadata &amp; Sitemaps</h4>
+                            <p>Synchronizes page SEO, Open Graph, Twitter Cards, and Schema.org graphs while automatically regenerating <code>sitemap.xml</code> and Atom <code>feed.xml</code>.</p>
                         </div>
                         <div class="woosh-card">
-                            <h4>Metadata, SEO &amp; Atom Feed</h4>
-                            <p>Maintains page-level <code>&lt;head&gt;</code> tags, Open Graph, Twitter Cards, and interconnected Schema.org JSON-LD graphs, while generating <code>_WOOSH_/sitemap.html</code>, <code>sitemap.xml</code>, and Atom <code>feed.xml</code>.</p>
+                            <h4>Offline Search &amp; Audits</h4>
+                            <p>Includes client-side <code>&lt;page-mesh-search&gt;</code> indexing, an inline <code>&lt;seo-auditor&gt;</code>, and extensible lifecycle hooks via DOM events.</p>
                         </div>
                     </div>
-
-                    <h3>Site Sections</h3>
-                    <ul>
-                        <li><a href="/_WOOSH_/site/docs/index.html"><strong>Docs</strong></a> &mdash; General Design, User Manual, and Reference for all current Web Components.</li>
-                        <li><a href="/_WOOSH_/site/news.html"><strong>News</strong></a> &mdash; Empty announcement stream ready for site updates.</li>
-                        <li><a href="/_WOOSH_/site/blank/index.html"><strong>Blank Template</strong></a> &mdash; Content-less HTML5 starter page for authoring new pages.</li>
-                        <li><a href="/_WOOSH_/CMS/config.html"><strong>Site Configuration</strong></a> &mdash; Enable Edit Mode, connect a local site folder, edit global JSON-LD, or manage browser history storage.</li>
-                    </ul>
                 </block-editor>
             </article>
             <include-html src="/_WOOSH_/site/assets/sidebar.html" shadow="none"></include-html>

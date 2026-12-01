@@ -55,7 +55,7 @@
                     </div>
 
                     <p>
-                        All built-site plugins (<code>plugins/site/</code> and <code>plugins/woosh/</code>) are imported automatically by <code>/_WOOSH_/plugins/register.js</code> when you include <code>&lt;script type="module" src="/_WOOSH_/woosh.js"&gt;&lt;/script&gt;</code>. The CMS engine and CMS-only plugins in <code>/_WOOSH_/CMS/</code> are lazy-loaded only when <code>woosh:editMode</code> is enabled (and can be deleted safely on production sites).
+                        Built-site plugins (<code>plugins/site/</code>, <code>plugins/woosh/</code>) are registered by <code>/_WOOSH_/plugins/register.js</code> via <code>/_WOOSH_/woosh.js</code>. Optional CMS UI plugins in <code>/_WOOSH_/CMS/</code> load only in Edit Mode.
                     </p>
 
                     <h2>Component Summary</h2>
@@ -81,6 +81,8 @@
                                 <tr><td><code>&lt;block-editor&gt;</code></td><td><code>CMS/plugins/BlockEditor.js</code></td><td>CMS</td><td>Inline HTML/Markdown block editor with undo &amp; snapshots</td></tr>
                                 <tr><td><code>&lt;form-editor&gt;</code></td><td><code>CMS/plugins/FormEditor.js</code></td><td>CMS</td><td>Document-wide editor for <code>form[data-woosh-form]</code></td></tr>
                                 <tr><td><code>&lt;woosh-ui&gt;</code></td><td><code>CMS/engine/WooshEngine.js</code></td><td>CMS</td><td>Floating CMS toolbar (lazy-loaded in Edit Mode)</td></tr>
+                                <tr><td><code>&lt;woosh-head-editor&gt;</code></td><td><code>CMS/plugins/HeadEditor.js</code></td><td>CMS (Admin)</td><td>Generic HTML <code>&lt;head&gt;</code>, JSON-LD, and Autofill editor</td></tr>
+                                <tr><td><code>&lt;woosh-source-studio&gt;</code></td><td><code>CMS/plugins/SourceStudio.js</code></td><td>CMS (Admin)</td><td>Raw <code>&lt;body&gt;</code>, CSS, fragment partial, and site file studio</td></tr>
                                 <tr><td><code>&lt;sitemap-editor&gt;</code></td><td><code>CMS/plugins/SitemapEditor.js</code></td><td>CMS</td><td>Modal/inline sitemap sequence, folder, and draft manager</td></tr>
                                 <tr><td><code>&lt;base-url-editor&gt;</code> / <code>&lt;base-url&gt;</code></td><td><code>CMS/plugins/BaseUrlEditor.js</code></td><td>CMS</td><td>Tests and previews <code>&lt;base href="..."&gt;</code> resolution</td></tr>
                                 <tr><td><code>&lt;seo-auditor&gt;</code></td><td><code>site/SeoAuditor.js</code> + <code>woosh/SeoAuditorAdapter.js</code></td><td>SEO / Adapter</td><td>Standalone vanilla SEO auditor + Woosh event-driven adapter plugin</td></tr>
@@ -98,10 +100,7 @@
                     <div class="woosh-notice" id="skipping-components">
                         <h2>Skipping Components Your Site Does Not Need</h2>
                         <p>
-                            When a page loads <code>/_WOOSH_/woosh.js</code>, it imports <code>/_WOOSH_/plugins/register.js</code>, which registers the built-site vanilla (<code>site/</code>) and hybrid (<code>woosh/</code>) Web Component plugins. (The CMS engine and authoring plugins inside <code>/_WOOSH_/CMS/</code> are <strong>not</strong> loaded for normal visitors; they are dynamically imported only when <code>woosh:editMode</code> is <code>"true"</code> in <code>localStorage</code>.)
-                        </p>
-                        <p>
-                            To minimize JavaScript downloads and custom-element registrations on production sites, use either approach:
+                            To reduce JavaScript payloads on production pages, either comment out unused <code>import</code> lines in <code>/_WOOSH_/plugins/register.js</code> or import only the specific plugin scripts your template uses directly:
                         </p>
                         <ul>
                             <li><strong>Option A &mdash; Prune <code>/_WOOSH_/plugins/register.js</code>:</strong> Comment out or delete the <code>import "./...js";</code> lines for components your site never uses (and optionally delete <code>/_WOOSH_/CMS/</code> on production hosts).</li>
@@ -255,11 +254,25 @@ import "./woosh/PageMeshSearch.js";
 
                     <div class="component-entry" id="comp-woosh-ui">
                         <h3><code>&lt;woosh-ui&gt;</code> &mdash; <code>CMS/engine/WooshEngine.js</code></h3>
-                        <p>Shadow DOM authoring toolbar lazily loaded via <code>/_WOOSH_/CMS/cms.js</code> only when <code>woosh:editMode</code> is enabled in <code>localStorage</code>. Coordinates CMS plugins strictly over DOM <code>CustomEvent</code>s across Edit toggle, Office HTML Import, Page Meta &amp; SEO Modal, Sitemap/Base/Form launchers, Undo/Redo, Snapshot, Persist/Publish/Download, <code>Orig</code> toggle, New Page cloning, and Delete.</p>
+                        <p>Shadow DOM authoring toolbar coordinating CMS plugins via DOM <code>CustomEvent</code>s (including role-gated <code>Meta</code> and <code>Source</code> triggers, Undo/Redo, Snapshots, <code>Orig</code> mode, Persist/Publish/Download, New Page, and Delete). See <a href="/_WOOSH_/site/docs/manual.html#save-workflow-integration">Custom JavaScript Events</a> for the event &amp; barrier API.</p>
                         <ul>
-                            <li><strong>Properties &amp; Root Attribute:</strong> Exposes <code>.renderOriginal</code> and keeps <code>&lt;html data-woosh-orig="true|false"&gt;</code> synchronized in real time when the <code>Orig</code> checkbox toggles (cleaned automatically from static exports).</li>
-                            <li><strong>Methods:</strong> <code>savePage()</code>, <code>isCurrentDraft()</code>, <code>getSuggestedFilename()</code>.</li>
-                            <li><strong>Lifecycle Events &amp; Companion Barriers:</strong> Pre-arms registered completion-event barriers from <code>lifecycleRegistry.js</code> (populated by companion scripts via <code>register.js</code>) and emits cancelable, async-aware (<code>waitUntil</code>) <code>CustomEvent</code>s on <code>document</code> across save, serialize, publish, download, import, page creation/deletion, metadata updates, dirty state, and edit mode, logging non-blocking warnings if any component stalls past its timeout. See <a href="/_WOOSH_/site/docs/manual.html#save-workflow-integration">User Manual: Custom JavaScript Events &amp; Companion Barriers</a>.</li>
+                            <li><strong>Properties &amp; Methods:</strong> <code>.renderOriginal</code> (mirrors <code>&lt;html data-woosh-orig="true|false"&gt;</code>), <code>savePage()</code>, <code>isCurrentDraft()</code>, <code>getSuggestedFilename()</code>.</li>
+                        </ul>
+                    </div>
+
+                    <div class="component-entry" id="comp-woosh-head-editor">
+                        <h3><code>&lt;woosh-head-editor&gt;</code> &mdash; <code>CMS/plugins/HeadEditor.js</code></h3>
+                        <p>Admin-only generic editor for any HTML <code>&lt;head&gt;</code> element (meta, link, base, script, style, raw JSON-LD block, and candidate Autofill scanner). In Editor Mode, <code>&lt;woosh-meta-plugin&gt;</code> renders a safe SEO form instead.</p>
+                        <ul>
+                            <li><strong>Methods:</strong> <code>loadFromDocument(doc, siteConfig)</code>, <code>applyToDocument(doc)</code>, <code>getJsonLdErrors()</code>, <code>closeAutofillPanel()</code>.</li>
+                        </ul>
+                    </div>
+
+                    <div class="component-entry" id="comp-woosh-source-studio">
+                        <h3><code>&lt;woosh-source-studio&gt;</code> &mdash; <code>CMS/plugins/SourceStudio.js</code></h3>
+                        <p>Admin-only code editor modal and inline page trigger overlay for editing full <code>&lt;body&gt;</code> HTML, linked/<code>@import</code>/inline CSS, <code>&lt;include-html&gt;</code> fragments, and site text files (enforcing path confinement and text-extension rules).</p>
+                        <ul>
+                            <li><strong>Events:</strong> Listens to <code>woosh:open-source-studio</code>; emits <code>woosh:body-source-updated</code>, <code>woosh:fragment-updated</code>, and <code>woosh:css-updated</code>.</li>
                         </ul>
                     </div>
 
@@ -285,19 +298,18 @@ import "./woosh/PageMeshSearch.js";
 
                     <div class="component-entry" id="comp-seo-auditor">
                         <h3><code>&lt;seo-auditor&gt;</code> &mdash; <code>site/SeoAuditor.js</code> + <code>woosh/SeoAuditorAdapter.js</code></h3>
-                        <p>Split into a zero-dependency vanilla Web Component (<code>plugins/site/SeoAuditor.js</code>) and a thin Woosh adapter plugin (<code>plugins/woosh/SeoAuditorAdapter.js</code>). Standalone pages can import <code>site/SeoAuditor.js</code> directly; Woosh pages load <code>SeoAuditorAdapter.js</code> via <code>plugins/register.js</code> so <code>&lt;seo-auditor&gt;</code> responds to <code>woosh:edit-mode-change</code> and <code>woosh:after-save</code>.</p>
+                        <p>Audits title length, meta descriptions, canonical links, Open Graph, headings, image <code>alt</code> text, and JSON-LD. Demonstrates the <a href="#converting-generic-components">vanilla + adapter split pattern</a> (import <code>site/SeoAuditor.js</code> standalone, or load <code>SeoAuditorAdapter.js</code> for Woosh Edit Mode/save integration).</p>
                         <ul>
                             <li><strong>Attributes:</strong> <code>enabled</code>, <code>active</code>, <code>floating</code>.</li>
                             <li><strong>Vanilla Exports (<code>site/SeoAuditor.js</code>):</strong> <code>SeoAuditor</code>, <code>runSeoAudit(doc)</code>, <code>formatSeoReportMarkdown(audit, pathname)</code>, <code>escapeHtml(str)</code>.</li>
                             <li><strong>Adapter Exports (<code>woosh/SeoAuditorAdapter.js</code>):</strong> <code>WooshSeoAuditor</code> (<code>&lt;woosh-seo-auditor&gt;</code>), <code>attachSeoAuditorAdapter()</code>, <code>syncSeoAuditorInstances()</code>, <code>isWooshAuditorActive()</code>.</li>
-                            <li><strong>Methods on <code>&lt;seo-auditor&gt;</code>:</strong> <code>runAudit()</code>, <code>openPanel()</code>, <code>closePanel()</code>, <code>refreshAudit()</code>.</li>
+                            <li><strong>Methods:</strong> <code>runAudit()</code>, <code>openPanel()</code>, <code>closePanel()</code>, <code>refreshAudit()</code>.</li>
                         </ul>
-                        <pre><code>&lt;!-- Standalone vanilla page (no Woosh needed) --&gt;
+                        <pre><code>&lt;!-- Standalone page --&gt;
 &lt;script type="module" src="/_WOOSH_/plugins/site/SeoAuditor.js"&gt;&lt;/script&gt;
 &lt;seo-auditor enabled floating&gt;&lt;/seo-auditor&gt;
 
-&lt;!-- Woosh-integrated page (via woosh.js or direct adapter import) --&gt;
-&lt;script type="module" src="/_WOOSH_/plugins/woosh/SeoAuditorAdapter.js"&gt;&lt;/script&gt;
+&lt;!-- Woosh page (via woosh.js or direct adapter) --&gt;
 &lt;seo-auditor&gt;&lt;/seo-auditor&gt;</code></pre>
                     </div>
 
@@ -354,17 +366,12 @@ import "./woosh/PageMeshSearch.js";
 
                         <h4>Woosh Infrastructure &amp; Header Integration</h4>
                         <ul>
-                            <li><strong>Site Header Bar:</strong> Embedded globally via <code>/assets/nav.html</code> and styled with theme tokens in <code>/assets/site.css</code>, placing a live <code>⌘K</code> / <code>Ctrl+K</code> search bar across every page.</li>
-                            <li><strong>Edit Mode Integration:</strong> Instead of a separate session flag only, <code>checkAdminStatus()</code> integrates with <code>woosh:editMode</code> via <code>nsstore.js</code> (while still honoring an optional <code>admin-key</code> override). When Edit Mode is active, the search bar exposes a <strong>Save Page Index JSON</strong> button wired to <code>saveCurrentPageIndex()</code>.</li>
-                            <li><strong>Direct Save &amp; Race-Safe Lifecycle Registration:</strong> <code>saveCurrentPageIndex()</code> uses <code>fileIO.js</code> (<code>saveFileSmart</code>) to write directly into <code>/indexes/...</code> inside your connected local folder (falling back to JSON download when disconnected). Rather than hardcoding search calls inside <code>WooshEngine.js</code>, <code>PageMeshSearch.js</code> registers on <code>woosh:after-save</code> and <code>woosh:after-publish</code> via <code>registerLifecycleHook()</code> (<code>lifecycleRegistry.js</code>) with an explicit timeout guard so search index sync completes cleanly without stalling or coupling the CMS toolbar.</li>
-                            <li><strong>System Folder Exclusion &amp; Clean Serialization:</strong> Sitemap parsing uses <code>isSystemFolderPath()</code> from <code>sitemap-generator.js</code> to exclude <code>_WOOSH_/</code> pages, and <code>serializer.js</code> resets transient runtime DOM inside <code>&lt;page-mesh-search&gt;</code> during static HTML exports (<code>Orig</code> unchecked).</li>
+                            <li><strong>Header &amp; Edit Integration:</strong> Embedded via <code>/assets/nav.html</code> (<code>⌘K</code> / <code>Ctrl+K</code> shortcut). <code>checkAdminStatus()</code> reads <code>woosh.editMode</code> (plus optional <code>admin-key</code>) to surface the <strong>Save Page Index JSON</strong> action.</li>
+                            <li><strong>Automated Index Sync:</strong> Hooks <code>woosh:after-save</code> and <code>woosh:after-publish</code> via <code>registerLifecycleHook()</code> to write <code>/indexes/...</code> through <code>saveFileSmart()</code>, excluding <code>_WOOSH_/</code> system paths and cleaning transient search DOM during exports.</li>
                         </ul>
 
                         <h4>Embed Snippet</h4>
-                        <p>
-                            On WOOSH pages, <code>&lt;page-mesh-search&gt;</code> is registered automatically by <code>/_WOOSH_/plugins/register.js</code> when you load <code>/_WOOSH_/woosh.js</code>. Drop the tag anywhere in your layout or navigation:
-                        </p>
-                        <pre><code>&lt;!-- Registered automatically via /_WOOSH_/woosh.js (or import PageMeshSearch.js directly) --&gt;
+                        <pre><code>&lt;!-- Loaded via /_WOOSH_/woosh.js (or import PageMeshSearch.js directly) --&gt;
 &lt;page-mesh-search
   sitemap="/sitemap.xml"
   index-folder="/indexes"

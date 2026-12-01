@@ -20,6 +20,8 @@ import "./site/PageTitle.js";
 import "./site/SvgIcon.js";
 import "./site/SlideShow.js";
 import "./site/SocialShareButtons.js";
+import "./site/PayPalButton.js";
+import "./site/StripeButton.js";
 import "./site/CopyableField.js";
 import "./site/FlashMsg.js";
 import "./site/DoubleTap.js";

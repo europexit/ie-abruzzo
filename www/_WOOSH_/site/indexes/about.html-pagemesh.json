@@ -4,12 +4,12 @@
   "title": "About - WOOSH CMS",
   "description": "Project overview, design philosophy, and AGPL-3.0-only licensing of WOOSH CMS.",
   "lang": "en",
-  "lastmod": "2026-11-30T13:43:04.131Z",
+  "lastmod": "2026-12-01T18:57:19.928Z",
   "sections": [
     {
       "id": "section-1",
       "heading": "About WOOSH CMS",
-      "text": "WOOSH CMS is built for webmasters who understand HTML5, CSS custom properties, and static hosting, and want browser-native editing tools without introducing a database, PHP/Node build pipeline, or proprietary content format. Every page remains standard HTML on disk. Global site settings live inside ",
+      "text": "WOOSH CMS gives webmasters who prefer hand-crafted HTML and static hosting a browser-native authoring layer without introducing a database, PHP/Node build pipeline, or proprietary content store. Because every page remains standard HTML on disk, sites remain portable across any static HTTP host and s",
       "anchor": "#main-content"
     }
   ],
@@ -41,11 +41,10 @@
       ]
     },
     "project": {
-      "tf": 2,
+      "tf": 1,
       "headings": [],
       "positions": [
-        2,
-        64
+        2
       ]
     },
     "overview": {
@@ -70,19 +69,17 @@
       ]
     },
     "agpl": {
-      "tf": 2,
+      "tf": 1,
       "headings": [],
       "positions": [
-        6,
-        76
+        6
       ]
     },
     "3.0": {
-      "tf": 2,
+      "tf": 1,
       "headings": [],
       "positions": [
-        7,
-        77
+        7
       ]
     },
     "licens": {
@@ -90,11 +87,11 @@
       "headings": [],
       "positions": [
         8,
-        68,
-        74
+        56,
+        62
       ]
     },
-    "built": {
+    "give": {
       "tf": 1,
       "headings": [],
       "positions": [
@@ -108,386 +105,284 @@
         16
       ]
     },
-    "understand": {
+    "prefer": {
       "tf": 1,
       "headings": [],
       "positions": [
         17
       ]
     },
-    "html5": {
+    "hand": {
       "tf": 1,
       "headings": [],
       "positions": [
         18
       ]
     },
-    "css": {
+    "craft": {
       "tf": 1,
       "headings": [],
       "positions": [
         19
       ]
     },
-    "custom": {
-      "tf": 1,
+    "html": {
+      "tf": 2,
       "headings": [],
       "positions": [
-        20
-      ]
-    },
-    "properti": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        21
+        20,
+        41
       ]
     },
     "static": {
-      "tf": 1,
+      "tf": 2,
       "headings": [],
       "positions": [
-        22
+        21,
+        47
       ]
     },
     "host": {
-      "tf": 1,
+      "tf": 2,
       "headings": [],
       "positions": [
-        23
-      ]
-    },
-    "want": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        24
+        22,
+        49
       ]
     },
     "browser": {
       "tf": 1,
       "headings": [],
       "positions": [
-        25
+        23
       ]
     },
     "nativ": {
       "tf": 1,
       "headings": [],
       "positions": [
+        24
+      ]
+    },
+    "author": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        25,
+        53
+      ]
+    },
+    "layer": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
         26
-      ]
-    },
-    "edit": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        27
-      ]
-    },
-    "tool": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        28
       ]
     },
     "without": {
       "tf": 1,
       "headings": [],
       "positions": [
-        29
+        27
       ]
     },
     "introduc": {
       "tf": 1,
       "headings": [],
       "positions": [
-        30
+        28
       ]
     },
     "databas": {
       "tf": 1,
       "headings": [],
       "positions": [
-        31
+        29
       ]
     },
     "php": {
       "tf": 1,
       "headings": [],
       "positions": [
-        32
+        30
       ]
     },
     "node": {
       "tf": 1,
       "headings": [],
       "positions": [
-        33
+        31
       ]
     },
     "build": {
       "tf": 1,
       "headings": [],
       "positions": [
-        34
+        32
       ]
     },
     "pipelin": {
       "tf": 1,
       "headings": [],
       "positions": [
-        35
+        33
       ]
     },
     "proprietari": {
       "tf": 1,
       "headings": [],
       "positions": [
-        36
+        34
       ]
     },
     "content": {
       "tf": 1,
       "headings": [],
       "positions": [
-        37
+        35
       ]
     },
-    "format": {
+    "store": {
       "tf": 1,
       "headings": [],
       "positions": [
-        38
+        36
       ]
     },
     "everi": {
       "tf": 1,
       "headings": [],
       "positions": [
-        39
+        37
       ]
     },
     "page": {
-      "tf": 2,
-      "headings": [],
-      "positions": [
-        40,
-        52
-      ]
-    },
-    "remain": {
       "tf": 1,
       "headings": [],
       "positions": [
-        41
+        38
+      ]
+    },
+    "remain": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        39,
+        44
       ]
     },
     "standard": {
       "tf": 1,
       "headings": [],
       "positions": [
-        42
-      ]
-    },
-    "html": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        43
+        40
       ]
     },
     "disk": {
       "tf": 1,
       "headings": [],
       "positions": [
-        44
-      ]
-    },
-    "global": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        45
+        42
       ]
     },
     "site": {
       "tf": 1,
       "headings": [],
       "positions": [
-        46
+        43
       ]
     },
-    "set": {
+    "portabl": {
       "tf": 1,
       "headings": [],
       "positions": [
-        47
+        45
       ]
     },
-    "live": {
+    "across": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        46
+      ]
+    },
+    "http": {
       "tf": 1,
       "headings": [],
       "positions": [
         48
       ]
     },
-    "insid": {
-      "tf": 2,
-      "headings": [],
-      "positions": [
-        49,
-        55
-      ]
-    },
-    "_woosh_": {
+    "stai": {
       "tf": 1,
       "headings": [],
       "positions": [
         50
       ]
     },
-    "sitemap.html": {
+    "readabl": {
       "tf": 1,
       "headings": [],
       "positions": [
         51
       ]
     },
-    "metadata": {
+    "even": {
       "tf": 1,
       "headings": [],
       "positions": [
-        53
+        52
       ]
     },
-    "stai": {
+    "tool": {
       "tf": 1,
       "headings": [],
       "positions": [
         54
       ]
     },
-    "file'": {
+    "remov": {
       "tf": 1,
       "headings": [],
       "positions": [
-        56
+        55
       ]
     },
-    "head": {
+    "third": {
       "tf": 1,
       "headings": [],
       "positions": [
         57
       ]
     },
-    "sitemap": {
+    "parti": {
       "tf": 1,
       "headings": [],
       "positions": [
         58
       ]
     },
-    "atom": {
+    "notic": {
       "tf": 1,
       "headings": [],
       "positions": [
         59
       ]
     },
-    "feed": {
+    "live": {
       "tf": 1,
       "headings": [],
       "positions": [
         60
       ]
     },
-    "regener": {
+    "term": {
       "tf": 1,
       "headings": [],
       "positions": [
         61
       ]
-    },
-    "automat": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        62
-      ]
-    },
-    "save": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        63
-      ]
-    },
-    "current": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        65
-      ]
-    },
-    "alpha": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        66
-      ]
-    },
-    "qualiti": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        67
-      ]
-    },
-    "strictli": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        69
-      ]
-    },
-    "gnu": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        70
-      ]
-    },
-    "affero": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        71
-      ]
-    },
-    "gener": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        72
-      ]
-    },
-    "public": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        73
-      ]
-    },
-    "v3.0": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        75
-      ]
     }
   },
-  "totalWords": 78
+  "totalWords": 63
 }
