@@ -57,6 +57,7 @@
 
                         <div id="woosh-success-msg" class="woosh-success" role="status" aria-live="polite"></div>
                         <div id="woosh-error-msg" class="woosh-error" role="alert"></div>
+                        <div id="woosh-warning-msg" class="woosh-warning-alert" role="alert" aria-live="polite"></div>
 
                         <!-- ═══ EDIT MODE TOGGLE ═══ -->
                         <div class="settings-panel">
@@ -130,6 +131,7 @@
                                     <div id="folder-status" class="status-text status-text--folder">
                                         Checking directory handle...
                                     </div>
+                                    <div id="folder-validation-warning" class="woosh-warning-alert" role="alert" aria-live="polite"></div>
                                     <div class="btn-row">
                                         <button type="button" class="config-btn primary config-btn--sm" id="btn-select-folder">
                                             <svg-icon src="../ionicons/svg/folder.svg" class="icon"></svg-icon>
@@ -424,7 +426,7 @@
             import { createNSStore } from "../lib/nsstore.js";
             import { loadSiteConfig, saveSiteConfig } from "../lib/siteConfigStore.js";
             import { reindexSitemapFromXml } from "../lib/sitemap-generator.js";
-            import { getStoredDirHandle, storeDirHandle, clearStoredDirHandle, verifyDirPermission } from "../lib/dirStore.js";
+            import { getStoredDirHandle, storeDirHandle, clearStoredDirHandle, verifyDirPermission, validateMasterDirectory } from "../lib/dirStore.js";
             import { writeFileToDir, downloadAsBlob } from "../lib/fileIO.js";
             import { generateRootServiceWorkerScript } from "../lib/swGenerator.js";
             import { formatStorageInfo, pruneHistory, clearAllHistory } from "./lib/historyStorage.js";
@@ -449,7 +451,9 @@
             const form = document.getElementById("woosh-config-form");
             const successMsg = document.getElementById("woosh-success-msg");
             const errorMsg = document.getElementById("woosh-error-msg");
+            const warningMsg = document.getElementById("woosh-warning-msg");
             const folderStatus = document.getElementById("folder-status");
+            const folderValidationWarning = document.getElementById("folder-validation-warning");
 
             const btnSelectFolder = document.getElementById("btn-select-folder");
             const btnDisconnectFolder = document.getElementById("btn-disconnect-folder");
@@ -458,6 +462,8 @@
             const baseUrlInput = document.getElementById("config-baseUrl");
 
             let isDomainUserModified = false;
+            let loadedSiteConfig = null;
+            let warningTimeoutId = null;
 
             // Live derivation of domain from base URL
             baseUrlInput.addEventListener("input", () => {
@@ -489,26 +495,74 @@
                 setTimeout(() => errorMsg.classList.remove("visible"), 5000);
             }
 
+            function showWarning(msg) {
+                if (!warningMsg) return;
+                if (warningTimeoutId) clearTimeout(warningTimeoutId);
+                if (!msg) {
+                    warningMsg.textContent = "";
+                    warningMsg.classList.remove("visible");
+                    return;
+                }
+                warningMsg.textContent = msg;
+                warningMsg.classList.add("visible");
+                warningTimeoutId = setTimeout(() => {
+                    warningMsg.classList.remove("visible");
+                    warningTimeoutId = null;
+                }, 9000);
+            }
+
+            function renderFolderValidationWarning(validation, dirName = "") {
+                if (!folderValidationWarning) return;
+                if (!validation || validation.ok || !Array.isArray(validation.warnings) || validation.warnings.length === 0) {
+                    folderValidationWarning.innerHTML = "";
+                    folderValidationWarning.classList.remove("visible");
+                    return;
+                }
+                const itemsHtml = validation.warnings
+                    .map((msg) => `<li>${escapeHtml(msg)}</li>`)
+                    .join("");
+                folderValidationWarning.innerHTML = `
+                    <div class="woosh-warning-alert-title">
+                        <strong>Directory check warning for &ldquo;${escapeHtml(dirName)}&rdquo;:</strong>
+                        This may not be the right directory.
+                    </div>
+                    <ul class="woosh-warning-alert-list">${itemsHtml}</ul>
+                `;
+                folderValidationWarning.classList.add("visible");
+            }
+
             // ── Directory Handle Management ──
             async function updateFolderStatus() {
                 if (!("showDirectoryPicker" in window)) {
                     folderStatus.innerHTML = "<span class='folder-status--error'>Unsupported in this browser: Directory Picker API is unavailable.</span>";
                     btnDisconnectFolder.classList.remove("visible");
-                    return;
+                    renderFolderValidationWarning(null);
+                    return null;
                 }
                 const handle = await getStoredDirHandle();
                 if (!handle) {
                     folderStatus.innerHTML = "<span class='folder-status--error'>No local site directory connected.</span>";
                     btnDisconnectFolder.classList.remove("visible");
-                    return;
+                    renderFolderValidationWarning(null);
+                    return null;
                 }
                 const permitted = await verifyDirPermission(handle, true);
                 if (permitted) {
-                    folderStatus.innerHTML = `<span class='folder-status--connected'>Connected to directory: <b>${escapeHtml(handle.name)}</b> (Read/Write access active)</span>`;
+                    const activeConfig = loadedSiteConfig || (await loadSiteConfig().catch(() => null));
+                    const validation = await validateMasterDirectory(handle, { config: activeConfig });
+                    renderFolderValidationWarning(validation, handle.name);
+                    if (validation.ok) {
+                        folderStatus.innerHTML = `<span class='folder-status--connected'>Connected to directory: <b>${escapeHtml(handle.name)}</b> (Read/Write access active)</span>`;
+                    } else {
+                        folderStatus.innerHTML = `<span class='folder-status--warning'>Connected to directory: <b>${escapeHtml(handle.name)}</b> (Read/Write access active &mdash; check warning below)</span>`;
+                    }
                     btnDisconnectFolder.classList.add("visible");
+                    return validation;
                 } else {
                     folderStatus.innerHTML = `<span class='folder-status--warning'>Directory <b>${escapeHtml(handle.name)}</b> is saved, but permission is required. Click below to grant access.</span>`;
                     btnDisconnectFolder.classList.add("visible");
+                    renderFolderValidationWarning(null);
+                    return null;
                 }
             }
 
@@ -520,8 +574,15 @@
                     }
                     const handle = await window.showDirectoryPicker({ mode: "readwrite" });
                     await storeDirHandle(handle);
-                    await updateFolderStatus();
-                    showSuccess(`Directory "${handle.name}" connected.`);
+                    const validation = await updateFolderStatus();
+                    if (validation && !validation.ok) {
+                        showWarning(
+                            `Warning: "${handle.name}" was connected, but ${validation.warnings.join(" ")}`
+                        );
+                    } else {
+                        showWarning("");
+                        showSuccess(`Directory "${handle.name}" connected.`);
+                    }
                 } catch (err) {
                     if (err.name !== "AbortError") {
                         showError("Directory selection failed: " + err.message);
@@ -531,6 +592,7 @@
 
             btnDisconnectFolder.addEventListener("click", async () => {
                 await clearStoredDirHandle();
+                showWarning("");
                 await updateFolderStatus();
                 showSuccess("Local directory disconnected.");
             });
@@ -638,6 +700,7 @@
             async function loadConfig() {
                 try {
                     const configData = await loadSiteConfig();
+                    loadedSiteConfig = configData || null;
                     if (configData) {
                         document.getElementById("config-title").value = configData.name?.title || "My Website";
                         document.getElementById("config-desc").value = configData.name?.description || "";
@@ -743,6 +806,7 @@
                     const result = await saveSiteConfig(data);
                     if (result.aborted) return;
                     await loadConfig();
+                    await updateFolderStatus();
                     showSuccess("Configuration saved successfully.");
                 } catch (err) {
                     showError("Failed to save configuration: " + err.message);
@@ -1093,8 +1157,7 @@
             });
 
             // Init
-            loadConfig();
-            updateFolderStatus();
+            loadConfig().then(() => updateFolderStatus());
             refreshStorageInfo();
             renderPersistPanel();
 

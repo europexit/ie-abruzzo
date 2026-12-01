@@ -97,3 +97,134 @@ export async function verifyDirPermission(handle, readWrite = true) {
   }
   return false;
 }
+
+/**
+ * Normalizes a relative path inside a directory handle (strips leading/trailing slashes).
+ * @param {string} rawPath
+ * @returns {string}
+ */
+function normalizeRelPath(rawPath) {
+  return String(rawPath || "")
+    .trim()
+    .replace(/^\/+/, "")
+    .replace(/\/+$/, "");
+}
+
+/**
+ * Checks whether a file exists at a relative path under a directory handle.
+ * @param {FileSystemDirectoryHandle} dirHandle
+ * @param {string} relPath
+ * @returns {Promise<boolean>}
+ */
+async function hasFileAtPath(dirHandle, relPath) {
+  const clean = normalizeRelPath(relPath);
+  if (!dirHandle || !clean) return false;
+  const parts = clean.split("/").filter(Boolean);
+  if (parts.length === 0) return false;
+
+  try {
+    let current = dirHandle;
+    for (let i = 0; i < parts.length - 1; i++) {
+      current = await current.getDirectoryHandle(parts[i], { create: false });
+    }
+    await current.getFileHandle(parts[parts.length - 1], { create: false });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Checks whether a subdirectory contains any HTML page (checking preferred filenames first).
+ * @param {FileSystemDirectoryHandle} dirHandle
+ * @param {string} subdirPath
+ * @param {string[]} [preferredFiles=[]]
+ * @returns {Promise<boolean>}
+ */
+async function hasPageInSubdir(dirHandle, subdirPath, preferredFiles = []) {
+  const cleanSubdir = normalizeRelPath(subdirPath);
+  if (!dirHandle || !cleanSubdir) return false;
+
+  for (const file of preferredFiles) {
+    if (await hasFileAtPath(dirHandle, `${cleanSubdir}/${file}`)) {
+      return true;
+    }
+  }
+
+  try {
+    let current = dirHandle;
+    for (const part of cleanSubdir.split("/").filter(Boolean)) {
+      current = await current.getDirectoryHandle(part, { create: false });
+    }
+    if (typeof current.values === "function") {
+      for await (const entry of current.values()) {
+        if (entry.kind === "file" && /\.html?$/i.test(entry.name)) {
+          return true;
+        }
+      }
+    }
+  } catch {
+    return false;
+  }
+
+  return false;
+}
+
+/**
+ * Checks that a connected File System Access API local master directory contains
+ * the configured `sitemap.html` file and a page inside the `CMS` or `site`
+ * subdirectory of the configured system folder (default `_WOOSH_`).
+ *
+ * @param {FileSystemDirectoryHandle} dirHandle - Connected root directory handle.
+ * @param {Object} [options={}]
+ * @param {Object|null} [options.config=null] - Loaded WOOSH site config.
+ * @param {string} [options.systemFolder] - Override system folder name (default `_WOOSH_`).
+ * @param {string} [options.sitemapHtmlPath] - Override HTML sitemap path (default `<systemFolder>/sitemap.html`).
+ * @returns {Promise<{
+ *   ok: boolean,
+ *   warnings: string[],
+ *   checks: {
+ *     sitemapHtml: { path: string, exists: boolean },
+ *     cmsOrSitePage: { systemFolder: string, hasCmsPage: boolean, hasSitePage: boolean, exists: boolean }
+ *   }
+ * }>}
+ */
+export async function validateMasterDirectory(dirHandle, options = {}) {
+  const cfg = options.config || null;
+  const systemFolder =
+    normalizeRelPath(options.systemFolder || cfg?.systemFolder || "_WOOSH_") || "_WOOSH_";
+  const sitemapHtmlPath =
+    normalizeRelPath(options.sitemapHtmlPath || cfg?.sitemap?.path || `${systemFolder}/sitemap.html`) ||
+    `${systemFolder}/sitemap.html`;
+
+  const [hasSitemapHtml, hasCmsPage, hasSitePage] = await Promise.all([
+    hasFileAtPath(dirHandle, sitemapHtmlPath),
+    hasPageInSubdir(dirHandle, `${systemFolder}/CMS`, ["config.html"]),
+    hasPageInSubdir(dirHandle, `${systemFolder}/site`, ["index.html"]),
+  ]);
+
+  const hasCmsOrSitePage = hasCmsPage || hasSitePage;
+  const warnings = [];
+
+  if (!hasSitemapHtml) {
+    warnings.push(`Could not find "${sitemapHtmlPath}".`);
+  }
+  if (!hasCmsOrSitePage) {
+    warnings.push(`Could not find a page in "${systemFolder}/CMS/" or "${systemFolder}/site/".`);
+  }
+
+  return {
+    ok: hasSitemapHtml && hasCmsOrSitePage,
+    warnings,
+    checks: {
+      sitemapHtml: { path: sitemapHtmlPath, exists: hasSitemapHtml },
+      cmsOrSitePage: {
+        systemFolder,
+        hasCmsPage,
+        hasSitePage,
+        exists: hasCmsOrSitePage,
+      },
+    },
+  };
+}
+

@@ -489,6 +489,22 @@ svg .ionicon-stroke-width {
     display: block;
 }
 
+.woosh-warning-alert-title {
+    margin-bottom: 0.4rem;
+    line-height: 1.4;
+}
+
+.woosh-warning-alert-list {
+    margin: 0.35rem 0 0;
+    padding-left: 1.25rem;
+    font-weight: 400;
+    line-height: 1.45;
+}
+
+.woosh-warning-alert-list li + li {
+    margin-top: 0.25rem;
+}
+
 .persist-subbox {
     margin-top: 1rem;
     padding-top: 1rem;
