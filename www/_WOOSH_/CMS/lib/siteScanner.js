@@ -10,12 +10,13 @@ import { getStoredDirHandle, verifyDirPermission } from "../../lib/dirStore.js";
 import { resolvePath } from "../../lib/fileIO.js";
 import { createNSStore } from "../../lib/async-nsstore.js";
 import { isRuntimeHeadArtifact } from "./syncMetadata.js";
-import { getSitemapSequence } from "../../lib/sitemap-generator.js";
-import { getPendingChanges } from "../../lib/persistStore.js";
+import { getSitemapSequence, parseSitemapEntries } from "../../lib/sitemap-generator.js";
+import { getPendingChanges, readLocalPersistedText } from "../../lib/persistStore.js";
 import {
   IGNORED_DIR_NAMES,
   isTextEditablePath,
   sanitizeSitePath,
+  resolveSameSiteLink,
   filterEditableSiteFiles,
 } from "./sourceStudioCore.js";
 
@@ -394,12 +395,12 @@ export async function gatherSiteHeadSnapshots({ forceRescan = false, maxFetch = 
   const candidatePaths = new Set(["/index.html"]);
   try {
     const seq = await getSitemapSequence();
-    if (Array.isArray(seq)) {
-      seq.forEach((p) => {
-        const norm = normalizeInternalPagePath(p);
-        if (norm) candidatePaths.add(norm);
-      });
-    }
+    const activeEntries = Array.isArray(seq) ? seq : (seq?.active || []);
+    activeEntries.forEach((entry) => {
+      const rawLoc = typeof entry === "string" ? entry : entry?.loc;
+      const norm = normalizeInternalPagePath(rawLoc);
+      if (norm) candidatePaths.add(norm);
+    });
   } catch {}
 
   if (typeof document !== "undefined") {
@@ -545,13 +546,19 @@ export async function listEditableSiteFiles({
   }
 
   try {
-    const seq = await getSitemapSequence();
-    if (Array.isArray(seq)) {
-      seq.forEach((p) => {
-        const clean = sanitizeSitePath(p, "/");
-        if (clean.ok) discovered.add(clean.path);
-      });
+    let activeEntries = [];
+    const persistedSitemap = await readLocalPersistedText("/_WOOSH_/sitemap.html").catch(() => null);
+    if (typeof persistedSitemap === "string" && persistedSitemap.trim()) {
+      activeEntries = parseSitemapEntries(persistedSitemap).active || [];
+    } else {
+      const seq = await getSitemapSequence();
+      activeEntries = Array.isArray(seq) ? seq : (seq?.active || []);
     }
+    activeEntries.forEach((entry) => {
+      const rawLoc = typeof entry === "string" ? entry : entry?.loc;
+      const clean = sanitizeSitePath(rawLoc, "/");
+      if (clean.ok) discovered.add(clean.path);
+    });
   } catch {}
 
   try {
@@ -579,14 +586,18 @@ export async function listEditableSiteFiles({
     if (clean.ok) discovered.add(clean.path);
   }
 
-  // 4. Live document stylesheet & nav links
+  // 4. Live document stylesheet, script, rel="up", and same-site page links
   if (typeof document !== "undefined") {
-    document.querySelectorAll('link[rel="stylesheet"][href], script[src]').forEach((el) => {
-      if (el.hasAttribute("data-woosh-artifact")) return;
-      const attr = el.getAttribute("href") || el.getAttribute("src");
-      const clean = sanitizeSitePath(attr, window.location.pathname);
-      if (clean.ok) discovered.add(clean.path);
-    });
+    document
+      .querySelectorAll('link[rel="stylesheet"][href], link[rel="up"][href], script[src], a[href]')
+      .forEach((el) => {
+        if (el.hasAttribute("data-woosh-artifact") || el.closest("[data-woosh-artifact]")) return;
+        const attr = el.getAttribute("href") || el.getAttribute("src");
+        const resolved = resolveSameSiteLink(attr, window.location.pathname);
+        if (resolved.ok && isTextEditablePath(resolved.path)) {
+          discovered.add(resolved.path);
+        }
+      });
   }
 
   return {

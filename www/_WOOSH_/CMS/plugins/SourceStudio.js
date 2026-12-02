@@ -32,6 +32,12 @@ import {
   validateBodyMarkup,
   computeCodeEditorStats,
   categorizeSiteFilePath,
+  normalizeSitePagePath,
+  getParentFolderPath,
+  resolveSameSiteLink,
+  discoverRelUpFromHtml,
+  listFilesInSameFolder,
+  resolveChildPagesFromSitemap,
 } from "../lib/sourceStudioCore.js";
 import {
   getCleanHTML,
@@ -39,7 +45,8 @@ import {
   setBodySourceOverride,
   getBodySourceOverride,
 } from "../lib/serializer.js";
-import { listEditableSiteFiles } from "../lib/siteScanner.js";
+import { listEditableSiteFiles, getSiteCache } from "../lib/siteScanner.js";
+import { parseSitemapEntries } from "../../lib/sitemap-generator.js";
 import { saveFileSmart, readFileFromDir } from "../../lib/fileIO.js";
 import { readLocalPersistedText } from "../../lib/persistStore.js";
 import { getStoredDirHandle, verifyDirPermission } from "../../lib/dirStore.js";
@@ -76,6 +83,11 @@ export class SourceStudio extends HTMLElement {
     this._discoveredInlineStyles = [];
     this._discoveredFragments = [];
     this._discoveredSiteFiles = [];
+    this._discoveredFolderFiles = [];
+    this._currentRelUpParent = null;
+    this._discoveredChildPages = [];
+    this._relUpLookupCache = new Map();
+    this._pendingVisitUrl = null;
     this._filesFromDir = false;
     this._fileSearchQuery = "";
     this._wordWrap = false;
@@ -340,14 +352,24 @@ export class SourceStudio extends HTMLElement {
           text-transform: uppercase;
           letter-spacing: 0.06em;
           color: var(--text-alt);
-          padding: 8px 6px 4px;
+          padding: 10px 6px 4px;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        .wss-res-row {
+          display: flex;
+          align-items: stretch;
+          gap: 4px;
+          width: 100%;
         }
         .wss-res-item {
           display: flex;
           align-items: center;
           justify-content: space-between;
           gap: 6px;
-          padding: 7px 9px;
+          min-height: 36px;
+          padding: 6px 8px;
           border-radius: 7px;
           border: 1px solid transparent;
           background: transparent;
@@ -356,8 +378,10 @@ export class SourceStudio extends HTMLElement {
           font-size: 0.78rem;
           text-align: left;
           cursor: pointer;
-          width: 100%;
+          flex: 1;
+          min-width: 0;
           box-sizing: border-box;
+          transition: background 150ms ease, border-color 150ms ease;
         }
         .wss-res-item:hover {
           background: var(--background-alt);
@@ -366,7 +390,6 @@ export class SourceStudio extends HTMLElement {
         .wss-res-item.active {
           background: var(--background-alt);
           border-color: var(--accent);
-          box-shadow: inset 3px 0 0 var(--accent);
           font-weight: 700;
         }
         .wss-res-name {
@@ -378,11 +401,53 @@ export class SourceStudio extends HTMLElement {
         }
         .wss-res-meta {
           font-size: 0.68rem;
-          padding: 1px 5px;
-          border-radius: 4px;
-          border: 1px solid var(--border);
           color: var(--text-alt);
+          opacity: 0.85;
+          font-variant-numeric: tabular-nums;
+          white-space: nowrap;
           flex-shrink: 0;
+        }
+        .wss-visit-btn {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          min-height: 36px;
+          padding: 0 9px;
+          border-radius: 7px;
+          border: 1px solid var(--border);
+          background: transparent;
+          color: var(--text-alt);
+          font-family: var(--font-ui);
+          font-size: 0.72rem;
+          font-weight: 600;
+          white-space: nowrap;
+          flex-shrink: 0;
+          cursor: pointer;
+          transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
+        }
+        .wss-visit-btn:hover {
+          background: var(--background-alt);
+          border-color: var(--accent);
+          color: var(--accent);
+        }
+        .wss-empty-note {
+          padding: 5px 8px 8px;
+          font-size: 0.75rem;
+          color: var(--text-alt);
+          opacity: 0.85;
+        }
+        .wss-visit-confirm {
+          padding: 8px 10px;
+          border-bottom: 1px solid var(--border);
+          background: rgba(245, 158, 11, 0.12);
+          color: var(--text-main);
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+          font-size: 0.75rem;
+        }
+        .wss-visit-confirm[hidden] {
+          display: none;
         }
         .wss-res-dirty {
           width: 7px;
@@ -541,7 +606,7 @@ export class SourceStudio extends HTMLElement {
           <div class="wss-workspace">
             <aside class="wss-sidebar">
               <div class="wss-sidebar-top">
-                <input type="text" id="wss-filter-input" placeholder="Filter resources..." aria-label="Filter resources" />
+                <input type="text" id="wss-filter-input" placeholder="Filter or search site..." aria-label="Filter or search site files" />
                 <div style="display: flex; gap: 6px;">
                   <button type="button" class="woosh-btn wss-tool-btn" id="wss-refresh-btn" style="flex: 1;">Rescan</button>
                   <button type="button" class="woosh-btn wss-tool-btn" id="wss-new-file-toggle" style="flex: 1;">+ New File</button>
@@ -553,6 +618,14 @@ export class SourceStudio extends HTMLElement {
                 <div style="display: flex; gap: 6px; justify-content: flex-end;">
                   <button type="button" class="woosh-btn wss-tool-btn" id="wss-new-file-cancel">Cancel</button>
                   <button type="button" class="woosh-btn active wss-tool-btn" id="wss-new-file-create">Create</button>
+                </div>
+              </div>
+
+              <div class="wss-visit-confirm" id="wss-visit-confirm" hidden>
+                <span id="wss-visit-confirm-text">Unsaved edits will be lost if you navigate.</span>
+                <div style="display: flex; gap: 6px; justify-content: flex-end;">
+                  <button type="button" class="woosh-btn wss-tool-btn" id="wss-visit-cancel">Cancel</button>
+                  <button type="button" class="woosh-btn active wss-tool-btn" id="wss-visit-proceed">Leave &amp; Visit</button>
                 </div>
               </div>
 
@@ -645,6 +718,7 @@ export class SourceStudio extends HTMLElement {
     });
 
     id("wss-refresh-btn")?.addEventListener("click", async () => {
+      this._relUpLookupCache.clear();
       await this._discoverResources();
       this._renderSidebarList();
       this._renderInlineTriggers();
@@ -657,7 +731,15 @@ export class SourceStudio extends HTMLElement {
       const isHidden = box.hasAttribute("hidden");
       if (isHidden) {
         box.removeAttribute("hidden");
-        id("wss-new-file-path")?.focus();
+        const pathInput = id("wss-new-file-path");
+        if (pathInput) {
+          const folder = getParentFolderPath(location.pathname);
+          pathInput.placeholder = `${folder}custom.html`;
+          if (!pathInput.value.trim()) {
+            pathInput.value = folder;
+          }
+          pathInput.focus();
+        }
       } else {
         box.setAttribute("hidden", "");
       }
@@ -669,6 +751,21 @@ export class SourceStudio extends HTMLElement {
 
     id("wss-new-file-create")?.addEventListener("click", () => {
       this._createNewTextFile();
+    });
+
+    id("wss-visit-cancel")?.addEventListener("click", () => {
+      this._pendingVisitUrl = null;
+      id("wss-visit-confirm")?.setAttribute("hidden", "");
+    });
+
+    id("wss-visit-proceed")?.addEventListener("click", () => {
+      const targetUrl = this._pendingVisitUrl;
+      this._pendingVisitUrl = null;
+      id("wss-visit-confirm")?.setAttribute("hidden", "");
+      if (targetUrl) {
+        this.close();
+        window.location.href = targetUrl;
+      }
     });
 
     id("wss-wrap-btn")?.addEventListener("click", () => {
@@ -914,9 +1011,37 @@ export class SourceStudio extends HTMLElement {
     return { content: text, origin: "network" };
   }
 
+  async _loadSitemapEntries() {
+    try {
+      const { content } = await this._loadTextFile("/_WOOSH_/sitemap.html");
+      const parsed = parseSitemapEntries(content);
+      return Array.isArray(parsed?.active) ? parsed.active : [];
+    } catch {
+      return [];
+    }
+  }
+
+  async _resolvePageRelUp(pagePath) {
+    const norm = normalizeSitePagePath(pagePath);
+    if (this._relUpLookupCache.has(norm)) {
+      return this._relUpLookupCache.get(norm);
+    }
+    try {
+      const { content } = await this._loadTextFile(norm);
+      const found = discoverRelUpFromHtml(content, norm);
+      const upPath = found?.resolvedPath || null;
+      this._relUpLookupCache.set(norm, upPath);
+      return upPath;
+    } catch {
+      this._relUpLookupCache.set(norm, null);
+      return null;
+    }
+  }
+
   async _discoverResources() {
     const baselineHtml = await this._fetchPageBaselineHtml();
     const pagePath = location.pathname;
+    const currentNorm = normalizeSitePagePath(pagePath);
 
     // 1. Discover <link rel="stylesheet"> & inline <style>
     const styles = discoverStylesheetsFromHtml(baselineHtml, pagePath);
@@ -968,10 +1093,102 @@ export class SourceStudio extends HTMLElement {
     }
     this._discoveredFragments = Array.from(fragMap.values());
 
-    // 3. Discover all editable site text files
+    // 3. Resolve current page's rel="up" parent
+    let relUpInfo = null;
+    const liveUpEl = Array.from(document.head?.querySelectorAll('link[rel~="up"][href]') || []).find(
+      (el) => !el.hasAttribute("data-woosh-artifact")
+    );
+    if (liveUpEl) {
+      const rawHref = liveUpEl.getAttribute("href") || "";
+      const resolved = resolveSameSiteLink(rawHref, currentNorm);
+      if (resolved.ok && resolved.path !== currentNorm) {
+        relUpInfo = {
+          href: rawHref,
+          resolvedPath: resolved.path,
+          title: (liveUpEl.getAttribute("title") || "").trim(),
+        };
+      }
+    } else {
+      relUpInfo = discoverRelUpFromHtml(baselineHtml, currentNorm);
+    }
+
+    // 4. Load sitemap.html entries and inspect rel="up" back-links for child resolution
+    const sitemapEntries = await this._loadSitemapEntries();
+    const titleByPath = new Map();
+    for (const entry of sitemapEntries) {
+      const resolved = resolveSameSiteLink(entry.loc, "/");
+      if (resolved.ok) {
+        titleByPath.set(
+          normalizeSitePagePath(resolved.path),
+          String(entry.title || "").trim()
+        );
+      }
+    }
+
+    if (relUpInfo) {
+      const parentTitle =
+        relUpInfo.title ||
+        titleByPath.get(relUpInfo.resolvedPath) ||
+        relUpInfo.resolvedPath.split("/").pop() ||
+        relUpInfo.resolvedPath;
+      this._currentRelUpParent = {
+        path: relUpInfo.resolvedPath,
+        label: parentTitle,
+        rawHref: relUpInfo.href,
+      };
+    } else {
+      this._currentRelUpParent = null;
+    }
+
+    const pageRelUpMap = new Map();
+    pageRelUpMap.set(currentNorm, this._currentRelUpParent?.path || null);
+
+    try {
+      const siteCache = await getSiteCache();
+      if (siteCache?.pages) {
+        for (const [rawPagePath, info] of Object.entries(siteCache.pages)) {
+          if (!info) continue;
+          const normPage = normalizeSitePagePath(rawPagePath);
+          if (normPage === currentNorm) continue;
+          if (info.up) {
+            const upRes = resolveSameSiteLink(info.up, normPage);
+            if (upRes.ok) pageRelUpMap.set(normPage, upRes.path);
+          }
+        }
+      }
+    } catch {}
+
+    const toInspect = [];
+    for (const entry of sitemapEntries) {
+      const resolved = resolveSameSiteLink(entry.loc, "/");
+      if (!resolved.ok) continue;
+      const candNorm = normalizeSitePagePath(resolved.path);
+      if (candNorm === currentNorm || pageRelUpMap.has(candNorm)) continue;
+      toInspect.push(candNorm);
+      if (toInspect.length >= 24) break;
+    }
+
+    if (toInspect.length > 0) {
+      await Promise.allSettled(
+        toInspect.map(async (candNorm) => {
+          const upPath = await this._resolvePageRelUp(candNorm);
+          pageRelUpMap.set(candNorm, upPath);
+        })
+      );
+    }
+
+    this._discoveredChildPages = resolveChildPagesFromSitemap({
+      currentPath: currentNorm,
+      sitemapEntries,
+      pageRelUpMap,
+    });
+
+    // 5. Discover all editable site text files & scope current folder files
     const additional = [
       ...cssList.map((c) => c.path),
       ...this._discoveredFragments.map((f) => f.resolvedPath),
+      ...(this._currentRelUpParent ? [this._currentRelUpParent.path] : []),
+      ...this._discoveredChildPages.map((c) => c.path),
     ];
     const siteScan = await listEditableSiteFiles({
       additionalPaths: additional,
@@ -979,12 +1196,34 @@ export class SourceStudio extends HTMLElement {
     });
     this._discoveredSiteFiles = siteScan.files;
     this._filesFromDir = siteScan.fromDirectory;
+    this._discoveredFolderFiles = listFilesInSameFolder(this._discoveredSiteFiles, currentNorm);
   }
 
   _renderTabs() {
     this.shadowRoot.querySelectorAll("[data-tab]").forEach((btn) => {
       btn.classList.toggle("active", btn.getAttribute("data-tab") === this._activeTab);
     });
+  }
+
+  _navigateToPage(targetPath) {
+    const clean = resolveSameSiteLink(targetPath, location.pathname);
+    const dest = clean.ok ? clean.path : targetPath;
+    if (!dest) return;
+
+    const hasDirty = Array.from(this._buffers.values()).some((b) => b.dirty);
+    if (hasDirty) {
+      this._pendingVisitUrl = dest;
+      const confirmBox = this._id("wss-visit-confirm");
+      const textEl = this._id("wss-visit-confirm-text");
+      if (textEl) {
+        textEl.textContent = `Unsaved edits exist. Leave current page and visit ${dest}?`;
+      }
+      confirmBox?.removeAttribute("hidden");
+      return;
+    }
+
+    this.close();
+    window.location.href = dest;
   }
 
   _renderSidebarList() {
@@ -996,11 +1235,11 @@ export class SourceStudio extends HTMLElement {
     const isDirty = (key) => Boolean(this._buffers.get(key)?.dirty);
     const isActive = (key) => this._selectedResource?.key === key;
 
-    const renderItem = ({ kind, key, path, label, badge, inlineIndex }) => {
+    const renderItem = ({ kind, key, path, label, badge, inlineIndex, visitPath = null }) => {
       const dirtyDot = isDirty(key) ? '<span class="wss-res-dirty" title="Unsaved edits"></span>' : "";
       const activeCls = isActive(key) ? " active" : "";
       const extraAttr = typeof inlineIndex === "number" ? `data-inline-idx="${inlineIndex}"` : "";
-      return `
+      const btnHtml = `
         <button type="button" class="wss-res-item${activeCls}"
           data-res-kind="${escapeHtml(kind)}"
           data-res-key="${escapeHtml(key)}"
@@ -1011,6 +1250,13 @@ export class SourceStudio extends HTMLElement {
           ${dirtyDot}
           <span class="wss-res-meta">${escapeHtml(badge)}</span>
         </button>
+      `;
+      if (!visitPath) return btnHtml;
+      return `
+        <div class="wss-res-row">
+          ${btnHtml}
+          <button type="button" class="wss-visit-btn" data-visit-path="${escapeHtml(visitPath)}" title="Navigate browser to ${escapeHtml(visitPath)}">Visit</button>
+        </div>
       `;
     };
 
@@ -1047,7 +1293,7 @@ export class SourceStudio extends HTMLElement {
       chunks.push('<div class="wss-group-label">Linked &amp; @import Stylesheets</div>');
       const cssItems = this._discoveredCss.filter((c) => matches(c.path));
       if (cssItems.length === 0) {
-        chunks.push('<div style="padding:8px;font-size:0.78rem;color:var(--text-alt);">No stylesheets found on this page.</div>');
+        chunks.push('<div class="wss-empty-note">No stylesheets found on this page.</div>');
       } else {
         cssItems.forEach((c) => {
           chunks.push(
@@ -1082,7 +1328,7 @@ export class SourceStudio extends HTMLElement {
       chunks.push('<div class="wss-group-label">Page &lt;include-html&gt; Partials</div>');
       const frags = this._discoveredFragments.filter((f) => matches(f.resolvedPath));
       if (frags.length === 0) {
-        chunks.push('<div style="padding:8px;font-size:0.78rem;color:var(--text-alt);">No &lt;include-html&gt; fragments on this page.</div>');
+        chunks.push('<div class="wss-empty-note">No &lt;include-html&gt; fragments on this page.</div>');
       } else {
         frags.forEach((f) => {
           chunks.push(
@@ -1091,7 +1337,7 @@ export class SourceStudio extends HTMLElement {
               key: `fragment:${f.resolvedPath}`,
               path: f.resolvedPath,
               label: f.resolvedPath.split("/").pop() || f.resolvedPath,
-              badge: f.shadow ? `FRAG (${f.shadow})` : "FRAG",
+              badge: f.shadow ? `FRAG · ${f.shadow}` : "FRAG",
             })
           );
         });
@@ -1117,15 +1363,11 @@ export class SourceStudio extends HTMLElement {
           );
         });
       }
-    } else {
-      chunks.push(
-        `<div class="wss-group-label">${
-          this._filesFromDir ? "Site Directory Text Files" : "Discovered Site Text Files"
-        }</div>`
-      );
+    } else if (query) {
       const filtered = this._discoveredSiteFiles.filter((f) => matches(f.path));
+      chunks.push(`<div class="wss-group-label">Site-Wide Search Results (${filtered.length})</div>`);
       if (filtered.length === 0) {
-        chunks.push('<div style="padding:8px;font-size:0.78rem;color:var(--text-alt);">No matching text files. Use + New File to create one.</div>');
+        chunks.push('<div class="wss-empty-note">No matching site files. Use + New File to create one.</div>');
       } else {
         filtered.forEach((f) => {
           const kind =
@@ -1145,6 +1387,71 @@ export class SourceStudio extends HTMLElement {
           );
         });
       }
+    } else {
+      const currentNorm = normalizeSitePagePath(location.pathname);
+      const currentFolder = getParentFolderPath(currentNorm);
+
+      // 1. Parent Page (rel="up")
+      chunks.push('<div class="wss-group-label">Parent Page (rel="up")</div>');
+      if (this._currentRelUpParent) {
+        const up = this._currentRelUpParent;
+        chunks.push(
+          renderItem({
+            kind: "site-file",
+            key: `file:${up.path}`,
+            path: up.path,
+            label: up.label,
+            badge: "UP",
+            visitPath: up.path,
+          })
+        );
+      } else {
+        chunks.push('<div class="wss-empty-note">No parent link (rel="up") on this page.</div>');
+      }
+
+      // 2. Files in Current Folder
+      chunks.push(`<div class="wss-group-label" title="${escapeHtml(currentFolder)}">Folder: ${escapeHtml(currentFolder)}</div>`);
+      if (this._discoveredFolderFiles.length === 0) {
+        chunks.push('<div class="wss-empty-note">No editable files discovered in this folder.</div>');
+      } else {
+        this._discoveredFolderFiles.forEach((f) => {
+          const kind =
+            f.category === "stylesheet"
+              ? "css"
+              : f.category === "fragment"
+                ? "fragment"
+                : "site-file";
+          const displayLabel = f.path === currentNorm ? `${f.name} (current)` : f.name;
+          chunks.push(
+            renderItem({
+              kind,
+              key: `file:${f.path}`,
+              path: f.path,
+              label: displayLabel,
+              badge: f.path.split(".").pop()?.toUpperCase() || "TXT",
+            })
+          );
+        });
+      }
+
+      // 3. Child Pages (sitemap.html)
+      chunks.push('<div class="wss-group-label">Child Pages (sitemap.html)</div>');
+      if (this._discoveredChildPages.length === 0) {
+        chunks.push('<div class="wss-empty-note">No child pages found in sitemap.html.</div>');
+      } else {
+        this._discoveredChildPages.forEach((child) => {
+          chunks.push(
+            renderItem({
+              kind: "site-file",
+              key: `file:${child.path}`,
+              path: child.path,
+              label: child.title,
+              badge: child.matchReason === "rel-up" ? "UP" : "SUB",
+              visitPath: child.path,
+            })
+          );
+        });
+      }
     }
 
     listEl.innerHTML = chunks.join("");
@@ -1158,6 +1465,13 @@ export class SourceStudio extends HTMLElement {
           label: btn.getAttribute("data-res-label"),
           inlineIndex: inlineRaw !== null ? Number(inlineRaw) : undefined,
         });
+      });
+    });
+
+    listEl.querySelectorAll("[data-visit-path]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        this._navigateToPage(btn.getAttribute("data-visit-path"));
       });
     });
   }
@@ -1205,6 +1519,47 @@ export class SourceStudio extends HTMLElement {
       });
       return;
     }
+
+    const currentNorm = normalizeSitePagePath(location.pathname);
+    const currentInFolder = this._discoveredFolderFiles.find((f) => f.path === currentNorm);
+    const preferredFolderFile = currentInFolder || this._discoveredFolderFiles[0];
+    if (preferredFolderFile) {
+      const kind =
+        preferredFolderFile.category === "stylesheet"
+          ? "css"
+          : preferredFolderFile.category === "fragment"
+            ? "fragment"
+            : "site-file";
+      await this._selectResource({
+        kind,
+        key: `file:${preferredFolderFile.path}`,
+        path: preferredFolderFile.path,
+        label: preferredFolderFile.name,
+      });
+      return;
+    }
+
+    if (this._currentRelUpParent) {
+      await this._selectResource({
+        kind: "site-file",
+        key: `file:${this._currentRelUpParent.path}`,
+        path: this._currentRelUpParent.path,
+        label: this._currentRelUpParent.label,
+      });
+      return;
+    }
+
+    if (this._discoveredChildPages.length > 0) {
+      const firstChild = this._discoveredChildPages[0];
+      await this._selectResource({
+        kind: "site-file",
+        key: `file:${firstChild.path}`,
+        path: firstChild.path,
+        label: firstChild.title,
+      });
+      return;
+    }
+
     if (this._discoveredSiteFiles.length > 0) {
       const first = this._discoveredSiteFiles[0];
       const kind =
@@ -1433,6 +1788,10 @@ export class SourceStudio extends HTMLElement {
     if (!this._discoveredSiteFiles.some((f) => f.path === clean.path)) {
       this._discoveredSiteFiles.unshift({ path: clean.path, category: cat });
     }
+    this._discoveredFolderFiles = listFilesInSameFolder(
+      this._discoveredSiteFiles,
+      normalizeSitePagePath(location.pathname)
+    );
 
     this._id("wss-new-file-box")?.setAttribute("hidden", "");
     if (input) input.value = "";

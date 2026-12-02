@@ -453,3 +453,291 @@ export function computeCodeEditorStats(text = "") {
   } catch {}
   return { lines, chars, bytes };
 }
+
+/**
+ * Normalizes a site page URL/pathname into a canonical leading-slash file path
+ * (e.g. "/" -> "/index.html", "/docs/" -> "/docs/index.html").
+ *
+ * @param {string} [rawPath="/"]
+ * @returns {string}
+ */
+export function normalizeSitePagePath(rawPath = "/") {
+  const noQuery = String(rawPath || "/").split("?")[0].split("#")[0].trim() || "/";
+  let clean = noQuery.startsWith("/") ? noQuery : `/${noQuery}`;
+  if (clean === "/") return "/index.html";
+  if (clean.endsWith("/")) return `${clean}index.html`;
+  return clean;
+}
+
+/**
+ * Returns the directory path (always starting and ending with "/") containing a file path.
+ *
+ * @param {string} [filePath="/"]
+ * @returns {string}
+ */
+export function getParentFolderPath(filePath = "/") {
+  const norm = normalizeSitePagePath(filePath);
+  const idx = norm.lastIndexOf("/");
+  if (idx <= 0) return "/";
+  return norm.slice(0, idx + 1);
+}
+
+/**
+ * Safely resolves an HTML link href (including bounded `..` relative steps like `../index.html`)
+ * against the active page's folder without escaping site root or allowing unsafe schemes.
+ *
+ * @param {string} rawHref
+ * @param {string} [basePagePath="/"]
+ * @returns {{ ok: boolean, path?: string, siteRelPath?: string, error?: string }}
+ */
+export function resolveSameSiteLink(rawHref, basePagePath = "/") {
+  const trimmed = String(rawHref ?? "").trim();
+  if (!trimmed) {
+    return { ok: false, error: "Link href is empty." };
+  }
+  if (trimmed.includes("\\") || /[\x00-\x1f]/.test(trimmed)) {
+    return { ok: false, error: "Link contains invalid characters." };
+  }
+
+  const lower = trimmed.toLowerCase();
+  if (
+    lower.startsWith("http://") ||
+    lower.startsWith("https://") ||
+    lower.startsWith("//") ||
+    lower.startsWith("javascript:") ||
+    lower.startsWith("data:") ||
+    lower.startsWith("mailto:") ||
+    lower.startsWith("tel:") ||
+    lower.startsWith("#")
+  ) {
+    return { ok: false, error: "External or non-page link." };
+  }
+
+  const noQuery = trimmed.split("?")[0].split("#")[0].trim();
+  if (!noQuery) return { ok: false, error: "Link target is empty." };
+
+  const baseDir = getParentFolderPath(basePagePath);
+  const segments = noQuery.startsWith("/")
+    ? []
+    : baseDir.split("/").filter(Boolean);
+
+  for (const part of noQuery.split("/")) {
+    if (!part || part === ".") continue;
+    if (part === "..") {
+      if (segments.length === 0) {
+        return { ok: false, error: 'Parent traversal ("..") escapes site root.' };
+      }
+      segments.pop();
+      continue;
+    }
+    if (part.startsWith(".") || IGNORED_DIR_NAMES.has(part)) {
+      return { ok: false, error: `Restricted path segment: "${part}"` };
+    }
+    segments.push(part);
+  }
+
+  const joined = "/" + segments.join("/");
+  const endsWithSlash = noQuery === "/" || noQuery.endsWith("/");
+  const resolvedPage = endsWithSlash
+    ? normalizeSitePagePath(joined === "/" ? "/" : `${joined}/`)
+    : normalizeSitePagePath(joined);
+
+  return {
+    ok: true,
+    path: resolvedPage,
+    siteRelPath: resolvedPage.replace(/^\/+/, ""),
+  };
+}
+
+/**
+ * Extracts `<link rel="up" href="...">` from an HTML string and resolves it relative to `pagePath`.
+ *
+ * @param {string} htmlString
+ * @param {string} [pagePath="/"]
+ * @returns {{ href: string, resolvedPath: string, title: string }|null}
+ */
+export function discoverRelUpFromHtml(htmlString, pagePath = "/") {
+  const html = String(htmlString || "");
+  const linkRegex = /<link\b([^>]*)>/gi;
+  let match;
+
+  while ((match = linkRegex.exec(html)) !== null) {
+    const attrs = parseTagAttributes(match[1]);
+    if ("data-woosh-artifact" in attrs) continue;
+    const relTokens = String(attrs.rel || "")
+      .toLowerCase()
+      .split(/\s+/)
+      .filter(Boolean);
+    if (!relTokens.includes("up")) continue;
+
+    const href = String(attrs.href || "").trim();
+    if (!href) continue;
+
+    const resolved = resolveSameSiteLink(href, pagePath);
+    if (!resolved.ok) continue;
+
+    const normCurrent = normalizeSitePagePath(pagePath);
+    if (resolved.path === normCurrent) continue;
+
+    return {
+      href,
+      resolvedPath: resolved.path,
+      title: String(attrs.title || "").trim(),
+    };
+  }
+
+  return null;
+}
+
+/**
+ * Filters editable site files to only those directly inside the same folder as `pagePath`
+ * (excluding deeper nested subfolders).
+ *
+ * @param {Array<string|{ path: string, category?: string }>} files
+ * @param {string} [pagePath="/"]
+ * @returns {Array<{ path: string, name: string, category: string }>}
+ */
+export function listFilesInSameFolder(files = [], pagePath = "/") {
+  const folderPrefix = getParentFolderPath(pagePath);
+  const seen = new Set();
+  const out = [];
+
+  for (const item of files) {
+    const rawPath = typeof item === "string" ? item : item?.path;
+    const clean = sanitizeSitePath(rawPath, "/");
+    if (!clean.ok || !isTextEditablePath(clean.path)) continue;
+    if (!clean.path.startsWith(folderPrefix)) continue;
+
+    const remainder = clean.path.slice(folderPrefix.length);
+    if (!remainder || remainder.includes("/")) continue;
+    if (seen.has(clean.path)) continue;
+    seen.add(clean.path);
+
+    const category =
+      typeof item === "object" && item?.category
+        ? item.category
+        : categorizeSiteFilePath(clean.path);
+
+    out.push({
+      path: clean.path,
+      name: remainder,
+      category,
+    });
+  }
+
+  const orderWeight = {
+    page: 0,
+    stylesheet: 1,
+    fragment: 2,
+    config: 3,
+    script: 4,
+    other: 5,
+  };
+
+  return out.sort((a, b) => {
+    const wDiff = (orderWeight[a.category] ?? 9) - (orderWeight[b.category] ?? 9);
+    if (wDiff !== 0) return wDiff;
+    return a.name.localeCompare(b.name);
+  });
+}
+
+/**
+ * Determines child pages for `currentPath` from `sitemap.html` active entries.
+ * Priority:
+ * 1. Explicit `rel="up"` back-link matching `currentPath` (from `pageRelUpMap` or nested sitemap list).
+ * 2. URL subfolder fallback when on a directory index page (`.../index.html`) for sitemap entries
+ *    without a conflicting `rel="up"` target.
+ *
+ * @param {{
+ *   currentPath?: string,
+ *   sitemapEntries?: Array<{ loc: string, title?: string, description?: string, parentHref?: string|null }>,
+ *   pageRelUpMap?: Map<string, string|null>|Record<string, string|null>
+ * }} [params]
+ * @returns {Array<{ path: string, title: string, description: string, matchReason: "rel-up"|"subfolder" }>}
+ */
+export function resolveChildPagesFromSitemap({
+  currentPath = "/",
+  sitemapEntries = [],
+  pageRelUpMap = new Map(),
+} = {}) {
+  const currentNorm = normalizeSitePagePath(currentPath);
+  const currentFolder = getParentFolderPath(currentNorm);
+  const isDirIndex = /\/index\.html?$/i.test(currentNorm);
+
+  const relUpLookup = new Map();
+  if (pageRelUpMap instanceof Map) {
+    for (const [k, v] of pageRelUpMap.entries()) {
+      relUpLookup.set(normalizeSitePagePath(k), v ? normalizeSitePagePath(v) : null);
+    }
+  } else if (pageRelUpMap && typeof pageRelUpMap === "object") {
+    for (const [k, v] of Object.entries(pageRelUpMap)) {
+      relUpLookup.set(normalizeSitePagePath(k), v ? normalizeSitePagePath(v) : null);
+    }
+  }
+
+  const normalizedEntries = [];
+  const sitemapPathSet = new Set();
+  for (const entry of sitemapEntries || []) {
+    if (!entry?.loc) continue;
+    const resolved = resolveSameSiteLink(entry.loc, "/");
+    if (!resolved.ok) continue;
+    const candNorm = normalizeSitePagePath(resolved.path);
+    if (sitemapPathSet.has(candNorm)) continue;
+    sitemapPathSet.add(candNorm);
+    normalizedEntries.push({
+      path: candNorm,
+      title: String(entry.title || "").trim() || candNorm.split("/").pop() || candNorm,
+      description: String(entry.description || "").trim(),
+      parentPath: entry.parentHref
+        ? resolveSameSiteLink(entry.parentHref, "/").path || null
+        : null,
+    });
+  }
+
+  const results = [];
+  const added = new Set();
+
+  for (const entry of normalizedEntries) {
+    if (entry.path === currentNorm) continue;
+
+    const explicitUp = relUpLookup.get(entry.path) || entry.parentPath || null;
+    if (explicitUp === currentNorm) {
+      added.add(entry.path);
+      results.push({
+        path: entry.path,
+        title: entry.title,
+        description: entry.description,
+        matchReason: "rel-up",
+      });
+      continue;
+    }
+
+    // Subfolder fallback only when current page is an index page and candidate has no conflicting rel="up"
+    if (isDirIndex && !explicitUp && entry.path.startsWith(currentFolder)) {
+      const remainder = entry.path.slice(currentFolder.length);
+      if (!remainder) continue;
+
+      const parts = remainder.split("/").filter(Boolean);
+      const isDirectSiblingPage = parts.length === 1 && !/^index\.html?$/i.test(parts[0]);
+      const isDirectSubfolderIndex =
+        parts.length === 2 && /^index\.html?$/i.test(parts[1]);
+      const isSubfolderPageWithoutIndex =
+        parts.length === 2 &&
+        !/^index\.html?$/i.test(parts[1]) &&
+        !sitemapPathSet.has(`${currentFolder}${parts[0]}/index.html`);
+
+      if (isDirectSiblingPage || isDirectSubfolderIndex || isSubfolderPageWithoutIndex) {
+        added.add(entry.path);
+        results.push({
+          path: entry.path,
+          title: entry.title,
+          description: entry.description,
+          matchReason: "subfolder",
+        });
+      }
+    }
+  }
+
+  return results;
+}
+

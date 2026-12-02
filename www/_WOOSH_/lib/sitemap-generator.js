@@ -146,6 +146,14 @@ export function parseSitemapHtml(htmlText, systemFolder = null) {
                 if (!href) return;
                 if (isSystemFolderPath(href, sysFolder)) return;
 
+                const parentLi = a.closest("li")?.parentElement?.closest("li");
+                const parentLink = parentLi?.querySelector(":scope > a[href]");
+                const rawParentHref = parentLink?.getAttribute("href") || null;
+                const parentHref =
+                    rawParentHref && !isSystemFolderPath(rawParentHref, sysFolder)
+                        ? rawParentHref
+                        : null;
+
                 const title = a.textContent.trim() || href;
                 const description = a.getAttribute("data-description") || "";
                 const lastmod = a.getAttribute("data-lastmod") || new Date().toISOString();
@@ -156,6 +164,7 @@ export function parseSitemapHtml(htmlText, systemFolder = null) {
                     loc: href,
                     title,
                     description,
+                    parentHref,
                     lastmod,
                     changefreq,
                     priority,

@@ -87,6 +87,8 @@
                                 <tr><td><code>&lt;base-url-editor&gt;</code> / <code>&lt;base-url&gt;</code></td><td><code>CMS/plugins/BaseUrlEditor.js</code></td><td>CMS</td><td>Tests and previews <code>&lt;base href="..."&gt;</code> resolution</td></tr>
                                 <tr><td><code>&lt;seo-auditor&gt;</code></td><td><code>site/SeoAuditor.js</code> + <code>woosh/SeoAuditorAdapter.js</code></td><td>SEO / Adapter</td><td>Standalone vanilla SEO auditor + Woosh event-driven adapter plugin</td></tr>
                                 <tr><td><code>&lt;social-share-buttons&gt;</code></td><td><code>SocialShareButtons.js</code></td><td>UI</td><td>Share buttons for major &amp; federated social networks</td></tr>
+                                <tr><td><code>&lt;paypal-button&gt;</code></td><td><code>PayPalButton.js</code></td><td>Payments</td><td>Static PayPal checkout, donation, and subscription button</td></tr>
+                                <tr><td><code>&lt;stripe-button&gt;</code></td><td><code>StripeButton.js</code></td><td>Payments</td><td>Static Stripe Payment Links and Buy Button embed</td></tr>
                                 <tr><td><code>&lt;copyable-field&gt;</code></td><td><code>CopyableField.js</code></td><td>UI</td><td>Read-only text area with clipboard copy button</td></tr>
                                 <tr><td><code>&lt;flash-msg&gt;</code></td><td><code>FlashMsg.js</code></td><td>UI</td><td>Displays and consumes one-time <code>sessionStorage</code> messages</td></tr>
                                 <tr><td><code>&lt;double-clickable&gt;</code></td><td><code>DoubleTap.js</code></td><td>Interaction</td><td>Dispatches normalized <code>double-tap</code> pointer/touch events</td></tr>
@@ -132,7 +134,7 @@
                                         <td>Skip any tag you do not place in your HTML templates (or after exporting static HTML with <code>Orig</code> unchecked).</td>
                                     </tr>
                                     <tr>
-                                        <td><code>PageMeshSearch.js</code>, <code>Indexer.js</code>, <code>PeerPageIndexer.js</code>, <code>SiteMenu.js</code>, <code>site/SeoAuditor.js</code>, <code>woosh/SeoAuditorAdapter.js</code>, <code>SocialShareButtons.js</code>, <code>CopyableField.js</code>, <code>FlashMsg.js</code>, <code>DoubleTap.js</code>, <code>SlideShow.js</code></td>
+                                        <td><code>PageMeshSearch.js</code>, <code>Indexer.js</code>, <code>PeerPageIndexer.js</code>, <code>SiteMenu.js</code>, <code>site/SeoAuditor.js</code>, <code>woosh/SeoAuditorAdapter.js</code>, <code>SocialShareButtons.js</code>, <code>PayPalButton.js</code>, <code>StripeButton.js</code>, <code>CopyableField.js</code>, <code>FlashMsg.js</code>, <code>DoubleTap.js</code>, <code>SlideShow.js</code></td>
                                         <td>Self-contained feature tags</td>
                                         <td>Always safe to skip if the corresponding HTML tag is unused on your site.</td>
                                     </tr>
@@ -270,7 +272,7 @@ import "./woosh/PageMeshSearch.js";
 
                     <div class="component-entry" id="comp-woosh-source-studio">
                         <h3><code>&lt;woosh-source-studio&gt;</code> &mdash; <code>CMS/plugins/SourceStudio.js</code></h3>
-                        <p>Admin-only code editor modal and inline page trigger overlay for editing full <code>&lt;body&gt;</code> HTML, linked/<code>@import</code>/inline CSS, <code>&lt;include-html&gt;</code> fragments, and site text files (enforcing path confinement and text-extension rules).</p>
+                        <p>Admin-only code editor modal and inline page trigger overlay for editing full <code>&lt;body&gt;</code> HTML, linked/<code>@import</code>/inline CSS, <code>&lt;include-html&gt;</code> fragments, and site text files scoped by active folder, <code>rel="up"</code> parent, and <code>sitemap.html</code> child pages (with site-wide search filtering, path confinement, and text-extension rules).</p>
                         <ul>
                             <li><strong>Events:</strong> Listens to <code>woosh:open-source-studio</code>; emits <code>woosh:body-source-updated</code>, <code>woosh:fragment-updated</code>, and <code>woosh:css-updated</code>.</li>
                         </ul>
@@ -320,6 +322,41 @@ import "./woosh/PageMeshSearch.js";
                             <li><strong>CSS Properties:</strong> <code>--button-bg</code>, <code>--button-hover</code>, <code>--button-text</code>, <code>--button-padding</code>, <code>--button-gap</code>, <code>--button-border-radius</code>.</li>
                         </ul>
                         <pre><code>&lt;social-share-buttons&gt;&lt;/social-share-buttons&gt;</code></pre>
+                    </div>
+
+                    <div class="component-entry" id="comp-paypal-button">
+                        <h3><code>&lt;paypal-button&gt;</code> &mdash; <code>PayPalButton.js</code></h3>
+                        <p>Self-contained static-site PayPal button requiring zero external scripts for <code>payment-link</code>, <code>paypal-me</code>, <code>hosted-button-id</code>, or <code>business</code> Checkout/Donate/Subscribe/Cart URLs, with optional on-demand PayPal JS SDK mounting (<code>client-id</code> + <code>use-sdk</code>).</p>
+                        <ul>
+                            <li><strong>Attributes:</strong> <code>mode</code> (<code>"buy" | "donate" | "subscribe" | "cart" | "link"</code>), <code>payment-link</code> / <code>href</code>, <code>paypal-me</code>, <code>hosted-button-id</code>, <code>business</code>, <code>item-name</code>, <code>description</code>, <code>amount</code>, <code>amounts</code> (comma-separated presets), <code>allow-custom-amount</code>, <code>currency</code> (default <code>"USD"</code>), <code>period</code> (<code>"D" | "W" | "M" | "Y"</code>), <code>frequency</code>, <code>label</code>, <code>theme</code> (<code>"gold" | "blue" | "dark" | "site"</code>), <code>target</code> (<code>"_blank" | "_self"</code>), <code>return-url</code>, <code>cancel-url</code>, <code>locale</code>, <code>sandbox</code>, <code>allow-custom-domain</code>, <code>client-id</code>, <code>use-sdk</code>.</li>
+                            <li><strong>Method &amp; Events:</strong> <code>getCheckoutUrl()</code>; emits <code>paypal-click</code> (cancelable), <code>paypal-amount-change</code>, <code>paypal-ready</code>, <code>paypal-approve</code>, and <code>paypal-error</code>.</li>
+                            <li><strong>CSS Properties:</strong> <code>--paypal-btn-bg</code>, <code>--paypal-btn-hover</code>, <code>--paypal-btn-color</code>, <code>--paypal-btn-radius</code>, <code>--paypal-btn-padding</code>, <code>--paypal-card-padding</code>, <code>--paypal-card-radius</code>, <code>--paypal-font-family</code>.</li>
+                        </ul>
+                        <pre><code>&lt;paypal-button
+  mode="donate"
+  paypal-me="myhandle"
+  amounts="5,15,30"
+  allow-custom-amount
+  currency="USD"
+  item-name="Support This Project"
+&gt;&lt;/paypal-button&gt;</code></pre>
+                    </div>
+
+                    <div class="component-entry" id="comp-stripe-button">
+                        <h3><code>&lt;stripe-button&gt;</code> &mdash; <code>StripeButton.js</code></h3>
+                        <p>Self-contained static-site Stripe button supporting zero-dependency <code>payment-link</code> (<code>href</code>) checkout links or optional on-demand <code>&lt;stripe-buy-button&gt;</code> embeds (<code>buy-button-id</code> + <code>publishable-key</code>). Explicitly blocks secret/restricted keys (<code>sk_*</code>, <code>rk_*</code>) in client HTML.</p>
+                        <ul>
+                            <li><strong>Attributes:</strong> <code>payment-link</code> / <code>href</code>, <code>buy-button-id</code>, <code>publishable-key</code> (<code>pk_live_*</code> / <code>pk_test_*</code>), <code>use-embed</code>, <code>label</code>, <code>item-name</code>, <code>description</code>, <code>amount</code>, <code>currency</code> (default <code>"USD"</code>), <code>interval</code> (<code>"month" | "year" | "week"</code>), <code>prefilled-email</code>, <code>client-reference-id</code>, <code>promo-code</code>, <code>locale</code>, <code>theme</code> (<code>"indigo" | "dark" | "outline" | "site"</code>), <code>target</code> (<code>"_blank" | "_self"</code>), <code>allow-custom-domain</code>.</li>
+                            <li><strong>Method &amp; Events:</strong> <code>getCheckoutUrl()</code>; emits <code>stripe-click</code> (cancelable), <code>stripe-ready</code>, and <code>stripe-error</code>.</li>
+                            <li><strong>CSS Properties:</strong> <code>--stripe-btn-bg</code>, <code>--stripe-btn-hover</code>, <code>--stripe-btn-color</code>, <code>--stripe-btn-radius</code>, <code>--stripe-btn-padding</code>, <code>--stripe-card-radius</code>, <code>--stripe-font-family</code>.</li>
+                        </ul>
+                        <pre><code>&lt;stripe-button
+  payment-link="https://buy.stripe.com/test_exampleLink"
+  item-name="Pro License"
+  amount="29.00"
+  currency="USD"
+  theme="site"
+&gt;&lt;/stripe-button&gt;</code></pre>
                     </div>
 
                     <div class="component-entry" id="comp-copyable-field">

@@ -20,6 +20,12 @@ import {
   categorizeSiteFilePath,
   filterEditableSiteFiles,
   computeCodeEditorStats,
+  normalizeSitePagePath,
+  getParentFolderPath,
+  resolveSameSiteLink,
+  discoverRelUpFromHtml,
+  listFilesInSameFolder,
+  resolveChildPagesFromSitemap,
 } from "./sourceStudioCore.js";
 
 function makeMockStorage(initial = {}) {
@@ -245,3 +251,119 @@ test("computeCodeEditorStats returns accurate line, character, and UTF-8 byte co
   assert.deepEqual(computeCodeEditorStats("a\nb\nc"), { lines: 3, chars: 5, bytes: 5 });
   assert.deepEqual(computeCodeEditorStats("€"), { lines: 1, chars: 1, bytes: 3 });
 });
+
+// ── Hierarchical Navigation (Folder Files, rel="up" Parent, Sitemap Children) ──
+
+test("normalizeSitePagePath, getParentFolderPath, and resolveSameSiteLink resolve bounded paths", () => {
+  assert.equal(normalizeSitePagePath("/"), "/index.html");
+  assert.equal(normalizeSitePagePath("/docs/"), "/docs/index.html");
+  assert.equal(normalizeSitePagePath("about.html?x=1#top"), "/about.html");
+
+  assert.equal(getParentFolderPath("/index.html"), "/");
+  assert.equal(getParentFolderPath("/_WOOSH_/site/docs/components.html"), "/_WOOSH_/site/docs/");
+
+  assert.deepEqual(resolveSameSiteLink("../index.html", "/docs/sub/page.html"), {
+    ok: true,
+    path: "/docs/index.html",
+    siteRelPath: "docs/index.html",
+  });
+  assert.deepEqual(resolveSameSiteLink("/", "/docs/components.html"), {
+    ok: true,
+    path: "/index.html",
+    siteRelPath: "index.html",
+  });
+  assert.equal(resolveSameSiteLink("../../../../etc/passwd", "/docs/page.html").ok, false);
+  assert.equal(resolveSameSiteLink("https://external.example/up", "/").ok, false);
+});
+
+test("discoverRelUpFromHtml extracts link[rel='up'] href and title safely", () => {
+  const html = `<html><head>
+    <link rel="stylesheet" href="style.css">
+    <link rel="up" href="../index.html" title="Documentation">
+  </head></html>`;
+  assert.deepEqual(discoverRelUpFromHtml(html, "/docs/sub/guide.html"), {
+    href: "../index.html",
+    resolvedPath: "/docs/index.html",
+    title: "Documentation",
+  });
+
+  const selfRef = `<html><head><link rel="up" href="/index.html"></head></html>`;
+  assert.equal(discoverRelUpFromHtml(selfRef, "/"), null);
+  assert.equal(discoverRelUpFromHtml(`<html><head></head></html>`, "/"), null);
+});
+
+test("listFilesInSameFolder keeps only editable files directly in active folder", () => {
+  const files = [
+    { path: "/index.html", category: "page" },
+    { path: "/docs/index.html", category: "page" },
+    { path: "/docs/manual.html", category: "page" },
+    { path: "/docs/docs.css", category: "stylesheet" },
+    { path: "/docs/sub/nested.html", category: "page" },
+    { path: "/docs/.hidden.html", category: "page" },
+  ];
+
+  const inDocs = listFilesInSameFolder(files, "/docs/manual.html");
+  assert.deepEqual(inDocs, [
+    { path: "/docs/index.html", name: "index.html", category: "page" },
+    { path: "/docs/manual.html", name: "manual.html", category: "page" },
+    { path: "/docs/docs.css", name: "docs.css", category: "stylesheet" },
+  ]);
+
+  const inRoot = listFilesInSameFolder(files, "/");
+  assert.deepEqual(inRoot, [
+    { path: "/index.html", name: "index.html", category: "page" },
+  ]);
+});
+
+test("resolveChildPagesFromSitemap matches rel='up' first and falls back to URL subfolders on index pages", () => {
+  const sitemapEntries = [
+    { loc: "/index.html", title: "Home" },
+    { loc: "/about.html", title: "About" },
+    { loc: "/docs/index.html", title: "Docs Hub" },
+    { loc: "/docs/manual.html", title: "Manual" },
+    { loc: "/docs/sub/deep.html", title: "Deep Guide" },
+    { loc: "/special/custom-child.html", title: "Cross-Folder Child" },
+  ];
+
+  const pageRelUpMap = new Map([
+    ["/about.html", "/index.html"],
+    ["/special/custom-child.html", "/index.html"],
+    ["/docs/manual.html", "/docs/index.html"],
+    ["/docs/sub/deep.html", "/docs/index.html"],
+  ]);
+
+  // Root /index.html gets explicit rel="up" children + /docs/index.html subfolder fallback (not /docs/manual.html which points to /docs/index.html)
+  const rootChildren = resolveChildPagesFromSitemap({
+    currentPath: "/index.html",
+    sitemapEntries,
+    pageRelUpMap,
+  });
+  assert.deepEqual(
+    rootChildren.map((c) => ({ path: c.path, matchReason: c.matchReason })),
+    [
+      { path: "/about.html", matchReason: "rel-up" },
+      { path: "/docs/index.html", matchReason: "subfolder" },
+      { path: "/special/custom-child.html", matchReason: "rel-up" },
+    ]
+  );
+
+  // /docs/index.html gets /docs/manual.html & /docs/sub/deep.html (via rel="up")
+  const docsChildren = resolveChildPagesFromSitemap({
+    currentPath: "/docs/index.html",
+    sitemapEntries,
+    pageRelUpMap,
+  });
+  assert.deepEqual(
+    docsChildren.map((c) => c.path),
+    ["/docs/manual.html", "/docs/sub/deep.html"]
+  );
+
+  // Leaf page /about.html does NOT get subfolder fallbacks
+  const leafChildren = resolveChildPagesFromSitemap({
+    currentPath: "/about.html",
+    sitemapEntries,
+    pageRelUpMap,
+  });
+  assert.deepEqual(leafChildren, []);
+});
+
