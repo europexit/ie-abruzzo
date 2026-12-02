@@ -69,6 +69,7 @@ import {
   onWooshEvent,
   registerWooshPlugin,
   setOrigMode,
+  getOrigSetting,
   isAdminMode,
 } from "../../lib/engine.js";
 
@@ -116,6 +117,10 @@ export class WooshEngine extends HTMLElement {
       window.removeEventListener("beforeunload", this._beforeUnloadHandler);
       this._beforeUnloadHandler = null;
     }
+    if (this._storageHandler) {
+      window.removeEventListener("storage", this._storageHandler);
+      this._storageHandler = null;
+    }
     this._unsubs.forEach((fn) => fn());
     this._unsubs = [];
     this._cleanupDragListeners();
@@ -152,13 +157,16 @@ export class WooshEngine extends HTMLElement {
     return this.shadowRoot.getElementById(id);
   }
 
-  /** @returns {boolean} Current value of the `Orig` serialization checkbox. */
+  /** @returns {boolean} Current global `Orig` serialization flag from Site Configuration. */
   get renderOriginal() {
-    return this.$ui.renderOriginal?.checked ?? true;
+    return getOrigSetting();
   }
 
   _syncOrigAttribute() {
-    setOrigMode(this.renderOriginal);
+    const val = this.renderOriginal;
+    if (typeof document !== "undefined") {
+      document.documentElement?.setAttribute("data-woosh-orig", String(val));
+    }
   }
 
   /**
@@ -325,13 +333,6 @@ export class WooshEngine extends HTMLElement {
 
         <div class="woosh-separator"></div>
 
-        <label class="woosh-checkbox-label" title="When ON, saves original structural tags.">
-          <input type="checkbox" id="woosh-render-original" checked>
-          <span>Orig</span>
-        </label>
-
-        <div class="woosh-separator"></div>
-
         <button class="woosh-btn" id="woosh-clone-btn" title="Create New Page">
           <svg-icon src="/_WOOSH_/ionicons/svg/add-circle.svg" class="icon"></svg-icon> <span class="woosh-btn-label">New Page</span>
         </button>
@@ -387,7 +388,6 @@ export class WooshEngine extends HTMLElement {
     this.$ui.snapBtn = id("woosh-version-save-btn");
     this.$ui.cloneBtn = id("woosh-clone-btn");
     this.$ui.deleteBtn = id("woosh-delete-btn");
-    this.$ui.renderOriginal = id("woosh-render-original");
     this.$ui.dirtyDot = id("woosh-dirty-dot");
     this.$ui.pendingBadge = id("woosh-pending-badge");
     this.$ui.flash = id("woosh-flash");
@@ -416,15 +416,20 @@ export class WooshEngine extends HTMLElement {
       snapBtn,
       cloneBtn,
       deleteBtn,
-      renderOriginal: renderOriginalCheckbox,
       toolbar,
       hideBtn,
       showBtn,
     } = this.$ui;
 
-    renderOriginalCheckbox?.addEventListener("change", () => {
-      this._syncOrigAttribute();
-    });
+    if (this._storageHandler) {
+      window.removeEventListener("storage", this._storageHandler);
+    }
+    this._storageHandler = (e) => {
+      if (e.key === "woosh.renderOriginal") {
+        setOrigMode(getOrigSetting());
+      }
+    };
+    window.addEventListener("storage", this._storageHandler);
 
     // ── Hide / Show Toolbar reduction ──
     if (hideBtn && toolbar) {
@@ -1265,7 +1270,7 @@ export class WooshEngine extends HTMLElement {
   async _getCleanHTML() {
     return getCleanHTML({
       isEditing: this._isEditing,
-      renderOriginal: this.$ui.renderOriginal?.checked ?? true,
+      renderOriginal: this.renderOriginal,
       $ui: this.$ui,
     });
   }

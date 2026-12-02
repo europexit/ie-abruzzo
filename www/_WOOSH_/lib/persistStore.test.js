@@ -20,6 +20,12 @@ import {
   removePendingChanges,
   clearPendingChanges,
   probeRootServiceWorkerScript,
+  sanitizeArbitraryStoragePath,
+  isLikelyBinaryPath,
+  isLikelyBinaryData,
+  saveRawLocalPayload,
+  readRawLocalPayload,
+  listLocalPayloadEntries,
 } from "./persistStore.js";
 import { DEFAULT_SW_OPTIONS, generateRootServiceWorkerScript } from "./swGenerator.js";
 
@@ -132,3 +138,63 @@ test("probeRootServiceWorkerScript handles missing and existing /woosh-sw.js cle
   });
   assert.deepEqual(errored, { exists: false });
 });
+
+test("sanitizeArbitraryStoragePath permits root dotfiles and extensionless files while blocking traversal", () => {
+  assert.deepEqual(sanitizeArbitraryStoragePath("/.htaccess"), {
+    ok: true,
+    path: "/.htaccess",
+    relPath: ".htaccess",
+    segments: [".htaccess"],
+  });
+  assert.deepEqual(sanitizeArbitraryStoragePath("CNAME"), {
+    ok: true,
+    path: "/CNAME",
+    relPath: "CNAME",
+    segments: ["CNAME"],
+  });
+  assert.deepEqual(sanitizeArbitraryStoragePath("/.well-known/security.txt?v=1"), {
+    ok: true,
+    path: "/.well-known/security.txt",
+    relPath: ".well-known/security.txt",
+    segments: [".well-known", "security.txt"],
+  });
+
+  assert.equal(sanitizeArbitraryStoragePath("").ok, false);
+  assert.equal(sanitizeArbitraryStoragePath("/").ok, false);
+  assert.equal(sanitizeArbitraryStoragePath("../../etc/passwd").ok, false);
+  assert.equal(sanitizeArbitraryStoragePath("/.git/config").ok, false);
+  assert.equal(sanitizeArbitraryStoragePath("/node_modules/pkg/a.js").ok, false);
+  assert.equal(sanitizeArbitraryStoragePath("https://evil.com/x.html").ok, false);
+  assert.equal(sanitizeArbitraryStoragePath("bad\\path.txt").ok, false);
+});
+
+test("isLikelyBinaryPath & isLikelyBinaryData classify binary vs text reliably", () => {
+  assert.equal(isLikelyBinaryPath("/img/logo.png"), true);
+  assert.equal(isLikelyBinaryPath("/fonts/type.woff2"), true);
+  assert.equal(isLikelyBinaryPath("/docs/book.pdf"), true);
+  assert.equal(isLikelyBinaryPath("/.htaccess"), false);
+  assert.equal(isLikelyBinaryPath("/CNAME"), false);
+  assert.equal(isLikelyBinaryPath("/assets/icon.svg"), false);
+
+  assert.equal(isLikelyBinaryData(new Uint8Array([0x41, 0x00, 0x42]), "/unknown"), true);
+  assert.equal(isLikelyBinaryData(new Uint8Array([0x48, 0x65, 0x6c, 0x6c, 0x6f]), "/CNAME", "text/plain"), false);
+  assert.equal(isLikelyBinaryData(null, "/blob", "image/webp"), true);
+});
+
+test("saveRawLocalPayload, readRawLocalPayload, and listLocalPayloadEntries preserve raw keys", async () => {
+  await saveRawLocalPayload("/CNAME", "example.net\n");
+  await saveRawLocalPayload("/.nojekyll", "");
+
+  const cname = await readRawLocalPayload("/CNAME");
+  assert.equal(cname.ok, true);
+  assert.equal(cname.path, "/CNAME");
+  assert.equal(cname.text, "example.net\n");
+
+  const entries = await listLocalPayloadEntries();
+  assert.ok(entries.some((e) => e.path === "/CNAME"));
+  assert.ok(entries.some((e) => e.path === "/.nojekyll"));
+
+  const missing = await readRawLocalPayload("/nonexistent-key.txt");
+  assert.equal(missing.ok, false);
+});
+

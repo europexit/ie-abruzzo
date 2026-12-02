@@ -111,6 +111,35 @@
                                     <strong>Admin Mode Active:</strong> Structural, stylesheet, or script changes can break site-wide layout and behavior if mistyped.
                                 </div>
                             </div>
+
+                            <div class="orig-mode-section" id="orig-mode-section">
+                                <div class="orig-mode-header">
+                                    <h4>
+                                        <svg-icon src="../ionicons/svg/code-slash.svg" class="icon"></svg-icon>
+                                        <span>Preserve Original Dynamic Markup (Orig)</span>
+                                    </h4>
+                                </div>
+                                <div class="settings-group">
+                                    <label class="switch">
+                                        <input type="checkbox" id="config-orig-toggle" aria-label="Preserve Original Dynamic Markup (Orig)" checked />
+                                        <span class="slider"></span>
+                                    </label>
+                                    <div>
+                                        <div class="settings-label" onclick="document.getElementById('config-orig-toggle').click()">
+                                            Keep pre-hydration component tags (<code>Orig</code>) on Persist &amp; Download
+                                        </div>
+                                        <div class="status-text" id="config-orig-status">
+                                            Orig is ON — dynamic tags such as &lt;include-html&gt; and indexers are preserved when saving pages.
+                                        </div>
+                                    </div>
+                                </div>
+                                <div id="orig-backup-warning" class="woosh-warning-alert" role="alert" aria-live="polite">
+                                    <div class="woosh-warning-alert-title">
+                                        <strong>Backup Warning (Orig Disabled):</strong> Saving or downloading pages with <code>Orig</code> unchecked flattens dynamic components (<code>&lt;include-html&gt;</code>, <code>&lt;dynamic-indexer&gt;</code>, <code>&lt;site-menu&gt;</code>) into static rendered HTML.
+                                    </div>
+                                    <div>Make sure you keep a backed-up original copy of your website with all dynamic tags intact before overwriting source files.</div>
+                                </div>
+                            </div>
                         </div>
 
                         <!-- ═══ PERSISTENCE & LOCAL PREVIEW OPTIONS ═══ -->
@@ -260,6 +289,153 @@
                                     <svg-icon src="../ionicons/svg/refresh.svg" class="icon"></svg-icon>
                                     <span>Reindex sitemap.html from sitemap.xml</span>
                                 </button>
+                            </div>
+                        </div>
+
+                        <!-- ═══ BULK STATIC SITE EXPORT (ADMIN ONLY) ═══ -->
+                        <div class="settings-panel" id="static-export-panel">
+                            <h3><svg-icon src="../ionicons/svg/cloud-download.svg" class="icon"></svg-icon> <span>Bulk Static Site Export</span></h3>
+                            <p>Render every active page listed in your resolved HTML sitemap inside an isolated hidden frame with <code>Orig</code> disabled, strip CMS artifacts, and write standalone static HTML to your chosen Persist Targets.</p>
+
+                            <div id="static-export-editor-lock" class="export-lock-notice">
+                                <div class="export-lock-copy">
+                                    <svg-icon src="../ionicons/svg/lock-closed.svg" class="icon"></svg-icon>
+                                    <div>
+                                        <strong>Admin Mode Required:</strong> Bulk Static Site Export can write rendered static HTML across all pages and overwrite dynamic templates. Switch to <strong>Admin Mode</strong> in CMS Capability Mode above to unlock this tool.
+                                    </div>
+                                </div>
+                                <button type="button" class="config-btn secondary config-btn--sm" id="btn-export-enable-admin">
+                                    <svg-icon src="../ionicons/svg/construct.svg" class="icon"></svg-icon>
+                                    <span>Switch to Admin Mode</span>
+                                </button>
+                            </div>
+
+                            <div id="static-export-admin-body" hidden>
+                                <div class="export-summary-bar">
+                                    <div class="export-summary-meta" id="export-sitemap-summary">
+                                        Loading active pages from resolved <code>sitemap.html</code>...
+                                    </div>
+                                    <button type="button" class="config-btn secondary config-btn--sm" id="btn-export-refresh-pages">
+                                        <svg-icon src="../ionicons/svg/refresh.svg" class="icon"></svg-icon>
+                                        <span>Refresh Pages</span>
+                                    </button>
+                                </div>
+
+                                <span class="export-section-label">1. Destination Persist Targets</span>
+                                <div class="export-target-grid">
+                                    <label class="export-target-card" id="export-card-fs">
+                                        <input type="checkbox" id="export-target-fs" />
+                                        <div>
+                                            <div class="export-target-title">Local Master Directory</div>
+                                            <div class="export-target-sub" id="export-target-fs-sub">Checking directory connection...</div>
+                                        </div>
+                                    </label>
+                                    <label class="export-target-card" id="export-card-opfs">
+                                        <input type="checkbox" id="export-target-opfs" />
+                                        <div>
+                                            <div class="export-target-title">OPFS Preview Storage</div>
+                                            <div class="export-target-sub" id="export-target-opfs-sub">Write static pages to Origin Private File System.</div>
+                                        </div>
+                                    </label>
+                                    <label class="export-target-card" id="export-card-sw">
+                                        <input type="checkbox" id="export-target-sw" />
+                                        <div>
+                                            <div class="export-target-title">Service Worker Cache</div>
+                                            <div class="export-target-sub" id="export-target-sw-sub">Store static pages in <code>woosh-sw-edits-v1</code>.</div>
+                                        </div>
+                                    </label>
+                                    <label class="export-target-card" id="export-card-download">
+                                        <input type="checkbox" id="export-target-download" />
+                                        <div>
+                                            <div class="export-target-title">Browser File Downloads</div>
+                                            <div class="export-target-sub" id="export-target-download-sub">Download rendered HTML files individually.</div>
+                                        </div>
+                                    </label>
+                                </div>
+
+                                <div class="export-mode-wrap">
+                                    <span class="export-section-label">2. Export Output Layout</span>
+                                    <div class="role-mode-grid" role="radiogroup" aria-label="Static Export Output Layout">
+                                        <label class="role-mode-card is-selected" id="export-mode-card-subfolder">
+                                            <input type="radio" name="static-export-mode" id="export-mode-subfolder" value="subfolder" checked />
+                                            <div>
+                                                <div class="role-mode-card-title">Subfolder Snapshot (Safe)</div>
+                                                <div class="role-mode-card-desc">Writes static HTML pages plus <code>sitemap.xml</code> and <code>feed.xml</code> only inside a clean subfolder, leaving dynamic originals untouched.</div>
+                                            </div>
+                                        </label>
+                                        <label class="role-mode-card role-mode-card--admin" id="export-mode-card-inplace">
+                                            <input type="radio" name="static-export-mode" id="export-mode-inplace" value="in-place" />
+                                            <div>
+                                                <div class="role-mode-card-title">In-Place Overwrite</div>
+                                                <div class="role-mode-card-desc">Overwrites live page paths directly with flattened static HTML. Requires keeping a separate original dynamic backup.</div>
+                                            </div>
+                                        </label>
+                                    </div>
+
+                                    <div class="export-subfolder-box" id="export-subfolder-box">
+                                        <div class="woosh-form-group woosh-form-group--borderless" style="margin-bottom: 0;">
+                                            <label for="export-subfolder-input">Target Subfolder Name</label>
+                                            <input type="text" id="export-subfolder-input" value="static-export" placeholder="static-export" />
+                                            <p class="woosh-help-text">Outputs exported HTML pages plus <code>sitemap.xml</code> and <code>feed.xml</code> only inside this subfolder.</p>
+                                        </div>
+                                    </div>
+
+                                    <div id="export-inplace-warning" class="woosh-warning-alert" role="alert">
+                                        <div class="woosh-warning-alert-title">
+                                            <strong>Warning &mdash; In-Place Static Overwrite:</strong> Exporting in place replaces dynamic CMS pages (<code>&lt;include-html&gt;</code>, indexers, menus) at their live URLs with static HTML. Keep a full backup of your dynamic original site before overwriting in place.
+                                        </div>
+                                    </div>
+
+                                    <div id="export-inplace-confirm" class="export-confirm-box" role="alertdialog" aria-labelledby="export-confirm-title">
+                                        <p id="export-confirm-title">
+                                            <strong>Confirm Destructive In-Place Static Export:</strong>
+                                            <span id="export-confirm-copy">This will overwrite existing dynamic page HTML files directly at their live paths. Ensure you have backed up your original dynamic site files first.</span>
+                                        </p>
+                                        <div class="btn-row">
+                                            <button type="button" class="btn-danger config-btn--sm" id="btn-export-confirm-inplace">
+                                                <svg-icon src="../ionicons/svg/warning.svg" class="icon"></svg-icon>
+                                                <span>Confirm &amp; Overwrite In Place</span>
+                                            </button>
+                                            <button type="button" class="config-btn secondary config-btn--sm" id="btn-export-confirm-cancel">
+                                                <span>Cancel</span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="btn-row">
+                                    <button type="button" class="config-btn primary" id="btn-export-start">
+                                        <svg-icon src="../ionicons/svg/cloud-download.svg" class="icon"></svg-icon>
+                                        <span>Export All Pages as Static</span>
+                                    </button>
+                                    <button type="button" class="btn-danger" id="btn-export-cancel" hidden>
+                                        <svg-icon src="../ionicons/svg/close.svg" class="icon"></svg-icon>
+                                        <span>Cancel Export</span>
+                                    </button>
+                                </div>
+
+                                <div id="export-progress-wrap" class="export-progress-wrap">
+                                    <div class="export-progress-header">
+                                        <span id="export-progress-label">Ready</span>
+                                        <span id="export-progress-count">0 / 0</span>
+                                    </div>
+                                    <div class="export-progress-track">
+                                        <div class="export-progress-fill" id="export-progress-fill"></div>
+                                    </div>
+                                    <div class="export-results-wrap">
+                                        <table class="export-results-table">
+                                            <thead>
+                                                <tr>
+                                                    <th>Source Page</th>
+                                                    <th>Output Path</th>
+                                                    <th>Status</th>
+                                                    <th>Time</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="export-results-tbody"></tbody>
+                                        </table>
+                                    </div>
+                                </div>
                             </div>
                         </div>
 
@@ -457,13 +633,18 @@
 
         <script type="module">
             import { createNSStore } from "../lib/nsstore.js";
-            import { getEditRole, setEditRole } from "../lib/engine.js";
+            import { getEditRole, setEditRole, getOrigSetting, setOrigSetting } from "../lib/engine.js";
             import { loadSiteConfig, saveSiteConfig } from "../lib/siteConfigStore.js";
             import { reindexSitemapFromXml } from "../lib/sitemap-generator.js";
             import { getStoredDirHandle, storeDirHandle, clearStoredDirHandle, verifyDirPermission, validateMasterDirectory } from "../lib/dirStore.js";
             import { writeFileToDir, downloadAsBlob } from "../lib/fileIO.js";
             import { generateRootServiceWorkerScript } from "../lib/swGenerator.js";
             import { formatStorageInfo, pruneHistory, clearAllHistory } from "./lib/historyStorage.js";
+            import {
+                runBulkStaticExport,
+                loadExportableSitemapPages,
+                sanitizeExportSubfolderName,
+            } from "./lib/staticExporter.js";
             import { escapeHtml, extractDomainFromUrl, sanitizeDomain } from "../lib/utils.js";
             import {
                 loadPersistPrefs,
@@ -498,6 +679,8 @@
             let isDomainUserModified = false;
             let loadedSiteConfig = null;
             let warningTimeoutId = null;
+            let onRoleChangedForExport = null;
+            let onFolderStatusForExport = null;
 
             // Live derivation of domain from base URL
             baseUrlInput.addEventListener("input", () => {
@@ -571,6 +754,7 @@
                     folderStatus.innerHTML = "<span class='folder-status--error'>Unsupported in this browser: Directory Picker API is unavailable.</span>";
                     btnDisconnectFolder.classList.remove("visible");
                     renderFolderValidationWarning(null);
+                    onFolderStatusForExport?.(false, "");
                     return null;
                 }
                 const handle = await getStoredDirHandle();
@@ -578,6 +762,7 @@
                     folderStatus.innerHTML = "<span class='folder-status--error'>No local site directory connected.</span>";
                     btnDisconnectFolder.classList.remove("visible");
                     renderFolderValidationWarning(null);
+                    onFolderStatusForExport?.(false, "");
                     return null;
                 }
                 const permitted = await verifyDirPermission(handle, true);
@@ -591,11 +776,13 @@
                         folderStatus.innerHTML = `<span class='folder-status--warning'>Connected to directory: <b>${escapeHtml(handle.name)}</b> (Read/Write access active &mdash; check warning below)</span>`;
                     }
                     btnDisconnectFolder.classList.add("visible");
+                    onFolderStatusForExport?.(true, handle.name);
                     return validation;
                 } else {
                     folderStatus.innerHTML = `<span class='folder-status--warning'>Directory <b>${escapeHtml(handle.name)}</b> is saved, but permission is required. Click below to grant access.</span>`;
                     btnDisconnectFolder.classList.add("visible");
                     renderFolderValidationWarning(null);
+                    onFolderStatusForExport?.(false, handle.name, true);
                     return null;
                 }
             }
@@ -899,6 +1086,7 @@
                     roleBadge.className = `role-mode-badge ${isAdmin ? "role-mode-badge--admin" : "role-mode-badge--editor"}`;
                 }
                 adminWarningBanner?.classList.toggle("visible", isAdmin);
+                onRoleChangedForExport?.(role);
             }
 
             syncRoleUi(getEditRole());
@@ -914,6 +1102,46 @@
                             : "Editor Mode enabled (safe block & metadata editing)."
                     );
                 });
+            });
+
+            // ── Orig (Preserve Original Dynamic Markup) Toggle & Backup Warning ──
+            const origToggle = document.getElementById("config-orig-toggle");
+            const origStatusEl = document.getElementById("config-orig-status");
+            const origBackupWarning = document.getElementById("orig-backup-warning");
+
+            function syncOrigUi(enabled) {
+                const isOrig = Boolean(enabled);
+                if (origToggle) origToggle.checked = isOrig;
+                if (origStatusEl) {
+                    if (isOrig) {
+                        origStatusEl.textContent = "Orig is ON — dynamic tags such as <include-html> and indexers are preserved when saving pages.";
+                        origStatusEl.className = "status-text status-text--enabled";
+                    } else {
+                        origStatusEl.textContent = "Orig is OFF — saving or downloading serializes hydrated static HTML instead of original dynamic tags.";
+                        origStatusEl.className = "status-text folder-status--warning";
+                    }
+                }
+                origBackupWarning?.classList.toggle("visible", !isOrig);
+            }
+
+            syncOrigUi(getOrigSetting());
+
+            origToggle?.addEventListener("change", (e) => {
+                const enabled = setOrigSetting(e.target.checked);
+                syncOrigUi(enabled);
+                showSuccess(
+                    enabled
+                        ? "Orig enabled — dynamic source tags will be preserved on save."
+                        : "Orig disabled — static rendered HTML will be saved (keep an original dynamic backup)."
+                );
+            });
+
+            window.addEventListener("storage", (e) => {
+                if (e.key === "woosh.renderOriginal") {
+                    syncOrigUi(getOrigSetting());
+                } else if (e.key === "woosh.editRole") {
+                    syncRoleUi(getEditRole());
+                }
             });
 
             // ── History & Storage ──
@@ -1226,10 +1454,355 @@
                 showSuccess("Cleared pending edits queue.");
             });
 
+            // ── Admin Bulk Static Site Export Controller ──
+            const exportLockEl = document.getElementById("static-export-editor-lock");
+            const exportBodyEl = document.getElementById("static-export-admin-body");
+            const btnExportEnableAdmin = document.getElementById("btn-export-enable-admin");
+            const exportSitemapSummary = document.getElementById("export-sitemap-summary");
+            const btnExportRefreshPages = document.getElementById("btn-export-refresh-pages");
+
+            const exportTargetFs = document.getElementById("export-target-fs");
+            const exportTargetOpfs = document.getElementById("export-target-opfs");
+            const exportTargetSw = document.getElementById("export-target-sw");
+            const exportTargetDownload = document.getElementById("export-target-download");
+            const exportCardFs = document.getElementById("export-card-fs");
+            const exportCardOpfs = document.getElementById("export-card-opfs");
+            const exportCardSw = document.getElementById("export-card-sw");
+            const exportCardDownload = document.getElementById("export-card-download");
+            const exportFsSub = document.getElementById("export-target-fs-sub");
+            const exportOpfsSub = document.getElementById("export-target-opfs-sub");
+            const exportSwSub = document.getElementById("export-target-sw-sub");
+
+            const exportModeSubfolder = document.getElementById("export-mode-subfolder");
+            const exportModeInplace = document.getElementById("export-mode-inplace");
+            const exportCardSubfolder = document.getElementById("export-mode-card-subfolder");
+            const exportCardInplace = document.getElementById("export-mode-card-inplace");
+            const exportSubfolderBox = document.getElementById("export-subfolder-box");
+            const exportSubfolderInput = document.getElementById("export-subfolder-input");
+            const exportInplaceWarning = document.getElementById("export-inplace-warning");
+            const exportInplaceConfirm = document.getElementById("export-inplace-confirm");
+            const exportConfirmCopy = document.getElementById("export-confirm-copy");
+            const btnExportConfirmInplace = document.getElementById("btn-export-confirm-inplace");
+            const btnExportConfirmCancel = document.getElementById("btn-export-confirm-cancel");
+
+            const btnExportStart = document.getElementById("btn-export-start");
+            const btnExportCancel = document.getElementById("btn-export-cancel");
+            const exportProgressWrap = document.getElementById("export-progress-wrap");
+            const exportProgressLabel = document.getElementById("export-progress-label");
+            const exportProgressCount = document.getElementById("export-progress-count");
+            const exportProgressFill = document.getElementById("export-progress-fill");
+            const exportResultsTbody = document.getElementById("export-results-tbody");
+
+            let exportAbortController = null;
+            let exportRunning = false;
+            let exportSeededTargets = false;
+            let exportCachedPageCount = 0;
+            let exportMasterDirConnected = false;
+
+            function getSelectedExportMode() {
+                return exportModeInplace?.checked ? "in-place" : "subfolder";
+            }
+
+            function syncExportModeUi() {
+                const mode = getSelectedExportMode();
+                const isInPlace = mode === "in-place";
+                exportCardSubfolder?.classList.toggle("is-selected", !isInPlace);
+                exportCardInplace?.classList.toggle("is-selected", isInPlace);
+                if (exportSubfolderBox) exportSubfolderBox.hidden = isInPlace;
+                exportInplaceWarning?.classList.toggle("visible", isInPlace);
+                exportInplaceConfirm?.classList.remove("visible");
+            }
+
+            function syncExportFolderState(connected, dirName = "", needsPermission = false) {
+                exportMasterDirConnected = Boolean(connected);
+                const fsSupported = Boolean("showDirectoryPicker" in window);
+                if (exportCardFs) exportCardFs.classList.toggle("is-disabled", !fsSupported || !connected);
+                if (exportTargetFs) {
+                    exportTargetFs.disabled = !fsSupported || !connected;
+                    if (!fsSupported || !connected) {
+                        exportTargetFs.checked = false;
+                    }
+                }
+                if (exportFsSub) {
+                    if (!fsSupported) {
+                        exportFsSub.textContent = "Unsupported in this browser.";
+                    } else if (connected) {
+                        exportFsSub.textContent = `Connected: "${dirName}" (ready for read/write).`;
+                    } else if (needsPermission && dirName) {
+                        exportFsSub.textContent = `Folder "${dirName}" needs write permission — reconnect above first.`;
+                    } else {
+                        exportFsSub.textContent = "Connect a Local Master Directory above to enable.";
+                    }
+                }
+            }
+
+            function syncExportCapabilities(caps) {
+                if (!caps) return;
+                if (exportCardOpfs) exportCardOpfs.classList.toggle("is-disabled", !caps.opfs.supported && !caps.swCache.supported);
+                if (exportOpfsSub) {
+                    exportOpfsSub.textContent = caps.opfs.supported
+                        ? "Write static pages to Origin Private File System."
+                        : `Unavailable (${caps.opfs.reason || "falls back to SW Cache"}).`;
+                }
+                if (exportTargetOpfs) {
+                    exportTargetOpfs.disabled = !caps.opfs.supported && !caps.swCache.supported;
+                    if (exportTargetOpfs.disabled) exportTargetOpfs.checked = false;
+                }
+
+                if (exportCardSw) exportCardSw.classList.toggle("is-disabled", !caps.swCache.supported);
+                if (exportTargetSw) {
+                    exportTargetSw.disabled = !caps.swCache.supported;
+                    if (exportTargetSw.disabled) exportTargetSw.checked = false;
+                }
+                if (exportSwSub && !caps.swCache.supported) {
+                    exportSwSub.textContent = `Unavailable (${caps.swCache.reason || "requires secure context"}).`;
+                }
+
+                if (exportCardDownload) exportCardDownload.classList.toggle("is-disabled", !caps.download.supported);
+                if (exportTargetDownload) {
+                    exportTargetDownload.disabled = !caps.download.supported;
+                    if (exportTargetDownload.disabled) exportTargetDownload.checked = false;
+                }
+
+                if (!exportSeededTargets) {
+                    exportSeededTargets = true;
+                    const prefs = loadPersistPrefs();
+                    if (exportTargetFs && !exportTargetFs.disabled) exportTargetFs.checked = Boolean(prefs.useFsApi && exportMasterDirConnected);
+                    if (exportTargetOpfs && !exportTargetOpfs.disabled) exportTargetOpfs.checked = Boolean(prefs.useOpfs);
+                    if (exportTargetSw && !exportTargetSw.disabled) exportTargetSw.checked = Boolean(prefs.useSwCache);
+                    if (exportTargetDownload && !exportTargetDownload.disabled) exportTargetDownload.checked = Boolean(prefs.useDownload);
+                }
+            }
+
+            async function refreshExportSitemapPreview() {
+                if (!exportSitemapSummary) return;
+                exportSitemapSummary.textContent = "Scanning resolved sitemap.html...";
+                try {
+                    const { pages, sourcePath } = await loadExportableSitemapPages(loadedSiteConfig);
+                    exportCachedPageCount = pages.length;
+                    exportSitemapSummary.innerHTML =
+                        `Found <strong>${pages.length}</strong> active ${pages.length === 1 ? "page" : "pages"} in <code>${escapeHtml(sourcePath)}</code>.`;
+                } catch (err) {
+                    exportCachedPageCount = 0;
+                    exportSitemapSummary.textContent = `Failed to load sitemap pages: ${err.message}`;
+                }
+            }
+
+            function syncExportRoleUi(role) {
+                const isAdmin = role === "admin";
+                if (exportLockEl) exportLockEl.hidden = isAdmin;
+                if (exportBodyEl) exportBodyEl.hidden = !isAdmin;
+                if (isAdmin) {
+                    syncExportModeUi();
+                    refreshExportSitemapPreview();
+                }
+            }
+
+            btnExportEnableAdmin?.addEventListener("click", () => {
+                const nextRole = setEditRole("admin");
+                syncRoleUi(nextRole);
+                showSuccess("Admin Mode enabled — Bulk Static Site Export unlocked.");
+            });
+
+            btnExportRefreshPages?.addEventListener("click", () => {
+                refreshExportSitemapPreview();
+            });
+
+            [exportModeSubfolder, exportModeInplace].forEach((radio) => {
+                radio?.addEventListener("change", () => syncExportModeUi());
+            });
+
+            btnExportConfirmCancel?.addEventListener("click", () => {
+                exportInplaceConfirm?.classList.remove("visible");
+            });
+
+            function collectExportTargets() {
+                return {
+                    masterDir: Boolean(exportTargetFs?.checked && !exportTargetFs?.disabled),
+                    opfs: Boolean(exportTargetOpfs?.checked && !exportTargetOpfs?.disabled),
+                    swCache: Boolean(exportTargetSw?.checked && !exportTargetSw?.disabled),
+                    download: Boolean(exportTargetDownload?.checked && !exportTargetDownload?.disabled),
+                };
+            }
+
+            function validateBeforeExport() {
+                if (getEditRole() !== "admin") {
+                    showError("Switch to Admin Mode before running Bulk Static Site Export.");
+                    return null;
+                }
+                const targets = collectExportTargets();
+                if (!targets.masterDir && !targets.opfs && !targets.swCache && !targets.download) {
+                    showError("Select at least one Persist Target for the static export.");
+                    return null;
+                }
+                const mode = getSelectedExportMode();
+                let subfolder = "";
+                if (mode === "subfolder") {
+                    const subCheck = sanitizeExportSubfolderName(exportSubfolderInput?.value || "");
+                    if (!subCheck.ok) {
+                        showError(subCheck.error || "Enter a valid export subfolder name.");
+                        return null;
+                    }
+                    subfolder = subCheck.subfolder;
+                    if (exportSubfolderInput) exportSubfolderInput.value = subfolder;
+                }
+                return { mode, subfolder, targets };
+            }
+
+            async function executeBulkExportRun(spec) {
+                if (!spec || exportRunning) return;
+                exportRunning = true;
+                exportAbortController = new AbortController();
+                exportInplaceConfirm?.classList.remove("visible");
+
+                if (btnExportStart) btnExportStart.disabled = true;
+                if (btnExportRefreshPages) btnExportRefreshPages.disabled = true;
+                if (btnExportCancel) {
+                    btnExportCancel.hidden = false;
+                    btnExportCancel.disabled = false;
+                }
+                exportProgressWrap?.classList.add("visible");
+                if (exportResultsTbody) exportResultsTbody.innerHTML = "";
+                if (exportProgressFill) exportProgressFill.style.width = "0%";
+                if (exportProgressCount) exportProgressCount.textContent = "0 / 0";
+                if (exportProgressLabel) exportProgressLabel.textContent = "Loading active sitemap pages...";
+
+                const rowMap = new Map();
+
+                try {
+                    const summary = await runBulkStaticExport({
+                        mode: spec.mode,
+                        subfolder: spec.subfolder,
+                        targets: spec.targets,
+                        signal: exportAbortController.signal,
+                        onProgress: (ev) => {
+                            const total = ev.total || 1;
+                            const pct = Math.max(0, Math.min(100, Math.round(((ev.index || 0) / total) * 100)));
+                            if (exportProgressFill) exportProgressFill.style.width = `${pct}%`;
+                            if (exportProgressCount) exportProgressCount.textContent = `${ev.index || 0} / ${ev.total || 0}`;
+
+                            if (ev.phase === "rendering" && ev.page) {
+                                if (exportProgressLabel) exportProgressLabel.textContent = `Rendering ${ev.page.loc}...`;
+                                if (exportResultsTbody && !rowMap.has(ev.page.loc)) {
+                                    const tr = document.createElement("tr");
+                                    tr.innerHTML = `
+                                        <td class="export-col-path">${escapeHtml(ev.page.loc)}</td>
+                                        <td class="export-col-path">${escapeHtml(ev.outPath || "")}</td>
+                                        <td class="export-status-pending">Rendering</td>
+                                        <td class="export-col-time">&mdash;</td>
+                                    `;
+                                    exportResultsTbody.appendChild(tr);
+                                    rowMap.set(ev.page.loc, tr);
+                                }
+                            } else if ((ev.phase === "page-done" || ev.phase === "page-error") && ev.row) {
+                                const tr = rowMap.get(ev.row.loc);
+                                const statusCell =
+                                    ev.row.status === "ok"
+                                        ? `<span class="export-status-ok">Exported (${escapeHtml((ev.row.targets || []).join(", "))})</span>`
+                                        : `<span class="export-status-error">Failed: ${escapeHtml(ev.row.error || "Unknown error")}</span>`;
+                                const timeText = ev.row.status === "ok" ? `${ev.row.durationMs || 0} ms` : "—";
+                                if (tr) {
+                                    tr.children[2].innerHTML = statusCell;
+                                    tr.children[3].textContent = timeText;
+                                }
+                            } else if (ev.phase === "writing-metadata") {
+                                if (exportProgressLabel) exportProgressLabel.textContent = "Generating sitemap.xml & feed.xml...";
+                            }
+                        },
+                    });
+
+                    if (Array.isArray(summary.xmlWritten) && summary.xmlWritten.length > 0 && exportResultsTbody) {
+                        for (const xmlOutPath of summary.xmlWritten) {
+                            const tr = document.createElement("tr");
+                            tr.innerHTML = `
+                                <td class="export-col-path">metadata</td>
+                                <td class="export-col-path">${escapeHtml(xmlOutPath)}</td>
+                                <td><span class="export-status-ok">Generated</span></td>
+                                <td class="export-col-time">&mdash;</td>
+                            `;
+                            exportResultsTbody.appendChild(tr);
+                        }
+                    }
+
+                    if (exportProgressFill) {
+                        exportProgressFill.style.width = summary.canceled
+                            ? `${Math.round((summary.exportedCount / Math.max(1, summary.totalPages)) * 100)}%`
+                            : "100%";
+                    }
+                    if (exportProgressCount) {
+                        exportProgressCount.textContent = `${summary.exportedCount} / ${summary.totalPages}`;
+                    }
+
+                    if (summary.opfsFallbackWarning) {
+                        showWarning(summary.opfsFallbackWarning);
+                    }
+
+                    if (summary.canceled) {
+                        if (exportProgressLabel) exportProgressLabel.textContent = `Canceled (${summary.exportedCount} exported before stop).`;
+                        showWarning(`Static export canceled after ${summary.exportedCount} page(s).`);
+                    } else if (summary.failedCount > 0) {
+                        if (exportProgressLabel) exportProgressLabel.textContent = `Completed with ${summary.failedCount} error(s).`;
+                        showError(`Static export finished with ${summary.exportedCount} exported and ${summary.failedCount} failed.`);
+                    } else {
+                        const extraNote = summary.mode === "subfolder" ? ` (+ sitemap.xml & feed.xml in ${summary.subfolder}/)` : "";
+                        if (exportProgressLabel) exportProgressLabel.textContent = `Completed: ${summary.exportedCount} static page(s)${extraNote}.`;
+                        showSuccess(`Exported ${summary.exportedCount} static page(s)${extraNote}.`);
+                    }
+
+                    await refreshSwAndPendingStatus();
+                } catch (err) {
+                    if (exportProgressLabel) exportProgressLabel.textContent = `Export failed: ${err.message}`;
+                    showError("Bulk static export failed: " + err.message);
+                } finally {
+                    exportRunning = false;
+                    exportAbortController = null;
+                    if (btnExportStart) btnExportStart.disabled = false;
+                    if (btnExportRefreshPages) btnExportRefreshPages.disabled = false;
+                    if (btnExportCancel) btnExportCancel.hidden = true;
+                }
+            }
+
+            btnExportStart?.addEventListener("click", () => {
+                const spec = validateBeforeExport();
+                if (!spec) return;
+                if (spec.mode === "in-place") {
+                    if (exportConfirmCopy) {
+                        const pageCountLabel = exportCachedPageCount > 0 ? `${exportCachedPageCount} active page(s)` : "all active sitemap pages";
+                        exportConfirmCopy.textContent = `This will overwrite ${pageCountLabel} directly at their live paths inside your selected target(s). Keep an original backup with all dynamic CMS tags before proceeding.`;
+                    }
+                    exportInplaceConfirm?.classList.add("visible");
+                    return;
+                }
+                executeBulkExportRun(spec);
+            });
+
+            btnExportConfirmInplace?.addEventListener("click", () => {
+                const spec = validateBeforeExport();
+                if (!spec) return;
+                executeBulkExportRun(spec);
+            });
+
+            btnExportCancel?.addEventListener("click", () => {
+                if (exportAbortController) {
+                    exportAbortController.abort();
+                    if (btnExportCancel) btnExportCancel.disabled = true;
+                    if (exportProgressLabel) exportProgressLabel.textContent = "Canceling export...";
+                }
+            });
+
+            onRoleChangedForExport = syncExportRoleUi;
+            onFolderStatusForExport = syncExportFolderState;
+            syncExportRoleUi(getEditRole());
+
             // Init
-            loadConfig().then(() => updateFolderStatus());
+            loadConfig().then(async () => {
+                await updateFolderStatus();
+                if (browserCaps) syncExportCapabilities(browserCaps);
+            });
             refreshStorageInfo();
-            renderPersistPanel();
+            renderPersistPanel().then(() => {
+                if (browserCaps) syncExportCapabilities(browserCaps);
+            });
 
             try {
                 const { loadGitWorkerPrefs } = await import("./lib/gitWorkerClient.js");

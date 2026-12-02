@@ -51,8 +51,22 @@ import { listEditableSiteFiles, getSiteCache } from "../lib/siteScanner.js";
 import { parseSitemapEntries } from "../../lib/sitemap-generator.js";
 import { loadSiteConfig } from "../../lib/siteConfigStore.js";
 import { saveFileSmart, readFileFromDir } from "../../lib/fileIO.js";
-import { readLocalPersistedText } from "../../lib/persistStore.js";
+import {
+  readLocalPersistedText,
+  sanitizeArbitraryStoragePath,
+  isLikelyBinaryPath,
+  SW_EDITS_CACHE,
+} from "../../lib/persistStore.js";
 import { getStoredDirHandle, verifyDirPermission } from "../../lib/dirStore.js";
+import {
+  STORAGE_BACKENDS,
+  formatStorageBytes,
+  formatStorageResourceKey,
+  buildStorageFolderTree,
+  discoverAllAccessibleStorage,
+  readAccessibleStorageFile,
+  writeAccessibleStorageFile,
+} from "../lib/storageExplorer.js";
 import { getTrackedIncludes } from "../../plugins/woosh/IncludeHtml.js";
 import { createNSStore } from "../../lib/nsstore.js";
 import { escapeHtml } from "../../lib/utils.js";
@@ -78,9 +92,9 @@ export class SourceStudio extends HTMLElement {
     this._isOpen = false;
     this._triggersVisible = studioPrefsStore.getItem("adminTriggers") !== false;
 
-    this._activeTab = "body"; // "body" | "css" | "fragments" | "files"
-    this._selectedResource = null; // { kind, key, path, label, inlineIndex? }
-    this._buffers = new Map(); // resourceKey -> { initial, current, kind, path, label, dirty, inlineIndex? }
+    this._activeTab = "body"; // "body" | "css" | "fragments" | "files" | "storage"
+    this._selectedResource = null; // { kind, key, path, label, inlineIndex?, backend?, scope? }
+    this._buffers = new Map(); // resourceKey -> { initial, current, kind, path, label, dirty, inlineIndex?, backend?, scope?, isBinary?, readOnly? }
 
     this._discoveredCss = [];
     this._discoveredInlineStyles = [];
@@ -98,6 +112,17 @@ export class SourceStudio extends HTMLElement {
     this._wordWrap = false;
     this._findQuery = "";
     this._findIdx = 0;
+
+    this._storageSnapshot = null;
+    this._storageLoading = false;
+    this._storageDirectBackend = STORAGE_BACKENDS.OPFS;
+    this._storageDirectScope = SW_EDITS_CACHE;
+    this._storageExpandedNodes = new Set([
+      "root:fs",
+      "root:opfs",
+      "root:swcache",
+      "root:idb",
+    ]);
 
     this._triggerRepositionRaf = null;
     this._onWindowLayoutChange = null;
@@ -441,6 +466,71 @@ export class SourceStudio extends HTMLElement {
           color: var(--text-alt);
           opacity: 0.85;
         }
+        .wss-direct-box {
+          padding: 8px 10px;
+          border-bottom: 1px solid var(--border);
+          background: var(--background-alt);
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+        }
+        .wss-direct-box[hidden] {
+          display: none;
+        }
+        .wss-direct-box label {
+          font-size: 0.68rem;
+          font-weight: 800;
+          text-transform: uppercase;
+          letter-spacing: 0.05em;
+          color: var(--text-alt);
+        }
+        .wss-direct-row {
+          display: flex;
+          gap: 5px;
+          align-items: center;
+        }
+        .wss-direct-box select,
+        .wss-direct-box input {
+          padding: 6px 8px;
+          font-size: 0.78rem;
+          min-width: 0;
+          flex: 1;
+          border-radius: 6px;
+          border: 1px solid var(--border);
+          background: var(--background-main);
+          color: var(--text-main);
+          font-family: var(--font-ui);
+        }
+        .wss-tree-folder-btn {
+          display: flex;
+          align-items: center;
+          gap: 5px;
+          width: 100%;
+          min-height: 30px;
+          padding: 4px 6px;
+          border-radius: 6px;
+          border: 1px solid transparent;
+          background: transparent;
+          color: var(--text-h, var(--text-main));
+          font-family: var(--font-ui);
+          font-size: 0.76rem;
+          font-weight: 700;
+          text-align: left;
+          cursor: pointer;
+          box-sizing: border-box;
+        }
+        .wss-tree-folder-btn:hover {
+          background: var(--background-alt);
+          border-color: var(--border);
+        }
+        .wss-tree-chevron {
+          width: 12px;
+          display: inline-block;
+          text-align: center;
+          font-size: 0.72rem;
+          color: var(--text-alt);
+          flex-shrink: 0;
+        }
         .wss-visit-confirm {
           padding: 8px 10px;
           border-bottom: 1px solid var(--border);
@@ -491,6 +581,8 @@ export class SourceStudio extends HTMLElement {
           padding: 4px 10px;
           font-size: 0.76rem;
           border-radius: 6px;
+          white-space: nowrap;
+          flex-shrink: 0;
         }
         .wss-find-bar {
           display: flex;
@@ -560,6 +652,7 @@ export class SourceStudio extends HTMLElement {
         .wss-stats {
           font-size: 0.75rem;
           color: var(--text-alt);
+          font-variant-numeric: tabular-nums;
         }
         .wss-footer-actions {
           display: flex;
@@ -569,7 +662,7 @@ export class SourceStudio extends HTMLElement {
         @media (max-width: 820px) {
           .wss-workspace {
             grid-template-columns: 1fr;
-            grid-template-rows: 170px minmax(0, 1fr);
+            grid-template-rows: 220px minmax(0, 1fr);
           }
           .wss-sidebar {
             border-right: none;
@@ -606,6 +699,7 @@ export class SourceStudio extends HTMLElement {
             <button type="button" class="wss-tab-btn" data-tab="css">Stylesheets (CSS)</button>
             <button type="button" class="wss-tab-btn" data-tab="fragments">Fragments (&lt;include-html&gt;)</button>
             <button type="button" class="wss-tab-btn" data-tab="files">Site Text Files</button>
+            <button type="button" class="wss-tab-btn" data-tab="storage">Storage Explorer</button>
           </div>
 
           <div class="wss-workspace">
@@ -615,6 +709,23 @@ export class SourceStudio extends HTMLElement {
                 <div style="display: flex; gap: 6px;">
                   <button type="button" class="woosh-btn wss-tool-btn" id="wss-refresh-btn" style="flex: 1;">Rescan</button>
                   <button type="button" class="woosh-btn wss-tool-btn" id="wss-new-file-toggle" style="flex: 1;">+ New File</button>
+                </div>
+              </div>
+
+              <div class="wss-direct-box" id="wss-direct-path-box" hidden>
+                <label for="wss-direct-path-input">Direct Path Opener</label>
+                <div class="wss-direct-row">
+                  <select id="wss-direct-backend" aria-label="Accessible storage backend">
+                    <option value="opfs">OPFS Root</option>
+                    <option value="fs">Master Directory</option>
+                    <option value="swcache">SW Cache Bucket</option>
+                    <option value="idb">IndexedDB Payloads</option>
+                  </select>
+                  <select id="wss-direct-bucket" hidden aria-label="Service Worker Cache bucket"></select>
+                </div>
+                <div class="wss-direct-row">
+                  <input type="text" id="wss-direct-path-input" placeholder="/woosh-site/index.html or /.htaccess" aria-label="Open file at arbitrary accessible path" />
+                  <button type="button" class="woosh-btn active wss-tool-btn" id="wss-direct-open-btn">Open Path</button>
                 </div>
               </div>
 
@@ -706,13 +817,16 @@ export class SourceStudio extends HTMLElement {
     });
 
     this.shadowRoot.querySelectorAll("[data-tab]").forEach((btn) => {
-      btn.addEventListener("click", () => {
+      btn.addEventListener("click", async () => {
         const nextTab = btn.getAttribute("data-tab");
         if (nextTab) {
           this._activeTab = nextTab;
           this._renderTabs();
+          if (nextTab === "storage" && !this._storageSnapshot) {
+            await this._refreshStorageSnapshot();
+          }
           this._renderSidebarList();
-          this._autoSelectFirstInTab();
+          await this._autoSelectFirstInTab();
         }
       });
     });
@@ -725,9 +839,32 @@ export class SourceStudio extends HTMLElement {
     id("wss-refresh-btn")?.addEventListener("click", async () => {
       this._relUpLookupCache.clear();
       await this._discoverResources();
+      if (this._activeTab === "storage") {
+        await this._refreshStorageSnapshot();
+      }
       this._renderSidebarList();
       this._renderInlineTriggers();
-      emitWooshEvent(WOOSH_EVENTS.FLASH, { message: "Rescanned page & site resources." });
+      emitWooshEvent(WOOSH_EVENTS.FLASH, { message: "Rescanned page, site & storage resources." });
+    });
+
+    id("wss-direct-backend")?.addEventListener("change", (e) => {
+      this._storageDirectBackend = e.target.value || STORAGE_BACKENDS.OPFS;
+      this._syncDirectStorageControls();
+    });
+
+    id("wss-direct-bucket")?.addEventListener("change", (e) => {
+      this._storageDirectScope = e.target.value || SW_EDITS_CACHE;
+    });
+
+    id("wss-direct-open-btn")?.addEventListener("click", () => {
+      this._openDirectStoragePath();
+    });
+
+    id("wss-direct-path-input")?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        this._openDirectStoragePath();
+      }
     });
 
     id("wss-new-file-toggle")?.addEventListener("click", () => {
@@ -738,10 +875,17 @@ export class SourceStudio extends HTMLElement {
         box.removeAttribute("hidden");
         const pathInput = id("wss-new-file-path");
         if (pathInput) {
-          const folder = getParentFolderPath(location.pathname);
-          pathInput.placeholder = `${folder}custom.html`;
-          if (!pathInput.value.trim()) {
-            pathInput.value = folder;
+          if (this._activeTab === "storage") {
+            pathInput.placeholder = "/.htaccess or /notes.txt or /CNAME";
+            if (!pathInput.value.trim()) {
+              pathInput.value = this._storageDirectBackend === STORAGE_BACKENDS.OPFS ? "/woosh-site/" : "/";
+            }
+          } else {
+            const folder = getParentFolderPath(location.pathname);
+            pathInput.placeholder = `${folder}custom.html`;
+            if (!pathInput.value.trim()) {
+              pathInput.value = folder;
+            }
           }
           pathInput.focus();
         }
@@ -903,7 +1047,7 @@ export class SourceStudio extends HTMLElement {
     }
   }
 
-  async open({ tab = null, path = null, kind = null, inlineIndex = null } = {}) {
+  async open({ tab = null, path = null, kind = null, inlineIndex = null, backend = null, scope = null } = {}) {
     if (!isAdminMode()) {
       emitWooshEvent(WOOSH_EVENTS.FLASH, {
         message: "Admin Mode required to open Source Studio.",
@@ -922,8 +1066,10 @@ export class SourceStudio extends HTMLElement {
 
     await this._discoverResources();
 
-    if (tab && ["body", "css", "fragments", "files"].includes(tab)) {
+    if (tab && ["body", "css", "fragments", "files", "storage"].includes(tab)) {
       this._activeTab = tab;
+    } else if (kind === "storage") {
+      this._activeTab = "storage";
     } else if (kind === "fragment") {
       this._activeTab = "fragments";
     } else if (kind === "css" || kind === "inline-style") {
@@ -944,6 +1090,19 @@ export class SourceStudio extends HTMLElement {
         path: location.pathname,
         label: `Inline <style> #${inlineIndex + 1}`,
         inlineIndex,
+      });
+    } else if (kind === "storage" && path) {
+      const targetBackend = backend || STORAGE_BACKENDS.OPFS;
+      const targetScope = scope || "default";
+      const clean = sanitizeArbitraryStoragePath(path);
+      const targetPath = clean.ok ? clean.path : path;
+      await this._selectResource({
+        kind: "storage",
+        backend: targetBackend,
+        scope: targetScope,
+        key: formatStorageResourceKey(targetBackend, targetScope, targetPath),
+        path: targetPath,
+        label: targetPath.split("/").pop() || targetPath,
       });
     } else if (path) {
       const clean = sanitizeSitePath(path, location.pathname);
@@ -1234,12 +1393,139 @@ export class SourceStudio extends HTMLElement {
     this._discoveredSiteFiles = siteScan.files;
     this._filesFromDir = siteScan.fromDirectory;
     this._discoveredFolderFiles = listFilesInSameFolder(this._discoveredSiteFiles, currentNorm);
+
+    await this._refreshStorageSnapshot();
+  }
+
+  async _refreshStorageSnapshot() {
+    this._storageLoading = true;
+    try {
+      this._storageSnapshot = await discoverAllAccessibleStorage({ maxEntries: 1200 });
+      if (
+        this._storageSnapshot?.fs?.connected &&
+        this._storageDirectBackend === STORAGE_BACKENDS.OPFS &&
+        this._storageSnapshot.opfs.entries.length === 0
+      ) {
+        this._storageDirectBackend = STORAGE_BACKENDS.FS;
+      }
+      this._syncDirectStorageControls();
+    } catch (err) {
+      console.warn("Storage snapshot scan failed:", err);
+    } finally {
+      this._storageLoading = false;
+    }
+  }
+
+  _syncDirectStorageControls() {
+    const directBox = this._id("wss-direct-path-box");
+    const backendSel = this._id("wss-direct-backend");
+    const bucketSel = this._id("wss-direct-bucket");
+    const pathInput = this._id("wss-direct-path-input");
+
+    if (directBox) {
+      if (this._activeTab === "storage") {
+        directBox.removeAttribute("hidden");
+      } else {
+        directBox.setAttribute("hidden", "");
+      }
+    }
+
+    if (backendSel) {
+      backendSel.value = this._storageDirectBackend;
+    }
+
+    if (bucketSel) {
+      const buckets = (this._storageSnapshot?.swcache?.buckets || []).map((b) => b.cacheName);
+      if (!buckets.includes(SW_EDITS_CACHE)) buckets.unshift(SW_EDITS_CACHE);
+      bucketSel.innerHTML = buckets
+        .map((name) => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`)
+        .join("");
+      if (buckets.includes(this._storageDirectScope)) {
+        bucketSel.value = this._storageDirectScope;
+      } else if (buckets[0]) {
+        this._storageDirectScope = buckets[0];
+        bucketSel.value = buckets[0];
+      }
+      if (this._storageDirectBackend === STORAGE_BACKENDS.SW_CACHE) {
+        bucketSel.removeAttribute("hidden");
+      } else {
+        bucketSel.setAttribute("hidden", "");
+      }
+    }
+
+    if (pathInput) {
+      if (this._storageDirectBackend === STORAGE_BACKENDS.FS) {
+        pathInput.placeholder = "/.htaccess or /CNAME or /_WOOSH_/site.config.json";
+      } else if (this._storageDirectBackend === STORAGE_BACKENDS.OPFS) {
+        pathInput.placeholder = "/woosh-site/index.html or /notes.txt";
+      } else if (this._storageDirectBackend === STORAGE_BACKENDS.SW_CACHE) {
+        pathInput.placeholder = "/index.html or /static-export/sitemap.xml";
+      } else {
+        pathInput.placeholder = "/index.html";
+      }
+    }
+  }
+
+  async _openDirectStoragePath() {
+    const backend = this._id("wss-direct-backend")?.value || this._storageDirectBackend;
+    const pathInput = this._id("wss-direct-path-input");
+    const rawPath = pathInput?.value?.trim() || "";
+    const clean = sanitizeArbitraryStoragePath(rawPath);
+    if (!clean.ok) {
+      emitWooshEvent(WOOSH_EVENTS.FLASH, {
+        message: clean.error || "Enter a valid accessible file path.",
+        isError: true,
+      });
+      return;
+    }
+
+    let scope = "root";
+    if (backend === STORAGE_BACKENDS.FS) {
+      scope = this._storageSnapshot?.fs?.dirName || "master";
+    } else if (backend === STORAGE_BACKENDS.SW_CACHE) {
+      scope = this._id("wss-direct-bucket")?.value || this._storageDirectScope || SW_EDITS_CACHE;
+    } else if (backend === STORAGE_BACKENDS.IDB) {
+      scope = "files";
+    }
+
+    const probe = await readAccessibleStorageFile({ backend, scope, path: clean.path });
+    if (!probe.ok) {
+      emitWooshEvent(WOOSH_EVENTS.FLASH, {
+        message: probe.error || `Cannot open ${clean.path} in ${backend}.`,
+        isError: true,
+      });
+      return;
+    }
+
+    // Expand ancestor folder nodes so the item reveals in the tree
+    this._storageExpandedNodes.add(`root:${backend}`);
+    if (backend === STORAGE_BACKENDS.SW_CACHE) {
+      this._storageExpandedNodes.add(`bucket:${scope}`);
+    }
+    const segs = clean.segments;
+    for (let i = 0; i < segs.length - 1; i++) {
+      const folderPath = "/" + segs.slice(0, i + 1).join("/");
+      this._storageExpandedNodes.add(`tree:${backend}:${scope}:${folderPath}`);
+    }
+
+    const key = formatStorageResourceKey(backend, scope, clean.path);
+    const label = segs[segs.length - 1] || clean.path;
+    this._buffers.delete(key);
+    await this._selectResource({
+      kind: "storage",
+      backend,
+      scope,
+      key,
+      path: clean.path,
+      label,
+    });
   }
 
   _renderTabs() {
     this.shadowRoot.querySelectorAll("[data-tab]").forEach((btn) => {
       btn.classList.toggle("active", btn.getAttribute("data-tab") === this._activeTab);
     });
+    this._syncDirectStorageControls();
   }
 
   _navigateToPage(targetPath) {
@@ -1400,6 +1686,8 @@ export class SourceStudio extends HTMLElement {
           );
         });
       }
+    } else if (this._activeTab === "storage") {
+      this._renderStorageExplorerSidebar(chunks, query, matches, isDirty, isActive);
     } else if (query) {
       const filtered = this._discoveredSiteFiles.filter((f) => matches(f.path));
       chunks.push(`<div class="wss-group-label">Site-Wide Search Results (${filtered.length})</div>`);
@@ -1497,6 +1785,19 @@ export class SourceStudio extends HTMLElement {
     }
 
     listEl.innerHTML = chunks.join("");
+    listEl.querySelectorAll("[data-folder-toggle]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const nodeId = btn.getAttribute("data-folder-toggle");
+        if (!nodeId) return;
+        if (this._storageExpandedNodes.has(nodeId)) {
+          this._storageExpandedNodes.delete(nodeId);
+        } else {
+          this._storageExpandedNodes.add(nodeId);
+        }
+        this._renderSidebarList();
+      });
+    });
+
     listEl.querySelectorAll("[data-res-key]").forEach((btn) => {
       btn.addEventListener("click", async () => {
         const inlineRaw = btn.getAttribute("data-inline-idx");
@@ -1505,6 +1806,8 @@ export class SourceStudio extends HTMLElement {
           key: btn.getAttribute("data-res-key"),
           path: btn.getAttribute("data-res-path"),
           label: btn.getAttribute("data-res-label"),
+          backend: btn.getAttribute("data-res-backend") || undefined,
+          scope: btn.getAttribute("data-res-scope") || undefined,
           inlineIndex: inlineRaw !== null ? Number(inlineRaw) : undefined,
         });
       });
@@ -1518,7 +1821,212 @@ export class SourceStudio extends HTMLElement {
     });
   }
 
+  _renderStorageExplorerSidebar(chunks, query, matches, isDirty, isActive) {
+    if (this._storageLoading && !this._storageSnapshot) {
+      chunks.push('<div class="wss-empty-note">Scanning accessible browser storage...</div>');
+      return;
+    }
+    const snap = this._storageSnapshot || {
+      fs: { supported: false, connected: false, entries: [] },
+      opfs: { supported: false, entries: [] },
+      swcache: { supported: false, buckets: [] },
+      idb: { supported: true, entries: [] },
+    };
+
+    const renderStorageFileRow = ({ backend, scope, entry, depth = 0 }) => {
+      const key = formatStorageResourceKey(backend, scope, entry.path);
+      const dirtyDot = isDirty(key) ? '<span class="wss-res-dirty" title="Unsaved edits"></span>' : "";
+      const activeCls = isActive(key) ? " active" : "";
+      const padLeft = Math.min(48, depth * 12 + 8);
+      const sizeText = typeof entry.size === "number" && entry.size > 0
+        ? formatStorageBytes(entry.size)
+        : (entry.path.split(".").pop()?.toUpperCase() || "FILE");
+      const name = entry.name || entry.path.split("/").pop() || entry.path;
+
+      return `
+        <button type="button" class="wss-res-item${activeCls}" style="padding-left: ${padLeft}px;"
+          data-res-kind="storage"
+          data-res-backend="${escapeHtml(backend)}"
+          data-res-scope="${escapeHtml(scope)}"
+          data-res-key="${escapeHtml(key)}"
+          data-res-path="${escapeHtml(entry.path)}"
+          data-res-label="${escapeHtml(name)}">
+          <span class="wss-res-name" title="${escapeHtml(entry.path)}">${escapeHtml(name)}</span>
+          ${dirtyDot}
+          <span class="wss-res-meta">${escapeHtml(sizeText)}</span>
+        </button>
+      `;
+    };
+
+    const renderFolderTreeNodes = (node, backend, scope, depth = 0) => {
+      for (const folder of node.folders) {
+        const folderId = `tree:${backend}:${scope}:${folder.path}`;
+        const expanded = Boolean(query) || this._storageExpandedNodes.has(folderId);
+        const padLeft = Math.min(44, depth * 12 + 6);
+        chunks.push(`
+          <button type="button" class="wss-tree-folder-btn" style="padding-left: ${padLeft}px;"
+            data-folder-toggle="${escapeHtml(folderId)}"
+            title="${escapeHtml(folder.path)}">
+            <span class="wss-tree-chevron">${expanded ? "▾" : "▸"}</span>
+            <span class="wss-res-name">${escapeHtml(folder.name)}/</span>
+          </button>
+        `);
+        if (expanded) {
+          renderFolderTreeNodes(folder, backend, scope, depth + 1);
+        }
+      }
+      for (const file of node.files) {
+        chunks.push(renderStorageFileRow({ backend, scope, entry: file, depth }));
+      }
+    };
+
+    const renderRootToggle = (rootId, label, count) => {
+      const expanded = Boolean(query) || this._storageExpandedNodes.has(rootId);
+      chunks.push(`
+        <button type="button" class="wss-tree-folder-btn" style="margin-top: 4px;"
+          data-folder-toggle="${escapeHtml(rootId)}">
+          <span class="wss-tree-chevron">${expanded ? "▾" : "▸"}</span>
+          <span class="wss-res-name">${escapeHtml(label)}</span>
+          <span class="wss-res-meta">${count}</span>
+        </button>
+      `);
+      return expanded;
+    };
+
+    // 1. Local Master Directory
+    const fsEntries = (snap.fs.entries || []).filter((e) => matches(e.path));
+    if (renderRootToggle("root:fs", `Master Directory${snap.fs.dirName ? ` (${snap.fs.dirName})` : ""}`, fsEntries.length)) {
+      if (!snap.fs.supported) {
+        chunks.push('<div class="wss-empty-note">File System Access API is unsupported in this browser.</div>');
+      } else if (snap.fs.needsPermission) {
+        chunks.push('<div class="wss-empty-note">Directory saved, permission needed — grant access in Site Configuration.</div>');
+      } else if (!snap.fs.connected) {
+        chunks.push('<div class="wss-empty-note">No Local Master Directory connected.</div>');
+      } else if (fsEntries.length === 0) {
+        chunks.push('<div class="wss-empty-note">No matching files in Master Directory.</div>');
+      } else {
+        const fsTree = buildStorageFolderTree(fsEntries);
+        renderFolderTreeNodes(fsTree, STORAGE_BACKENDS.FS, snap.fs.dirName || "master", 1);
+      }
+    }
+
+    // 2. OPFS Root
+    const opfsEntries = (snap.opfs.entries || []).filter((e) => matches(e.path));
+    if (renderRootToggle("root:opfs", "OPFS (Origin Private FS)", opfsEntries.length)) {
+      if (!snap.opfs.supported) {
+        chunks.push('<div class="wss-empty-note">OPFS is unavailable in this browser.</div>');
+      } else if (opfsEntries.length === 0) {
+        chunks.push('<div class="wss-empty-note">No files stored in OPFS yet.</div>');
+      } else {
+        const opfsTree = buildStorageFolderTree(opfsEntries);
+        renderFolderTreeNodes(opfsTree, STORAGE_BACKENDS.OPFS, "root", 1);
+      }
+    }
+
+    // 3. Service Worker Cache Storage
+    const buckets = snap.swcache.buckets || [];
+    const totalCacheCount = buckets.reduce(
+      (sum, b) => sum + (b.entries || []).filter((e) => matches(e.path)).length,
+      0
+    );
+    if (renderRootToggle("root:swcache", "Service Worker Cache", totalCacheCount)) {
+      if (!snap.swcache.supported) {
+        chunks.push('<div class="wss-empty-note">Cache Storage API unavailable.</div>');
+      } else if (buckets.length === 0) {
+        chunks.push('<div class="wss-empty-note">No Service Worker cache buckets found.</div>');
+      } else {
+        for (const bucket of buckets) {
+          const filtered = (bucket.entries || []).filter((e) => matches(e.path));
+          const bucketNodeId = `bucket:${bucket.cacheName}`;
+          const bExpanded = Boolean(query) || this._storageExpandedNodes.has(bucketNodeId);
+          chunks.push(`
+            <button type="button" class="wss-tree-folder-btn" style="padding-left: 18px;"
+              data-folder-toggle="${escapeHtml(bucketNodeId)}">
+              <span class="wss-tree-chevron">${bExpanded ? "▾" : "▸"}</span>
+              <span class="wss-res-name">${escapeHtml(bucket.cacheName)}</span>
+              <span class="wss-res-meta">${filtered.length}</span>
+            </button>
+          `);
+          if (bExpanded) {
+            if (filtered.length === 0) {
+              chunks.push('<div class="wss-empty-note" style="padding-left: 30px;">Empty bucket.</div>');
+            } else {
+              const cacheTree = buildStorageFolderTree(filtered);
+              renderFolderTreeNodes(cacheTree, STORAGE_BACKENDS.SW_CACHE, bucket.cacheName, 2);
+            }
+          }
+        }
+      }
+    }
+
+    // 4. IndexedDB Payloads
+    const idbEntries = (snap.idb.entries || []).filter((e) => matches(e.path));
+    if (renderRootToggle("root:idb", "IndexedDB Payloads", idbEntries.length)) {
+      if (idbEntries.length === 0) {
+        chunks.push('<div class="wss-empty-note">No staged payloads stored in IndexedDB.</div>');
+      } else {
+        const idbTree = buildStorageFolderTree(idbEntries);
+        renderFolderTreeNodes(idbTree, STORAGE_BACKENDS.IDB, "files", 1);
+      }
+    }
+  }
+
   async _autoSelectFirstInTab() {
+    if (this._activeTab === "storage") {
+      if (this._selectedResource?.kind === "storage") return;
+      const snap = this._storageSnapshot;
+      if (snap?.fs?.entries?.length > 0) {
+        const first = snap.fs.entries[0];
+        const scope = snap.fs.dirName || "master";
+        await this._selectResource({
+          kind: "storage",
+          backend: STORAGE_BACKENDS.FS,
+          scope,
+          key: formatStorageResourceKey(STORAGE_BACKENDS.FS, scope, first.path),
+          path: first.path,
+          label: first.name,
+        });
+        return;
+      }
+      if (snap?.opfs?.entries?.length > 0) {
+        const first = snap.opfs.entries[0];
+        await this._selectResource({
+          kind: "storage",
+          backend: STORAGE_BACKENDS.OPFS,
+          scope: "root",
+          key: formatStorageResourceKey(STORAGE_BACKENDS.OPFS, "root", first.path),
+          path: first.path,
+          label: first.name,
+        });
+        return;
+      }
+      const firstBucket = snap?.swcache?.buckets?.find((b) => b.entries?.length > 0);
+      if (firstBucket) {
+        const first = firstBucket.entries[0];
+        await this._selectResource({
+          kind: "storage",
+          backend: STORAGE_BACKENDS.SW_CACHE,
+          scope: firstBucket.cacheName,
+          key: formatStorageResourceKey(STORAGE_BACKENDS.SW_CACHE, firstBucket.cacheName, first.path),
+          path: first.path,
+          label: first.path.split("/").pop() || first.path,
+        });
+        return;
+      }
+      if (snap?.idb?.entries?.length > 0) {
+        const first = snap.idb.entries[0];
+        await this._selectResource({
+          kind: "storage",
+          backend: STORAGE_BACKENDS.IDB,
+          scope: "files",
+          key: formatStorageResourceKey(STORAGE_BACKENDS.IDB, "files", first.path),
+          path: first.path,
+          label: first.path.split("/").pop() || first.path,
+        });
+      }
+      return;
+    }
+
     if (this._activeTab === "body") {
       await this._selectResource({
         kind: "body",
@@ -1627,8 +2135,36 @@ export class SourceStudio extends HTMLElement {
     if (!buf) {
       let initial = "";
       let origin = "live";
+      let isBinary = false;
+      let readOnly = false;
+      let size = 0;
+
       try {
-        if (res.kind === "body") {
+        if (res.kind === "storage") {
+          const loaded = await readAccessibleStorageFile({
+            backend: res.backend,
+            scope: res.scope,
+            path: res.path,
+          });
+          if (!loaded.ok) {
+            readOnly = true;
+            initial = `/* Unable to open ${res.path}: ${loaded.error} */`;
+            emitWooshEvent(WOOSH_EVENTS.FLASH, {
+              message: loaded.error || `Failed to open ${res.path}`,
+              isError: true,
+            });
+          } else if (loaded.isBinary) {
+            isBinary = true;
+            readOnly = true;
+            size = loaded.size || 0;
+            origin = `storage:${res.backend}`;
+            initial = "";
+          } else {
+            origin = `storage:${res.backend}`;
+            size = loaded.size || 0;
+            initial = loaded.text ?? "";
+          }
+        } else if (res.kind === "body") {
           initial = await getCleanBodyHtmlForEditor();
         } else if (res.kind === "inline-style") {
           const st = this._discoveredInlineStyles.find((s) => s.index === res.inlineIndex);
@@ -1639,6 +2175,7 @@ export class SourceStudio extends HTMLElement {
           origin = loaded.origin;
         }
       } catch (err) {
+        readOnly = res.kind === "storage";
         initial = `/* Failed to load ${res.path}: ${err.message} */`;
         emitWooshEvent(WOOSH_EVENTS.FLASH, {
           message: `Failed to load ${res.path}: ${err.message}`,
@@ -1651,11 +2188,16 @@ export class SourceStudio extends HTMLElement {
         key: res.key,
         path: res.path,
         label: res.label,
+        backend: res.backend,
+        scope: res.scope,
         inlineIndex: res.inlineIndex,
         initial,
         current: initial,
         dirty: false,
         origin,
+        isBinary,
+        readOnly,
+        size,
       };
       this._buffers.set(res.key, buf);
     }
@@ -1663,12 +2205,31 @@ export class SourceStudio extends HTMLElement {
     const textarea = this._id("wss-code-textarea");
     if (textarea) {
       textarea.value = buf.current;
+      textarea.readOnly = Boolean(buf.readOnly || buf.isBinary);
     }
 
     const pathEl = this._id("wss-active-path");
     const kindEl = this._id("wss-active-kind");
-    if (pathEl) pathEl.textContent = res.kind === "body" ? `${location.pathname} <body>` : res.path;
-    if (kindEl) kindEl.textContent = res.kind.toUpperCase();
+    if (pathEl) {
+      if (res.kind === "body") {
+        pathEl.textContent = `${location.pathname} <body>`;
+      } else if (res.kind === "storage") {
+        const prefix =
+          res.backend === STORAGE_BACKENDS.SW_CACHE
+            ? `[SW:${res.scope}]`
+            : `[${String(res.backend || "storage").toUpperCase()}]`;
+        pathEl.textContent = `${prefix} ${res.path}`;
+      } else {
+        pathEl.textContent = res.path;
+      }
+    }
+    if (kindEl) {
+      if (res.kind === "storage") {
+        kindEl.textContent = String(res.backend || "STORAGE").toUpperCase();
+      } else {
+        kindEl.textContent = res.kind.toUpperCase();
+      }
+    }
 
     const applyLiveBtn = this._id("wss-apply-live-btn");
     if (applyLiveBtn) {
@@ -1678,6 +2239,11 @@ export class SourceStudio extends HTMLElement {
         res.kind === "inline-style" ||
         res.kind === "fragment";
       applyLiveBtn.style.display = supportsLive ? "inline-flex" : "none";
+    }
+
+    const persistBtn = this._id("wss-persist-file-btn");
+    if (persistBtn) {
+      persistBtn.disabled = Boolean(buf.readOnly || buf.isBinary);
     }
 
     this._updateEditorFooterAndDiag();
@@ -1770,7 +2336,10 @@ export class SourceStudio extends HTMLElement {
     }
 
     if (diagEl) {
-      if (this._selectedResource?.kind === "body") {
+      if (buf?.isBinary) {
+        diagEl.textContent = `Binary file (${formatStorageBytes(buf.size || 0)}) — text editing and saving are disabled to protect binary data.`;
+        diagEl.removeAttribute("hidden");
+      } else if (this._selectedResource?.kind === "body") {
         const diag = validateBodyMarkup(text);
         if (diag.warnings.length > 0) {
           diagEl.textContent = diag.warnings.join(" ");
@@ -1794,6 +2363,61 @@ export class SourceStudio extends HTMLElement {
   async _createNewTextFile() {
     const input = this._id("wss-new-file-path");
     const rawPath = input?.value?.trim() || "";
+
+    if (this._activeTab === "storage") {
+      const clean = sanitizeArbitraryStoragePath(rawPath);
+      if (!clean.ok) {
+        emitWooshEvent(WOOSH_EVENTS.FLASH, { message: clean.error || "Invalid storage path.", isError: true });
+        return;
+      }
+      if (isLikelyBinaryPath(clean.path)) {
+        emitWooshEvent(WOOSH_EVENTS.FLASH, {
+          message: "Binary file extensions cannot be created in the text editor.",
+          isError: true,
+        });
+        return;
+      }
+
+      const backend = this._id("wss-direct-backend")?.value || this._storageDirectBackend || STORAGE_BACKENDS.OPFS;
+      let scope = "root";
+      if (backend === STORAGE_BACKENDS.FS) {
+        scope = this._storageSnapshot?.fs?.dirName || "master";
+      } else if (backend === STORAGE_BACKENDS.SW_CACHE) {
+        scope = this._id("wss-direct-bucket")?.value || this._storageDirectScope || SW_EDITS_CACHE;
+      } else if (backend === STORAGE_BACKENDS.IDB) {
+        scope = "files";
+      }
+
+      const key = formatStorageResourceKey(backend, scope, clean.path);
+      const label = clean.path.split("/").pop() || clean.path;
+      this._buffers.set(key, {
+        kind: "storage",
+        backend,
+        scope,
+        key,
+        path: clean.path,
+        label,
+        initial: "",
+        current: "",
+        dirty: true,
+        origin: "new-storage-file",
+        isBinary: false,
+        readOnly: false,
+      });
+
+      this._id("wss-new-file-box")?.setAttribute("hidden", "");
+      if (input) input.value = "";
+      await this._selectResource({
+        kind: "storage",
+        backend,
+        scope,
+        key,
+        path: clean.path,
+        label,
+      });
+      return;
+    }
+
     const clean = sanitizeSitePath(rawPath, location.pathname);
     if (!clean.ok) {
       emitWooshEvent(WOOSH_EVENTS.FLASH, { message: clean.error || "Invalid path.", isError: true });
@@ -1948,6 +2572,41 @@ export class SourceStudio extends HTMLElement {
       return;
     }
 
+    if (res.kind === "storage") {
+      if (buf?.isBinary || buf?.readOnly) {
+        emitWooshEvent(WOOSH_EVENTS.FLASH, {
+          message: "This resource is read-only or binary and cannot be saved as text.",
+          isError: true,
+        });
+        return;
+      }
+      try {
+        await writeAccessibleStorageFile({
+          backend: res.backend,
+          scope: res.scope,
+          path: res.path,
+          content: text,
+        });
+        if (buf) {
+          buf.initial = text;
+          buf.current = text;
+          buf.dirty = false;
+        }
+        await this._refreshStorageSnapshot();
+        this._updateEditorFooterAndDiag();
+        this._renderSidebarList();
+        emitWooshEvent(WOOSH_EVENTS.FLASH, {
+          message: `✅ Saved ${res.path} to ${String(res.backend || "storage").toUpperCase()} (${res.scope || "default"}).`,
+        });
+      } catch (err) {
+        emitWooshEvent(WOOSH_EVENTS.FLASH, {
+          message: `Failed to save ${res.path}: ${err.message}`,
+          isError: true,
+        });
+      }
+      return;
+    }
+
     // Persist CSS, fragment partial, or arbitrary site text file via saveFileSmart
     try {
       const clean = sanitizeSitePath(res.path, location.pathname);
@@ -2025,6 +2684,10 @@ export class SourceStudio extends HTMLElement {
       `<button type="button" class="wss-corner-pill" data-open-kind="site-file" data-open-tab="files">
         <svg-icon src="/_WOOSH_/ionicons/svg/folder-open.svg" class="icon"></svg-icon>
         <span>Site Files</span>
+      </button>`,
+      `<button type="button" class="wss-corner-pill" data-open-kind="storage" data-open-tab="storage">
+        <svg-icon src="/_WOOSH_/ionicons/svg/server.svg" class="icon"></svg-icon>
+        <span>Storage</span>
       </button>`,
     ];
     corner.innerHTML = pills.join("");

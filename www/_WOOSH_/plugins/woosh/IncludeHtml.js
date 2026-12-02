@@ -56,7 +56,7 @@
  */
 
 import { registerLifecycleHook } from "../../lib/lifecycleRegistry.js";
-import { registerWooshPlugin, WOOSH_EVENTS, isEditMode } from "../../lib/engine.js";
+import { registerWooshPlugin, WOOSH_EVENTS, isEditMode, isStaticExportContext } from "../../lib/engine.js";
 import { readLocalPersistedText } from "../../lib/persistStore.js";
 
 const FRAGMENT_REGISTRY_KEY = "__wooshFragmentRegistry";
@@ -187,7 +187,7 @@ export class IncludeHtml extends HTMLElement {
       const resolvedPath = resolveFragmentPathname(src);
 
       const loadHtml = async () => {
-        if (isEditMode() && resolvedPath) {
+        if ((isEditMode() || isStaticExportContext()) && resolvedPath) {
           const localOverride = await readLocalPersistedText(resolvedPath).catch(() => null);
           if (typeof localOverride === "string") {
             return localOverride;

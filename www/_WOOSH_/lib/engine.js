@@ -95,13 +95,44 @@ function getPluginRegistry() {
   return root[PLUGIN_REGISTRY_KEY];
 }
 
+export const STATIC_EXPORT_WINDOW_NAME = "__woosh_static_export__";
+
+/**
+ * Returns true when running inside the temporary hidden iframe used for Admin static export.
+ * Prevents Edit Mode authoring chrome from booting during clean static hydration.
+ *
+ * @returns {boolean}
+ */
+export function isStaticExportContext() {
+  if (typeof window === "undefined") return false;
+  try {
+    if (window.name === STATIC_EXPORT_WINDOW_NAME) return true;
+    const params = new URLSearchParams(window.location.search || "");
+    return params.get("woosh_export_static") === "1";
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Checks whether Woosh Edit Mode is enabled in `localStorage` (`woosh.editMode`).
+ * Automatically returns false inside isolated static-export iframe runs.
  *
  * @returns {boolean} True when authoring mode is enabled.
  */
-export function isEditMode() {
+export function isEditMode(storage = null) {
+  if (isStaticExportContext()) return false;
   try {
+    const adapter = storage || (typeof localStorage !== "undefined" ? localStorage : null);
+    if (adapter) {
+      const raw = adapter.getItem("woosh.editMode") ?? wooshStore.getItem("editMode");
+      if (raw && String(raw).startsWith('"')) {
+        try {
+          return String(JSON.parse(raw)).toLowerCase() === "true";
+        } catch {}
+      }
+      return String(raw || "").toLowerCase() === "true";
+    }
     return String(wooshStore.getItem("editMode") || "").toLowerCase() === "true";
   } catch {
     return false;
@@ -174,6 +205,59 @@ export function setEditRole(role, { storage = null } = {}) {
     isAdmin: normalized === "admin",
   });
   return normalized;
+}
+
+function normalizeOrigFlag(rawVal) {
+  if (rawVal === null || rawVal === undefined || rawVal === "") return true;
+  if (typeof rawVal === "boolean") return rawVal;
+  const s = String(rawVal).trim().toLowerCase();
+  if (s === "false" || s === '"false"' || s === "0") return false;
+  return true;
+}
+
+/**
+ * Reads the persisted global `Orig` setting (`woosh.renderOriginal`), defaulting cleanly to `true`.
+ *
+ * @param {Pick<Storage, "getItem">|null} [storage=null] - Optional Storage override for tests.
+ * @returns {boolean} True when original pre-hydration dynamic markup should be preserved on save.
+ */
+export function getOrigSetting(storage = null) {
+  try {
+    if (storage) {
+      const raw = storage.getItem("woosh.renderOriginal") ?? storage.getItem("renderOriginal");
+      if (raw && raw.startsWith('"')) {
+        try {
+          return normalizeOrigFlag(JSON.parse(raw));
+        } catch {}
+      }
+      return normalizeOrigFlag(raw);
+    }
+    return normalizeOrigFlag(wooshStore.getItem("renderOriginal"));
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Persists the global `Orig` setting (`woosh.renderOriginal`), updates `<html data-woosh-orig>`,
+ * and broadcasts `woosh:orig-change`.
+ *
+ * @param {boolean} enabled
+ * @param {{ storage?: Pick<Storage, "setItem">|null }} [opts]
+ * @returns {boolean}
+ */
+export function setOrigSetting(enabled, { storage = null } = {}) {
+  const val = Boolean(enabled);
+  try {
+    if (storage) {
+      storage.setItem("woosh.renderOriginal", JSON.stringify(val));
+    } else {
+      wooshStore.setItem("renderOriginal", val);
+    }
+  } catch {}
+
+  setOrigMode(val);
+  return val;
 }
 
 /**
@@ -339,6 +423,7 @@ export function applyBaseTestParam() {
 export async function initWooshEngine({ cmsEntryUrl = "../CMS/cms.js" } = {}) {
   ensureStructuralFallbackStyles();
   applyBaseTestParam();
+  setOrigMode(isStaticExportContext() ? false : getOrigSetting());
 
   try {
     const persistPrefs = loadPersistPrefs();

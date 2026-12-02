@@ -476,6 +476,496 @@ async function clearAllLocalPayloads() {
   });
 }
 
+const BINARY_FILE_EXTENSIONS = new Set([
+  "png",
+  "jpg",
+  "jpeg",
+  "webp",
+  "gif",
+  "bmp",
+  "ico",
+  "avif",
+  "woff",
+  "woff2",
+  "ttf",
+  "otf",
+  "eot",
+  "pdf",
+  "zip",
+  "tar",
+  "gz",
+  "7z",
+  "rar",
+  "mp3",
+  "wav",
+  "ogg",
+  "mp4",
+  "webm",
+  "mov",
+  "wasm",
+  "bin",
+  "exe",
+  "dll",
+  "so",
+  "dylib",
+  "sqlite",
+  "db",
+]);
+
+/**
+ * Validates and normalizes an arbitrary relative/site path for accessible storage operations
+ * (Master Directory, OPFS root, SW Cache, IndexedDB) without blocking root dotfiles
+ * or extensionless files, while strictly preventing traversal and control characters.
+ *
+ * @param {string} rawPath
+ * @returns {{ ok: boolean, path?: string, relPath?: string, segments?: string[], error?: string }}
+ */
+export function sanitizeArbitraryStoragePath(rawPath) {
+  const trimmed = String(rawPath ?? "").trim();
+  if (!trimmed) {
+    return { ok: false, error: "Path is required." };
+  }
+  if (trimmed.includes("\\") || /[\x00-\x1f]/.test(trimmed)) {
+    return { ok: false, error: "Path contains invalid characters." };
+  }
+
+  const lower = trimmed.toLowerCase();
+  if (
+    lower.startsWith("http://") ||
+    lower.startsWith("https://") ||
+    lower.startsWith("//") ||
+    lower.startsWith("javascript:") ||
+    lower.startsWith("data:") ||
+    lower.startsWith("mailto:") ||
+    lower.startsWith("tel:")
+  ) {
+    return { ok: false, error: "Only local or same-origin storage paths are allowed." };
+  }
+
+  const noQuery = trimmed.split("?")[0].split("#")[0].trim();
+  if (!noQuery) {
+    return { ok: false, error: "Path is required." };
+  }
+
+  const segments = noQuery.split("/").filter(Boolean);
+  if (segments.length === 0) {
+    return { ok: false, error: "Path must point to a file, not root directory." };
+  }
+
+  for (const seg of segments) {
+    if (seg === "." || seg === ".." || seg === ".git" || seg === "node_modules") {
+      return { ok: false, error: `Unsafe or blocked path segment: "${seg}"` };
+    }
+  }
+
+  const relPath = segments.join("/");
+  return {
+    ok: true,
+    path: "/" + relPath,
+    relPath,
+    segments,
+  };
+}
+
+/**
+ * Returns true if a filename/path has a known binary extension.
+ * @param {string} filePath
+ * @returns {boolean}
+ */
+export function isLikelyBinaryPath(filePath) {
+  const clean = String(filePath || "").split("?")[0].split("#")[0].trim();
+  const base = clean.split("/").pop() || "";
+  if (!base.includes(".")) return false;
+  const ext = base.split(".").pop().toLowerCase();
+  return BINARY_FILE_EXTENSIONS.has(ext);
+}
+
+/**
+ * Inspects a byte sample and MIME type to determine whether content is non-text binary data.
+ * @param {Uint8Array|ArrayBuffer|null} bytes
+ * @param {string} [filePath=""]
+ * @param {string} [contentType=""]
+ * @returns {boolean}
+ */
+export function isLikelyBinaryData(bytes, filePath = "", contentType = "") {
+  if (isLikelyBinaryPath(filePath)) return true;
+  const ctype = String(contentType || "").toLowerCase();
+  if (
+    ctype &&
+    !ctype.startsWith("text/") &&
+    !ctype.includes("json") &&
+    !ctype.includes("xml") &&
+    !ctype.includes("javascript") &&
+    !ctype.includes("ecmascript") &&
+    !ctype.includes("svg") &&
+    !ctype.includes("x-www-form-urlencoded")
+  ) {
+    if (
+      ctype.startsWith("image/") ||
+      ctype.startsWith("audio/") ||
+      ctype.startsWith("video/") ||
+      ctype.startsWith("font/") ||
+      ctype.includes("octet-stream") ||
+      ctype.includes("pdf") ||
+      ctype.includes("zip")
+    ) {
+      return true;
+    }
+  }
+
+  if (bytes) {
+    const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    const sampleLen = Math.min(view.length, 4096);
+    for (let i = 0; i < sampleLen; i++) {
+      if (view[i] === 0) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Recursively lists files across the entire OPFS root (including `woosh-site` and arbitrary paths).
+ * @param {{ maxEntries?: number }} [opts]
+ * @returns {Promise<Array<{ path: string, relPath: string, name: string, size: number, lastModified: number, isSiteMirror: boolean }>>}
+ */
+export async function listOpfsTreeEntries({ maxEntries = 1000 } = {}) {
+  if (typeof navigator === "undefined" || !navigator.storage?.getDirectory) {
+    return [];
+  }
+  const results = [];
+  const root = await navigator.storage.getDirectory();
+
+  async function walk(dirHandle, prefix) {
+    for await (const entry of dirHandle.values()) {
+      if (results.length >= maxEntries) return;
+      if (!entry?.name || entry.name === ".woosh-opfs-probe") continue;
+      if (entry.name === ".git" || entry.name === "node_modules") continue;
+      const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+      if (entry.kind === "directory") {
+        await walk(entry, rel);
+      } else if (entry.kind === "file") {
+        let size = 0;
+        let lastModified = 0;
+        try {
+          const f = await entry.getFile();
+          size = f.size;
+          lastModified = f.lastModified;
+        } catch {}
+        results.push({
+          path: `/${rel}`,
+          relPath: rel,
+          name: entry.name,
+          size,
+          lastModified,
+          isSiteMirror: rel === OPFS_SITE_DIR || rel.startsWith(`${OPFS_SITE_DIR}/`),
+        });
+      }
+    }
+  }
+
+  await walk(root, "");
+  results.sort((a, b) => a.path.localeCompare(b.path));
+  return results;
+}
+
+/**
+ * Reads an arbitrary file path from the OPFS root directory hierarchy.
+ * @param {string} rawPath
+ * @returns {Promise<{ ok: boolean, path?: string, text?: string, isBinary?: boolean, size?: number, error?: string }>}
+ */
+export async function readOpfsRawFile(rawPath) {
+  if (typeof navigator === "undefined" || !navigator.storage?.getDirectory) {
+    return { ok: false, error: "OPFS is unavailable in this browser." };
+  }
+  const clean = sanitizeArbitraryStoragePath(rawPath);
+  if (!clean.ok) return { ok: false, error: clean.error };
+
+  try {
+    const root = await navigator.storage.getDirectory();
+    let dir = root;
+    const parts = clean.segments;
+    for (let i = 0; i < parts.length - 1; i++) {
+      dir = await dir.getDirectoryHandle(parts[i], { create: false });
+    }
+    const fh = await dir.getFileHandle(parts[parts.length - 1], { create: false });
+    const file = await fh.getFile();
+    const buf = await file.arrayBuffer();
+    const bytes = new Uint8Array(buf);
+    if (isLikelyBinaryData(bytes, clean.path, file.type)) {
+      return {
+        ok: true,
+        path: clean.path,
+        isBinary: true,
+        size: file.size,
+        contentType: file.type || guessContentTypeForPath(clean.path),
+      };
+    }
+    const text = new TextDecoder().decode(bytes);
+    return {
+      ok: true,
+      path: clean.path,
+      isBinary: false,
+      size: file.size,
+      contentType: file.type || guessContentTypeForPath(clean.path),
+      text,
+    };
+  } catch (err) {
+    return { ok: false, error: err?.message || `File not found in OPFS: ${clean.path}` };
+  }
+}
+
+/**
+ * Writes text content to an arbitrary path relative to OPFS root.
+ * @param {string} rawPath
+ * @param {string} content
+ * @returns {Promise<{ ok: boolean, path: string }>}
+ */
+export async function writeOpfsRawFile(rawPath, content) {
+  if (typeof navigator === "undefined" || !navigator.storage?.getDirectory) {
+    throw new Error("OPFS is unavailable in this browser.");
+  }
+  const clean = sanitizeArbitraryStoragePath(rawPath);
+  if (!clean.ok) throw new Error(clean.error || "Invalid OPFS path.");
+  const root = await navigator.storage.getDirectory();
+  let dir = root;
+  const parts = clean.segments;
+  for (let i = 0; i < parts.length - 1; i++) {
+    dir = await dir.getDirectoryHandle(parts[i], { create: true });
+  }
+  const fh = await dir.getFileHandle(parts[parts.length - 1], { create: true });
+  const writable = await fh.createWritable();
+  await writable.write(typeof content === "string" ? content : String(content ?? ""));
+  await writable.close();
+  return { ok: true, path: clean.path };
+}
+
+/**
+ * Lists all Cache Storage buckets and their same-origin entry paths.
+ * @returns {Promise<Array<{ cacheName: string, entries: Array<{ path: string, url: string, contentType: string }> }>>}
+ */
+export async function listAllSwCacheBuckets() {
+  if (typeof caches === "undefined") return [];
+  const names = await caches.keys();
+  const buckets = [];
+  for (const cacheName of names.sort()) {
+    try {
+      const cache = await caches.open(cacheName);
+      const reqs = await cache.keys();
+      const entries = [];
+      for (const req of reqs) {
+        let entryPath = req.url;
+        try {
+          const parsed = new URL(req.url);
+          if (typeof window !== "undefined" && parsed.origin !== window.location.origin) {
+            continue;
+          }
+          entryPath = parsed.pathname + (parsed.search || "");
+        } catch {}
+        let contentType = "";
+        try {
+          const res = await cache.match(req);
+          contentType = res?.headers?.get("Content-Type") || guessContentTypeForPath(entryPath);
+        } catch {}
+        entries.push({
+          path: entryPath.startsWith("/") ? entryPath : `/${entryPath}`,
+          url: req.url,
+          contentType,
+        });
+      }
+      entries.sort((a, b) => a.path.localeCompare(b.path));
+      buckets.push({ cacheName, entries });
+    } catch {}
+  }
+  return buckets;
+}
+
+/**
+ * Reads an entry from a specific Cache Storage bucket.
+ * @param {string} cacheName
+ * @param {string} rawPath
+ * @returns {Promise<{ ok: boolean, path?: string, text?: string, isBinary?: boolean, contentType?: string, error?: string }>}
+ */
+export async function readSwCacheEntry(cacheName, rawPath) {
+  if (typeof caches === "undefined") {
+    return { ok: false, error: "Cache Storage API is unavailable." };
+  }
+  const clean = sanitizeArbitraryStoragePath(rawPath);
+  if (!clean.ok) return { ok: false, error: clean.error };
+  try {
+    const cache = await caches.open(cacheName);
+    const match = (await cache.match(clean.path)) || (await cache.match(rawPath));
+    if (!match) {
+      return { ok: false, error: `Not found in cache "${cacheName}": ${clean.path}` };
+    }
+    const contentType = match.headers?.get("Content-Type") || guessContentTypeForPath(clean.path);
+    const buf = await match.arrayBuffer();
+    const bytes = new Uint8Array(buf);
+    if (isLikelyBinaryData(bytes, clean.path, contentType)) {
+      return {
+        ok: true,
+        path: clean.path,
+        isBinary: true,
+        size: bytes.byteLength,
+        contentType,
+      };
+    }
+    return {
+      ok: true,
+      path: clean.path,
+      isBinary: false,
+      size: bytes.byteLength,
+      contentType,
+      text: new TextDecoder().decode(bytes),
+    };
+  } catch (err) {
+    return { ok: false, error: err?.message || `Failed to read from cache "${cacheName}"` };
+  }
+}
+
+/**
+ * Writes text content into a specific Cache Storage bucket.
+ * @param {string} cacheName
+ * @param {string} rawPath
+ * @param {string} content
+ * @returns {Promise<{ ok: boolean, path: string }>}
+ */
+export async function writeSwCacheEntry(cacheName, rawPath, content) {
+  if (typeof caches === "undefined") {
+    throw new Error("Cache Storage API is unavailable.");
+  }
+  const clean = sanitizeArbitraryStoragePath(rawPath);
+  if (!clean.ok) throw new Error(clean.error || "Invalid cache path.");
+  const cache = await caches.open(cacheName);
+  const contentType = guessContentTypeForPath(clean.path);
+  const res = new Response(typeof content === "string" ? content : String(content ?? ""), {
+    status: 200,
+    headers: {
+      "Content-Type": contentType,
+      "Cache-Control": "no-store",
+      "X-Woosh-Path": clean.relPath,
+    },
+  });
+  await cache.put(clean.path, res);
+  return { ok: true, path: clean.path };
+}
+
+/**
+ * Lists all keys stored in the IndexedDB payload cache + in-memory mirror.
+ * @returns {Promise<Array<{ path: string, relPath: string, size: number, updatedAt: number }>>}
+ */
+export async function listLocalPayloadEntries() {
+  const byRel = new Map();
+  for (const [k, v] of memoryPayloads.entries()) {
+    const rel = String(k).replace(/^\/+/, "");
+    byRel.set(rel, {
+      path: "/" + rel,
+      relPath: rel,
+      size: new TextEncoder().encode(String(v ?? "")).byteLength,
+      updatedAt: 0,
+    });
+  }
+
+  const db = await openPayloadDb();
+  if (db) {
+    await new Promise((resolve) => {
+      try {
+        const tx = db.transaction(IDB_PAYLOAD_STORE, "readonly");
+        const req = tx.objectStore(IDB_PAYLOAD_STORE).getAll();
+        req.onsuccess = () => {
+          const rows = Array.isArray(req.result) ? req.result : [];
+          for (const row of rows) {
+            if (!row?.path) continue;
+            const rel = String(row.path).replace(/^\/+/, "");
+            byRel.set(rel, {
+              path: "/" + rel,
+              relPath: rel,
+              size: new TextEncoder().encode(String(row.content ?? "")).byteLength,
+              updatedAt: row.updatedAt || 0,
+            });
+          }
+          resolve();
+        };
+        req.onerror = () => resolve();
+      } catch {
+        resolve();
+      }
+    });
+  }
+
+  return Array.from(byRel.values()).sort((a, b) => a.path.localeCompare(b.path));
+}
+
+/**
+ * Reads an arbitrary payload key directly from IndexedDB/memory without altering extensionless names.
+ * @param {string} rawPath
+ * @returns {Promise<{ ok: boolean, path?: string, text?: string, isBinary?: boolean, error?: string }>}
+ */
+export async function readRawLocalPayload(rawPath) {
+  const clean = sanitizeArbitraryStoragePath(rawPath);
+  if (!clean.ok) return { ok: false, error: clean.error };
+  const key = clean.relPath;
+
+  const tryReadKey = async (k) => {
+    if (memoryPayloads.has(k)) return memoryPayloads.get(k);
+    const db = await openPayloadDb();
+    if (!db) return null;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(IDB_PAYLOAD_STORE, "readonly");
+        const req = tx.objectStore(IDB_PAYLOAD_STORE).get(k);
+        req.onsuccess = () => resolve(req.result?.content ?? null);
+        req.onerror = () => resolve(null);
+      } catch {
+        resolve(null);
+      }
+    });
+  };
+
+  let text = await tryReadKey(key);
+  if (text === null) text = await tryReadKey(clean.path);
+  if (text === null) {
+    return { ok: false, error: `Key not found in IndexedDB payloads: ${clean.path}` };
+  }
+  const str = String(text);
+  return {
+    ok: true,
+    path: clean.path,
+    isBinary: false,
+    text: str,
+  };
+}
+
+/**
+ * Saves an arbitrary payload key into IndexedDB/memory without mangling extensionless filenames.
+ * @param {string} rawPath
+ * @param {string} content
+ * @returns {Promise<{ ok: boolean, path: string }>}
+ */
+export async function saveRawLocalPayload(rawPath, content) {
+  const clean = sanitizeArbitraryStoragePath(rawPath);
+  if (!clean.ok) throw new Error(clean.error || "Invalid IndexedDB key.");
+  const key = clean.relPath;
+  const text = typeof content === "string" ? content : String(content ?? "");
+  memoryPayloads.set(key, text);
+  const db = await openPayloadDb();
+  if (!db) return { ok: true, path: clean.path };
+  const saved = await new Promise((resolve) => {
+    try {
+      const tx = db.transaction(IDB_PAYLOAD_STORE, "readwrite");
+      tx.objectStore(IDB_PAYLOAD_STORE).put({
+        path: key,
+        content: text,
+        updatedAt: Date.now(),
+      });
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+    } catch {
+      resolve(false);
+    }
+  });
+  return { ok: saved, path: clean.path };
+}
+
 /**
  * Reads locally persisted text for a site-relative path across OPFS, SW Cache, and IDB.
  * Returns `null` if no local override exists.
