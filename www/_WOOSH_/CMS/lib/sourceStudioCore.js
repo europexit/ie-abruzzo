@@ -483,14 +483,16 @@ export function getParentFolderPath(filePath = "/") {
 }
 
 /**
- * Safely resolves an HTML link href (including bounded `..` relative steps like `../index.html`)
- * against the active page's folder without escaping site root or allowing unsafe schemes.
+ * Safely resolves an HTML link href (including bounded `..` relative steps like `../index.html`,
+ * or optional same-origin `http(s)://` URLs) against the active page's folder without escaping
+ * site root or allowing unsafe schemes.
  *
  * @param {string} rawHref
  * @param {string} [basePagePath="/"]
+ * @param {{ origin?: string|null }} [opts]
  * @returns {{ ok: boolean, path?: string, siteRelPath?: string, error?: string }}
  */
-export function resolveSameSiteLink(rawHref, basePagePath = "/") {
+export function resolveSameSiteLink(rawHref, basePagePath = "/", opts = {}) {
   const trimmed = String(rawHref ?? "").trim();
   if (!trimmed) {
     return { ok: false, error: "Link href is empty." };
@@ -499,10 +501,28 @@ export function resolveSameSiteLink(rawHref, basePagePath = "/") {
     return { ok: false, error: "Link contains invalid characters." };
   }
 
+  let candidate = trimmed;
   const lower = trimmed.toLowerCase();
-  if (
-    lower.startsWith("http://") ||
-    lower.startsWith("https://") ||
+  if (lower.startsWith("http://") || lower.startsWith("https://")) {
+    const allowedOrigin =
+      opts.origin !== undefined
+        ? opts.origin
+        : typeof window !== "undefined"
+          ? window.location?.origin || null
+          : null;
+    if (!allowedOrigin) {
+      return { ok: false, error: "External or non-page link." };
+    }
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.origin !== allowedOrigin) {
+        return { ok: false, error: "External or non-page link." };
+      }
+      candidate = parsed.pathname || "/";
+    } catch {
+      return { ok: false, error: "External or non-page link." };
+    }
+  } else if (
     lower.startsWith("//") ||
     lower.startsWith("javascript:") ||
     lower.startsWith("data:") ||
@@ -513,7 +533,7 @@ export function resolveSameSiteLink(rawHref, basePagePath = "/") {
     return { ok: false, error: "External or non-page link." };
   }
 
-  const noQuery = trimmed.split("?")[0].split("#")[0].trim();
+  const noQuery = candidate.split("?")[0].split("#")[0].trim();
   if (!noQuery) return { ok: false, error: "Link target is empty." };
 
   const baseDir = getParentFolderPath(basePagePath);
@@ -741,3 +761,58 @@ export function resolveChildPagesFromSitemap({
   return results;
 }
 
+/**
+ * Resolves a site-configured path (e.g. `/sitemap.html`, `sitemap.html`, `_WOOSH_/sitemap.html`)
+ * strictly relative to the served website root (`/`), never relative to the active subpage folder.
+ *
+ * @param {string} rawPath
+ * @param {string} [fallback="/_WOOSH_/sitemap.html"]
+ * @returns {string}
+ */
+export function resolveRootSitePath(rawPath, fallback = "/_WOOSH_/sitemap.html") {
+  const cleanFallback = sanitizeSitePath(fallback, "/");
+  const safeFallback = cleanFallback.ok ? cleanFallback.path : "/_WOOSH_/sitemap.html";
+
+  const trimmed = String(rawPath || "").trim();
+  if (!trimmed) return safeFallback;
+
+  const clean = sanitizeSitePath(trimmed, "/");
+  if (!clean.ok || !isTextEditablePath(clean.path)) {
+    return safeFallback;
+  }
+  return clean.path;
+}
+
+/**
+ * Returns ordered, deduplicated sitemap HTML candidate paths resolved against the served
+ * website root (`/`). Checks custom configured paths first, then root `/sitemap.html`,
+ * and falls back to the system folder sitemap (`/_WOOSH_/sitemap.html`).
+ *
+ * @param {Object|null} [config=null]
+ * @returns {string[]}
+ */
+export function getSitemapPathCandidates(config = null) {
+  const rawSys = String(config?.systemFolder || "_WOOSH_")
+    .trim()
+    .replace(/^\/+|\/+$/g, "");
+  const cleanSys = rawSys && !rawSys.includes("..") && !rawSys.startsWith(".") ? rawSys : "_WOOSH_";
+  const sysSitemap = resolveRootSitePath(`/${cleanSys}/sitemap.html`, "/_WOOSH_/sitemap.html");
+  const rootSitemap = "/sitemap.html";
+
+  const rawConfigured = config?.sitemap?.path ? String(config.sitemap.path).trim() : "";
+  const configured = rawConfigured ? resolveRootSitePath(rawConfigured, sysSitemap) : null;
+
+  const ordered = [];
+  const add = (p) => {
+    if (p && !ordered.includes(p)) ordered.push(p);
+  };
+
+  if (configured && configured !== sysSitemap && configured !== rootSitemap) {
+    add(configured);
+  }
+  add(rootSitemap);
+  add(sysSitemap);
+  add("/_WOOSH_/sitemap.html");
+
+  return ordered;
+}

@@ -25,6 +25,34 @@ const getSiteConfigStore = (storeNamespace) => {
 };
 
 /**
+ * Normalizes `config.sitemap.path` to a path relative to the served website root
+ * (e.g. `"/sitemap.html"` -> `"sitemap.html"`, `"/_WOOSH_/sitemap.html"` -> `"_WOOSH_/sitemap.html"`).
+ *
+ * @param {Object|null} [config=null]
+ * @returns {string}
+ */
+export function resolveConfiguredSitemapRelPath(config = null) {
+  const sysFolder =
+    String(config?.systemFolder || "_WOOSH_")
+      .trim()
+      .replace(/^\/+|\/+$/g, "") || "_WOOSH_";
+  const defaultRel = `${sysFolder}/sitemap.html`;
+  const raw = config?.sitemap?.path ? String(config.sitemap.path).trim() : "";
+  if (
+    !raw ||
+    raw.includes("\\") ||
+    raw.includes("..") ||
+    /^https?:\/\//i.test(raw) ||
+    raw.startsWith("//")
+  ) {
+    return defaultRel;
+  }
+  const clean = raw.split("?")[0].split("#")[0].replace(/^\/+/, "");
+  if (!clean || clean.endsWith("/")) return defaultRel;
+  return clean;
+}
+
+/**
  * Extracts configuration object from a sitemap.html text/DOM representation.
  * @param {string} htmlText
  * @returns {Object|null}
@@ -282,9 +310,10 @@ export async function checkOnlineSitemapChanged(config = null, localSitemapHtml 
       return { hasChanged: false, reason: "no_base_url" };
     }
 
+    const sitemapRel = resolveConfiguredSitemapRelPath(activeConfig);
     let onlineUrl;
     try {
-      onlineUrl = new URL("_WOOSH_/sitemap.html", baseUrl).href;
+      onlineUrl = new URL(sitemapRel, baseUrl).href;
     } catch {
       return { hasChanged: false, reason: "invalid_url" };
     }
@@ -318,10 +347,21 @@ export async function checkOnlineSitemapChanged(config = null, localSitemapHtml 
     let localHtml = localSitemapHtml;
     if (!localHtml && typeof window !== "undefined") {
       try {
-        const localSitemapUrl = new URL("../sitemap.html", import.meta.url).href;
-        const localRes = await fetch(localSitemapUrl, { cache: "no-cache" });
-        if (localRes.ok) localHtml = await localRes.text();
-      } catch (e) {}
+        localHtml = await readLocalPersistedText(`/${sitemapRel}`);
+      } catch {}
+      if (!localHtml) {
+        try {
+          const localRes = await fetch(`/${sitemapRel}`, { cache: "no-cache" });
+          if (localRes.ok) localHtml = await localRes.text();
+        } catch (e) {}
+      }
+      if (!localHtml) {
+        try {
+          const localSitemapUrl = new URL("../sitemap.html", import.meta.url).href;
+          const localRes = await fetch(localSitemapUrl, { cache: "no-cache" });
+          if (localRes.ok) localHtml = await localRes.text();
+        } catch (e) {}
+      }
     }
 
     const localDate = activeConfig?.lastUpdated || (localHtml ? extractLastUpdatedFromSitemap(localHtml) : null);
@@ -414,6 +454,28 @@ async function loadSiteConfig() {
     console.warn("⚠️ Could not load sitemap.html from file system:", err.message);
   }
 
+  // Fallback: check root /sitemap.html in case site config was placed at web root
+  try {
+    const rootLocalHtml = await readLocalPersistedText("/sitemap.html");
+    if (rootLocalHtml) {
+      const rootCfg = extractConfigFromSitemapHtml(rootLocalHtml);
+      if (rootCfg) {
+        const store = getSiteConfigStore("siteconfig");
+        await store.setItem("config", rootCfg);
+        return rootCfg;
+      }
+    }
+    const rootRes = await fetch("/sitemap.html");
+    if (rootRes.ok) {
+      const rootCfg = extractConfigFromSitemapHtml(await rootRes.text());
+      if (rootCfg) {
+        const store = getSiteConfigStore("siteconfig");
+        await store.setItem("config", rootCfg);
+        return rootCfg;
+      }
+    }
+  } catch {}
+
   // Fallback: Read from nsStore
   try {
     const store = getSiteConfigStore("siteconfig");
@@ -428,13 +490,13 @@ async function loadSiteConfig() {
 }
 
 /**
- * Saves the provided configuration data by updating _WOOSH_/sitemap.html locally
- * and refreshing the sessionStorage config cache.
+ * Saves the provided configuration data by updating _WOOSH_/sitemap.html (and mirroring to
+ * a custom website-root sitemap path if configured) and refreshing the sessionStorage config cache.
  * @param {Object} configData
  * @returns {Promise<{success: boolean, method?: string}>}
  */
 async function saveSiteConfig(configData) {
-  // Read existing sitemap.html (prefer locally persisted copy first)
+  // Read existing _WOOSH_/sitemap.html (prefer locally persisted copy first)
   let existingHtml = "";
   try {
     const localHtml = await readLocalPersistedText("_WOOSH_/sitemap.html");
@@ -450,7 +512,7 @@ async function saveSiteConfig(configData) {
   // Update HTML with new config data
   const updatedHtml = injectConfigIntoSitemapHtml(existingHtml, configData);
 
-  // Save sitemap.html using saveFileSmart
+  // Always save global config source at _WOOSH_/sitemap.html
   const targetPath = "_WOOSH_/sitemap.html";
   const types = [{ description: "HTML Sitemap", accept: { "text/html": [".html"] } }];
 
@@ -458,6 +520,28 @@ async function saveSiteConfig(configData) {
     kind: "config",
     isDependent: true,
   });
+
+  // If sitemap.path points to another site-root path (e.g. "/sitemap.html"), keep it in sync too
+  const configuredRel = resolveConfiguredSitemapRelPath(configData);
+  if (configuredRel && configuredRel !== "_WOOSH_/sitemap.html") {
+    try {
+      let customExisting = await readLocalPersistedText(`/${configuredRel}`);
+      if (!customExisting) {
+        const customRes = await fetch(`/${configuredRel}`, { cache: "no-cache" }).catch(() => null);
+        if (customRes?.ok) customExisting = await customRes.text();
+      }
+      const updatedCustomHtml = injectConfigIntoSitemapHtml(
+        customExisting || existingHtml,
+        configData
+      );
+      await saveFileSmart(configuredRel, updatedCustomHtml, "sitemap.html", types, {
+        kind: "sitemap",
+        isDependent: true,
+      });
+    } catch (err) {
+      console.warn(`Could not sync configured sitemap ${configuredRel}:`, err?.message || err);
+    }
+  }
 
   // Update nsStore
   try {

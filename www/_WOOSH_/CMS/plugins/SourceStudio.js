@@ -38,6 +38,8 @@ import {
   discoverRelUpFromHtml,
   listFilesInSameFolder,
   resolveChildPagesFromSitemap,
+  resolveRootSitePath,
+  getSitemapPathCandidates,
 } from "../lib/sourceStudioCore.js";
 import {
   getCleanHTML,
@@ -47,6 +49,7 @@ import {
 } from "../lib/serializer.js";
 import { listEditableSiteFiles, getSiteCache } from "../lib/siteScanner.js";
 import { parseSitemapEntries } from "../../lib/sitemap-generator.js";
+import { loadSiteConfig } from "../../lib/siteConfigStore.js";
 import { saveFileSmart, readFileFromDir } from "../../lib/fileIO.js";
 import { readLocalPersistedText } from "../../lib/persistStore.js";
 import { getStoredDirHandle, verifyDirPermission } from "../../lib/dirStore.js";
@@ -86,6 +89,8 @@ export class SourceStudio extends HTMLElement {
     this._discoveredFolderFiles = [];
     this._currentRelUpParent = null;
     this._discoveredChildPages = [];
+    this._activeSitemapPath = "/_WOOSH_/sitemap.html";
+    this._rootSitemapExists = false;
     this._relUpLookupCache = new Map();
     this._pendingVisitUrl = null;
     this._filesFromDir = false;
@@ -981,8 +986,8 @@ export class SourceStudio extends HTMLElement {
     return "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
   }
 
-  async _loadTextFile(sitePath) {
-    const clean = sanitizeSitePath(sitePath, location.pathname);
+  async _loadTextFile(sitePath, basePath = location.pathname) {
+    const clean = sanitizeSitePath(sitePath, basePath);
     if (!clean.ok) throw new Error(clean.error || "Invalid path");
 
     // 1. Check existing persisted override (OPFS -> SW Cache -> IDB)
@@ -1012,13 +1017,41 @@ export class SourceStudio extends HTMLElement {
   }
 
   async _loadSitemapEntries() {
+    let config = null;
     try {
-      const { content } = await this._loadTextFile("/_WOOSH_/sitemap.html");
-      const parsed = parseSitemapEntries(content);
-      return Array.isArray(parsed?.active) ? parsed.active : [];
-    } catch {
-      return [];
+      config = await loadSiteConfig();
+    } catch {}
+
+    const sysFolder = config?.systemFolder || "_WOOSH_";
+    const candidates = getSitemapPathCandidates(config);
+    const configuredPath = config?.sitemap?.path
+      ? resolveRootSitePath(config.sitemap.path, `/${sysFolder}/sitemap.html`)
+      : null;
+
+    let firstReadablePath = null;
+    this._rootSitemapExists = false;
+
+    for (const candPath of candidates) {
+      try {
+        const { content } = await this._loadTextFile(candPath, "/");
+        if (candPath === "/sitemap.html") {
+          this._rootSitemapExists = true;
+        }
+        if (!firstReadablePath) {
+          firstReadablePath = candPath;
+        }
+        const parsed = parseSitemapEntries(content, sysFolder);
+        const active = Array.isArray(parsed?.active) ? parsed.active : [];
+        if (active.length > 0 || (configuredPath && configuredPath === candPath)) {
+          return { entries: active, sourcePath: candPath };
+        }
+      } catch {}
     }
+
+    return {
+      entries: [],
+      sourcePath: firstReadablePath || candidates[candidates.length - 1] || "/_WOOSH_/sitemap.html",
+    };
   }
 
   async _resolvePageRelUp(pagePath) {
@@ -1112,8 +1145,10 @@ export class SourceStudio extends HTMLElement {
       relUpInfo = discoverRelUpFromHtml(baselineHtml, currentNorm);
     }
 
-    // 4. Load sitemap.html entries and inspect rel="up" back-links for child resolution
-    const sitemapEntries = await this._loadSitemapEntries();
+    // 4. Load sitemap.html entries (website root /sitemap.html first, then /_WOOSH_/sitemap.html)
+    const { entries: sitemapEntries, sourcePath: sitemapSourcePath } = await this._loadSitemapEntries();
+    this._activeSitemapPath = sitemapSourcePath || "/_WOOSH_/sitemap.html";
+
     const titleByPath = new Map();
     for (const entry of sitemapEntries) {
       const resolved = resolveSameSiteLink(entry.loc, "/");
@@ -1189,6 +1224,8 @@ export class SourceStudio extends HTMLElement {
       ...this._discoveredFragments.map((f) => f.resolvedPath),
       ...(this._currentRelUpParent ? [this._currentRelUpParent.path] : []),
       ...this._discoveredChildPages.map((c) => c.path),
+      ...(this._rootSitemapExists ? ["/sitemap.html"] : []),
+      ...(this._activeSitemapPath ? [this._activeSitemapPath] : []),
     ];
     const siteScan = await listEditableSiteFiles({
       additionalPaths: additional,
@@ -1435,9 +1472,14 @@ export class SourceStudio extends HTMLElement {
       }
 
       // 3. Child Pages (sitemap.html)
-      chunks.push('<div class="wss-group-label">Child Pages (sitemap.html)</div>');
+      const sitemapSource = this._activeSitemapPath || "/_WOOSH_/sitemap.html";
+      chunks.push(
+        `<div class="wss-group-label" title="Resolved from website root path ${escapeHtml(sitemapSource)}">Child Pages (${escapeHtml(sitemapSource)})</div>`
+      );
       if (this._discoveredChildPages.length === 0) {
-        chunks.push('<div class="wss-empty-note">No child pages found in sitemap.html.</div>');
+        chunks.push(
+          `<div class="wss-empty-note">No child pages found in ${escapeHtml(sitemapSource)}.</div>`
+        );
       } else {
         this._discoveredChildPages.forEach((child) => {
           chunks.push(

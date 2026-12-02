@@ -19,6 +19,7 @@ import {
   normalizeSitemapPath,
   isSystemFolderPath,
   reindexSitemapFromXml,
+  resolveSitemapFilePath,
 } from "../../lib/sitemap-generator.js";
 import { loadSiteConfig } from "../../lib/siteConfigStore.js";
 import { saveFileSmart } from "../../lib/fileIO.js";
@@ -39,6 +40,7 @@ export class SitemapEditor extends HTMLElement {
     this._draftEntries = [];  // Array of commented draft pages
     this._unlistedPages = []; // Discovered HTML pages not yet in sitemap
     this._siteConfig = null;
+    this._sitemapFile = "_WOOSH_/sitemap.html";
     this._rawSitemapHtml = "";
     this._currentTab = "folders"; // 'folders' | 'sequence' | 'drafts' | 'unlisted'
     this._isOpen = false;
@@ -151,15 +153,48 @@ export class SitemapEditor extends HTMLElement {
       this._siteConfig = await loadSiteConfig();
       if (!this.isConnected) return;
       const sysFolder = this._siteConfig?.systemFolder || "_WOOSH_";
-
-      // 1. Load _WOOSH_/sitemap.html (prefer locally persisted copy if present)
-      let loadedHtml = await readLocalPersistedText("_WOOSH_/sitemap.html");
-      if (!loadedHtml) {
-        const sitemapUrl = new URL("../../sitemap.html", import.meta.url).href;
-        const res = await fetch(sitemapUrl, { cache: "no-cache" });
-        if (!this.isConnected) return;
-        if (res.ok) loadedHtml = await res.text();
+      const configuredFile = resolveSitemapFilePath(this._siteConfig);
+      const candidates = [];
+      const addCand = (f) => {
+        if (f && !candidates.includes(f)) candidates.push(f);
+      };
+      if (configuredFile !== "sitemap.html" && configuredFile !== `${sysFolder}/sitemap.html`) {
+        addCand(configuredFile);
       }
+      addCand("sitemap.html");
+      addCand(configuredFile);
+      addCand("_WOOSH_/sitemap.html");
+
+      // 1. Load configured/website-root sitemap.html (prefer locally persisted copy)
+      let loadedHtml = null;
+      let resolvedFile = configuredFile;
+      for (const cand of candidates) {
+        let html = await readLocalPersistedText(`/${cand}`).catch(() => null);
+        if (!html) {
+          try {
+            const url = cand === "_WOOSH_/sitemap.html"
+              ? new URL("../../sitemap.html", import.meta.url).href
+              : `/${cand}`;
+            const res = await fetch(url, { cache: "no-cache" });
+            if (!this.isConnected) return;
+            if (res.ok) html = await res.text();
+          } catch {}
+        }
+        if (html) {
+          const parsed = parseSitemapEntries(html, sysFolder);
+          const hasEntries = (parsed.active?.length || 0) > 0 || (parsed.drafts?.length || 0) > 0;
+          if (!loadedHtml || hasEntries || cand === configuredFile) {
+            loadedHtml = html;
+            resolvedFile = cand;
+          }
+          if (hasEntries || cand === configuredFile) break;
+        }
+      }
+
+      this._sitemapFile = resolvedFile;
+      const sourceEl = this.shadowRoot?.querySelector("#sitemap-source-code");
+      if (sourceEl) sourceEl.textContent = `/${resolvedFile}`;
+
       if (!this.isConnected) return;
       if (loadedHtml) {
         this._rawSitemapHtml = loadedHtml;
@@ -500,8 +535,9 @@ export class SitemapEditor extends HTMLElement {
       if (!this.isConnected) return;
 
       this.renderTabs({ resetScroll: true });
+      const sitemapTarget = this._sitemapFile || resolveSitemapFilePath(this._siteConfig);
       this._setStatusMessage(
-        `✅ Reindexed ${result.count} ${result.count === 1 ? "page" : "pages"} from ${result.xmlPath}. Review and click Save to write _WOOSH_/sitemap.html.`
+        `✅ Reindexed ${result.count} ${result.count === 1 ? "page" : "pages"} from ${result.xmlPath}. Review and click Save to write /${sitemapTarget}.`
       );
     } catch (err) {
       console.error("Failed to reindex sitemap from XML:", err);
@@ -563,7 +599,7 @@ export class SitemapEditor extends HTMLElement {
       );
 
       // 2. Save sitemap.html
-      const sitemapFile = "_WOOSH_/sitemap.html";
+      const sitemapFile = this._sitemapFile || resolveSitemapFilePath(config);
       const types = [
         {
           description: "HTML Sitemap",
@@ -584,7 +620,7 @@ export class SitemapEditor extends HTMLElement {
         } catch (e) {
           console.warn("Could not regenerate sitemap.xml:", e);
           this._setSaveError(
-            `Saved _WOOSH_/sitemap.html, but failed to update sitemap.xml: ${e.message}`
+            `Saved /${sitemapFile}, but failed to update sitemap.xml: ${e.message}`
           );
           resetSaveBtnLabel();
           this.dispatchEvent(
@@ -1252,7 +1288,7 @@ export class SitemapEditor extends HTMLElement {
 
           <div class="footer">
             <span class="footer-source">
-              Source: <code>_WOOSH_/sitemap.html</code>
+              Source: <code id="sitemap-source-code">/${escapeHtml(this._sitemapFile || "_WOOSH_/sitemap.html")}</code>
             </span>
             <div class="footer-actions">
               <button type="button" class="btn-secondary" id="btn-reindex-xml" title="Rebuild sitemap.html order and metadata from sitemap.xml">

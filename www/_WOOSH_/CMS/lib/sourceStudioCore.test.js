@@ -26,6 +26,8 @@ import {
   discoverRelUpFromHtml,
   listFilesInSameFolder,
   resolveChildPagesFromSitemap,
+  resolveRootSitePath,
+  getSitemapPathCandidates,
 } from "./sourceStudioCore.js";
 
 function makeMockStorage(initial = {}) {
@@ -365,5 +367,53 @@ test("resolveChildPagesFromSitemap matches rel='up' first and falls back to URL 
     pageRelUpMap,
   });
   assert.deepEqual(leafChildren, []);
+});
+
+test("resolveRootSitePath & getSitemapPathCandidates anchor /sitemap.html to served website root", () => {
+  assert.equal(resolveRootSitePath("/sitemap.html"), "/sitemap.html");
+  assert.equal(resolveRootSitePath("sitemap.html?v=2#nav"), "/sitemap.html");
+  assert.equal(resolveRootSitePath("_WOOSH_/sitemap.html"), "/_WOOSH_/sitemap.html");
+  assert.equal(resolveRootSitePath("../escape.html", "/_WOOSH_/sitemap.html"), "/_WOOSH_/sitemap.html");
+  assert.equal(resolveRootSitePath("https://evil.example/sitemap.html"), "/_WOOSH_/sitemap.html");
+
+  // Default config checks website-root /sitemap.html first, then /_WOOSH_/sitemap.html
+  assert.deepEqual(getSitemapPathCandidates(null), [
+    "/sitemap.html",
+    "/_WOOSH_/sitemap.html",
+  ]);
+  assert.deepEqual(
+    getSitemapPathCandidates({ systemFolder: "_WOOSH_", sitemap: { path: "_WOOSH_/sitemap.html" } }),
+    ["/sitemap.html", "/_WOOSH_/sitemap.html"]
+  );
+
+  // Explicit root config keeps /sitemap.html first without duplicating
+  assert.deepEqual(
+    getSitemapPathCandidates({ systemFolder: "_WOOSH_", sitemap: { path: "/sitemap.html" } }),
+    ["/sitemap.html", "/_WOOSH_/sitemap.html"]
+  );
+
+  // Custom configured path + custom system folder checks custom -> root -> sys -> default
+  assert.deepEqual(
+    getSitemapPathCandidates({ systemFolder: "_SYS_", sitemap: { path: "nav/map.html" } }),
+    ["/nav/map.html", "/sitemap.html", "/_SYS_/sitemap.html", "/_WOOSH_/sitemap.html"]
+  );
+
+  // Same-origin full URLs in resolveSameSiteLink normalize cleanly while external origins fail
+  assert.deepEqual(
+    resolveSameSiteLink("http://localhost:3000/docs/guide.html", "/index.html", {
+      origin: "http://localhost:3000",
+    }),
+    {
+      ok: true,
+      path: "/docs/guide.html",
+      siteRelPath: "docs/guide.html",
+    }
+  );
+  assert.equal(
+    resolveSameSiteLink("https://other.example/docs/guide.html", "/index.html", {
+      origin: "http://localhost:3000",
+    }).ok,
+    false
+  );
 });
 

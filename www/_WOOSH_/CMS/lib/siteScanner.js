@@ -7,10 +7,11 @@
  */
 
 import { getStoredDirHandle, verifyDirPermission } from "../../lib/dirStore.js";
-import { resolvePath } from "../../lib/fileIO.js";
+import { resolvePath, readFileFromDir } from "../../lib/fileIO.js";
 import { createNSStore } from "../../lib/async-nsstore.js";
 import { isRuntimeHeadArtifact } from "./syncMetadata.js";
 import { getSitemapSequence, parseSitemapEntries } from "../../lib/sitemap-generator.js";
+import { loadSiteConfig } from "../../lib/siteConfigStore.js";
 import { getPendingChanges, readLocalPersistedText } from "../../lib/persistStore.js";
 import {
   IGNORED_DIR_NAMES,
@@ -18,6 +19,7 @@ import {
   sanitizeSitePath,
   resolveSameSiteLink,
   filterEditableSiteFiles,
+  getSitemapPathCandidates,
 } from "./sourceStudioCore.js";
 
 const siteCacheStore = createNSStore({ storage: localStorage, namespace: "woosh-site-cache" });
@@ -512,13 +514,17 @@ export async function listEditableSiteFiles({
   const discovered = new Set();
   let fromDirectory = false;
 
+  let dirHandle = null;
+
   // 1. Connected Master Directory recursive scan (all text site files)
   try {
-    const dirHandle = await getStoredDirHandle();
+    dirHandle = await getStoredDirHandle();
     if (dirHandle && (await verifyDirPermission(dirHandle, false))) {
       const dirPaths = await scanDirectoryTextPaths(dirHandle);
       dirPaths.forEach((p) => discovered.add(p));
       fromDirectory = true;
+    } else {
+      dirHandle = null;
     }
   } catch (err) {
     console.warn("Directory text scan warning:", err);
@@ -546,14 +552,37 @@ export async function listEditableSiteFiles({
   }
 
   try {
+    const siteConfig = await loadSiteConfig().catch(() => null);
+    const sysFolder = siteConfig?.systemFolder || "_WOOSH_";
+    const candidates = getSitemapPathCandidates(siteConfig);
     let activeEntries = [];
-    const persistedSitemap = await readLocalPersistedText("/_WOOSH_/sitemap.html").catch(() => null);
-    if (typeof persistedSitemap === "string" && persistedSitemap.trim()) {
-      activeEntries = parseSitemapEntries(persistedSitemap).active || [];
-    } else {
+
+    for (const candPath of candidates) {
+      let html = await readLocalPersistedText(candPath).catch(() => null);
+      if (typeof html !== "string" && dirHandle) {
+        html = await readFileFromDir(dirHandle, candPath.replace(/^\/+/, "")).catch(() => null);
+      }
+      if (typeof html !== "string" && typeof fetch === "function") {
+        try {
+          const res = await fetch(candPath, { cache: "no-store" });
+          if (res.ok) html = await res.text();
+        } catch {}
+      }
+      if (typeof html === "string") {
+        discovered.add(candPath);
+        const parsed = parseSitemapEntries(html, sysFolder);
+        if (Array.isArray(parsed?.active) && parsed.active.length > 0) {
+          activeEntries = parsed.active;
+          break;
+        }
+      }
+    }
+
+    if (activeEntries.length === 0) {
       const seq = await getSitemapSequence();
       activeEntries = Array.isArray(seq) ? seq : (seq?.active || []);
     }
+
     activeEntries.forEach((entry) => {
       const rawLoc = typeof entry === "string" ? entry : entry?.loc;
       const clean = sanitizeSitePath(rawLoc, "/");

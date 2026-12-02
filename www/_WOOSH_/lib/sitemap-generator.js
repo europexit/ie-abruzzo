@@ -9,7 +9,8 @@
 import {
     loadSiteConfig,
     checkOnlineSitemapChanged,
-    extractLastUpdatedFromSitemap
+    extractLastUpdatedFromSitemap,
+    resolveConfiguredSitemapRelPath
 } from "./siteConfigStore.js";
 import { saveFileSmart, readFileFromDir } from "./fileIO.js";
 import { getStoredDirHandle, verifyDirPermission } from "./dirStore.js";
@@ -17,6 +18,16 @@ import { readLocalPersistedText } from "./persistStore.js";
 import { escapeXml, formatReadableDate, resolveBaseUrl } from "./utils.js";
 
 export { checkOnlineSitemapChanged, extractLastUpdatedFromSitemap };
+
+/**
+ * Resolves the HTML sitemap path relative to the served website root
+ * (e.g. `"sitemap.html"` when configured as `"/sitemap.html"`, or `"_WOOSH_/sitemap.html"`).
+ * @param {Object|null} [config=null]
+ * @returns {string}
+ */
+export function resolveSitemapFilePath(config = null) {
+    return resolveConfiguredSitemapRelPath(config);
+}
 
 /**
  * Checks whether a path or URL resides inside the configured system folder.
@@ -139,11 +150,25 @@ export function parseSitemapHtml(htmlText, systemFolder = null) {
             const parser = new DOMParser();
             const doc = parser.parseFromString(htmlText, "text/html");
             const sysFolder = systemFolder || doc.querySelector('meta[name="system-folder"]')?.getAttribute("content") || "_WOOSH_";
-            const links = doc.querySelectorAll("#sitemap-nav a, .sitemap-list a, nav a");
+            let links = doc.querySelectorAll("#sitemap-nav a, .sitemap-list a, nav a");
+            if (links.length === 0) {
+                links = doc.querySelectorAll("main a[href], ul li a[href], ol li a[href]");
+            }
             
             links.forEach((a) => {
-                const href = a.getAttribute("href");
-                if (!href) return;
+                let href = (a.getAttribute("href") || "").trim();
+                if (!href || href.startsWith("#") || /^(mailto:|tel:|javascript:)/i.test(href)) return;
+                if (/^https?:\/\//i.test(href)) {
+                    try {
+                        const parsedUrl = new URL(href);
+                        if (typeof window !== "undefined" && window.location?.origin && parsedUrl.origin !== window.location.origin) {
+                            return;
+                        }
+                        href = parsedUrl.pathname || "/";
+                    } catch {
+                        return;
+                    }
+                }
                 if (isSystemFolderPath(href, sysFolder)) return;
 
                 const parentLi = a.closest("li")?.parentElement?.closest("li");
@@ -687,21 +712,23 @@ export async function generateSitemap() {
     const config = await loadSiteConfig();
     if (!config || config.sitemap?.autoGenerate === false) return;
 
-    const sitemapFile = "_WOOSH_/sitemap.html";
-    const sitemapUrl = new URL("../sitemap.html", import.meta.url).href;
+    const sitemapFile = resolveSitemapFilePath(config);
+    const sitemapUrl = `/${sitemapFile}`;
 
-    // 1. Load existing sitemap.html (prefer locally persisted copy first)
+    // 1. Load existing sitemap.html (prefer locally persisted copy, then dir/server, then _WOOSH_ fallback)
     let siteIndexMap = new Map();
     try {
-      const localSitemapHtml = await readLocalPersistedText(sitemapFile);
-      if (localSitemapHtml) {
-        siteIndexMap = parseSitemapHtml(localSitemapHtml);
-      } else {
-        const response = await fetch(sitemapUrl, { cache: "no-cache" });
-        if (response.ok) {
-          const existingHtml = await response.text();
-          siteIndexMap = parseSitemapHtml(existingHtml);
-        }
+      let existingHtml = await _readSiteTextFile(sitemapUrl);
+      if (!existingHtml && sitemapFile !== "_WOOSH_/sitemap.html") {
+        existingHtml = await _readSiteTextFile("/_WOOSH_/sitemap.html");
+      }
+      if (!existingHtml) {
+        const fallbackUrl = new URL("../sitemap.html", import.meta.url).href;
+        const response = await fetch(fallbackUrl, { cache: "no-cache" });
+        if (response.ok) existingHtml = await response.text();
+      }
+      if (existingHtml) {
+        siteIndexMap = parseSitemapHtml(existingHtml, config.systemFolder || "_WOOSH_");
       }
     } catch (e) {
       console.log("Starting new sitemap index.");
@@ -873,11 +900,35 @@ export function normalizeSitemapPath(p) {
  */
 export async function getSitemapSequence() {
   try {
+    const config = await loadSiteConfig().catch(() => null);
+    const sysFolder = config?.systemFolder || "_WOOSH_";
+    const configuredRel = resolveSitemapFilePath(config);
+    const candidates = [];
+    const addCand = (rel) => {
+      if (rel && !candidates.includes(rel)) candidates.push(rel);
+    };
+
+    if (configuredRel && configuredRel !== `${sysFolder}/sitemap.html` && configuredRel !== "sitemap.html") {
+      addCand(configuredRel);
+    }
+    addCand("sitemap.html");
+    addCand(`${sysFolder}/sitemap.html`);
+    addCand("_WOOSH_/sitemap.html");
+
+    for (const rel of candidates) {
+      const html = await _readSiteTextFile(`/${rel}`);
+      if (!html) continue;
+      const parsed = parseSitemapEntries(html, sysFolder);
+      if ((parsed.active && parsed.active.length > 0) || rel === configuredRel) {
+        return parsed;
+      }
+    }
+
     const sitemapUrl = new URL("../sitemap.html", import.meta.url).href;
     const res = await fetch(sitemapUrl);
     if (!res.ok) return { active: [], drafts: [] };
     const html = await res.text();
-    return parseSitemapEntries(html);
+    return parseSitemapEntries(html, sysFolder);
   } catch (err) {
     console.warn("Could not load sitemap sequence:", err);
     return { active: [], drafts: [] };
@@ -1076,15 +1127,23 @@ export async function reindexSitemapFromXml(options = {}) {
     throw new Error(`No <url> entries found in ${usedXmlPath}.`);
   }
 
+  const targetSitemapFile = resolveSitemapFilePath(resolvedConfig);
+
   // Load existing sitemap.html entries/drafts if not supplied
   let fallbackEntries = existingEntries;
   let fallbackDrafts = existingDrafts;
   if (!fallbackEntries || !fallbackDrafts) {
     try {
-      const sitemapUrl = new URL("../sitemap.html", import.meta.url).href;
-      const res = await fetch(sitemapUrl, { cache: "no-cache" });
-      if (res.ok) {
-        const html = await res.text();
+      let html = await _readSiteTextFile(`/${targetSitemapFile}`);
+      if (!html && targetSitemapFile !== "sitemap.html") {
+        html = await _readSiteTextFile("/sitemap.html");
+      }
+      if (!html) {
+        const sitemapUrl = new URL("../sitemap.html", import.meta.url).href;
+        const res = await fetch(sitemapUrl, { cache: "no-cache" });
+        if (res.ok) html = await res.text();
+      }
+      if (html) {
         const parsed = parseSitemapEntries(html, systemFolder);
         if (!fallbackEntries) fallbackEntries = parsed.active || [];
         if (!fallbackDrafts) fallbackDrafts = parsed.drafts || [];
@@ -1168,7 +1227,7 @@ export async function reindexSitemapFromXml(options = {}) {
         accept: { "text/html": [".html"] },
       },
     ];
-    await saveFileSmart("_WOOSH_/sitemap.html", sitemapHtml, "sitemap.html", types, {
+    await saveFileSmart(targetSitemapFile, sitemapHtml, "sitemap.html", types, {
       kind: "sitemap",
       isDependent: true,
     });
@@ -1181,7 +1240,7 @@ export async function reindexSitemapFromXml(options = {}) {
           composed: true,
           detail: {
             count: enrichedEntries.length,
-            sitemapHtmlPath: "_WOOSH_/sitemap.html",
+            sitemapHtmlPath: targetSitemapFile,
             sitemapXmlPath: usedXmlPath,
             lastUpdated: nowIso,
             reindexedFromXml: true,
