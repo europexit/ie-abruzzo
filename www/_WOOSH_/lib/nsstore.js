@@ -109,9 +109,14 @@ const createNSStore = (options = {}) => {
   };
 };
 
+function getWooshLocalStore(namespace = 'woosh') {
+  const storage = typeof localStorage !== 'undefined' ? localStorage : null;
+  return createNSStore({ storage, namespace });
+}
+
 if (typeof window !== 'undefined') {
   window.createNSStore = createNSStore;
   window.testStorage = testStorage;
 }
 
-export { testStorage, createNSStore };
+export { testStorage, createNSStore, getWooshLocalStore };

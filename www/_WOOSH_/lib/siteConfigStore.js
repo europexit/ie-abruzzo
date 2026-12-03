@@ -8,6 +8,7 @@ import { createNSStore } from "./async-nsstore.js";
 import { saveFileSmart } from "./fileIO.js";
 import { readLocalPersistedText } from "./persistStore.js";
 import { formatReadableDate, resolveBaseUrl } from "./utils.js";
+import { fetchWithRetry, fetchWithTimeout } from "./net.js";
 
 let siteConfigStoreInstance = null;
 
@@ -327,13 +328,17 @@ export async function checkOnlineSitemapChanged(config = null, localSitemapHtml 
 
     console.log(`Checking online sitemap status at ${onlineUrl}...`);
 
-    // 1. Fetch online sitemap.html
+    // 1. Fetch online sitemap.html with short bounded timeout so slow origins never stall saves
     let response;
     try {
-      response = await fetch(onlineUrl, { cache: "no-cache" });
+      response = await fetchWithTimeout(onlineUrl, {
+        cache: "no-cache",
+        timeoutMs: 3500,
+      });
     } catch (netErr) {
-      console.info("Online sitemap check: unable to fetch online sitemap (offline/CORS):", netErr.message);
-      return { hasChanged: false, reason: "fetch_error" };
+      const reason = netErr?.isTimeout ? "timeout" : "fetch_error";
+      console.info(`Online sitemap check: unable to fetch online sitemap (${reason}):`, netErr.message);
+      return { hasChanged: false, reason };
     }
 
     if (!response.ok) {
@@ -351,14 +356,14 @@ export async function checkOnlineSitemapChanged(config = null, localSitemapHtml 
       } catch {}
       if (!localHtml) {
         try {
-          const localRes = await fetch(`/${sitemapRel}`, { cache: "no-cache" });
+          const localRes = await fetchWithTimeout(`/${sitemapRel}`, { cache: "no-cache", timeoutMs: 4000 });
           if (localRes.ok) localHtml = await localRes.text();
         } catch (e) {}
       }
       if (!localHtml) {
         try {
           const localSitemapUrl = new URL("../sitemap.html", import.meta.url).href;
-          const localRes = await fetch(localSitemapUrl, { cache: "no-cache" });
+          const localRes = await fetchWithTimeout(localSitemapUrl, { cache: "no-cache", timeoutMs: 4000 });
           if (localRes.ok) localHtml = await localRes.text();
         } catch (e) {}
       }
@@ -440,7 +445,7 @@ async function loadSiteConfig() {
   try {
     const sitemapPath = new URL("../sitemap.html", import.meta.url).href;
     console.log(`Attempting to fetch sitemap.html from: ${sitemapPath}`);
-    const response = await fetch(sitemapPath);
+    const response = await fetchWithRetry(sitemapPath, { timeoutMs: 6000, retries: 1 });
     if (!response.ok) throw new Error("Failed to load sitemap.html");
     const htmlText = await response.text();
     const config = extractConfigFromSitemapHtml(htmlText);
@@ -465,7 +470,7 @@ async function loadSiteConfig() {
         return rootCfg;
       }
     }
-    const rootRes = await fetch("/sitemap.html");
+    const rootRes = await fetchWithRetry("/sitemap.html", { timeoutMs: 5000, retries: 1 });
     if (rootRes.ok) {
       const rootCfg = extractConfigFromSitemapHtml(await rootRes.text());
       if (rootCfg) {
@@ -504,7 +509,7 @@ async function saveSiteConfig(configData) {
       existingHtml = localHtml;
     } else {
       const sitemapPath = new URL("../sitemap.html", import.meta.url).href;
-      const res = await fetch(sitemapPath);
+      const res = await fetchWithTimeout(sitemapPath, { timeoutMs: 5000 });
       if (res.ok) existingHtml = await res.text();
     }
   } catch (e) {}
@@ -527,7 +532,7 @@ async function saveSiteConfig(configData) {
     try {
       let customExisting = await readLocalPersistedText(`/${configuredRel}`);
       if (!customExisting) {
-        const customRes = await fetch(`/${configuredRel}`, { cache: "no-cache" }).catch(() => null);
+        const customRes = await fetchWithTimeout(`/${configuredRel}`, { cache: "no-cache", timeoutMs: 5000 }).catch(() => null);
         if (customRes?.ok) customExisting = await customRes.text();
       }
       const updatedCustomHtml = injectConfigIntoSitemapHtml(

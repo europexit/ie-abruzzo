@@ -4,7 +4,14 @@
  * @license AGPL-3.0-only
  */
 
-import { bytesToBase64, validateBranchName, validateRemoteUrl } from "../core.js";
+import {
+  bytesToBase64,
+  fetchWithTimeoutAndRetry,
+  providerFetchJson,
+  runPool,
+  validateBranchName,
+  validateRemoteUrl,
+} from "../core.js";
 
 function parseGitlabProject(rawRepo) {
   let clean = String(rawRepo || "").trim();
@@ -33,25 +40,6 @@ function gitlabHeaders(token) {
   };
 }
 
-async function glFetchJson(fetchImpl, url, opts) {
-  const res = await fetchImpl(url, opts);
-  const text = await res.text();
-  let data = null;
-  try {
-    data = text ? JSON.parse(text) : null;
-  } catch {}
-  if (!res.ok) {
-    const msg =
-      (typeof data?.message === "string" ? data.message : JSON.stringify(data?.message)) ||
-      data?.error ||
-      `GitLab API error (${res.status}): ${text || res.statusText}`;
-    const err = new Error(msg);
-    err.status = res.status;
-    throw err;
-  }
-  return data;
-}
-
 export async function testGitlabConnection({
   repo,
   branch = "main",
@@ -67,18 +55,21 @@ export async function testGitlabConnection({
   const projectId = encodeURIComponent(projectPath);
   const headers = gitlabHeaders(token);
 
-  const projectInfo = await glFetchJson(fetchImpl, `${apiBase}/projects/${projectId}`, {
-    method: "GET",
-    headers,
-  });
+  const projectInfo = await providerFetchJson(
+    fetchImpl,
+    `${apiBase}/projects/${projectId}`,
+    { method: "GET", headers },
+    "GitLab API"
+  );
 
   let headSha = null;
   let branchExists = false;
   try {
-    const branchData = await glFetchJson(
+    const branchData = await providerFetchJson(
       fetchImpl,
       `${apiBase}/projects/${projectId}/repository/branches/${encodeURIComponent(cleanBranch)}`,
-      { method: "GET", headers }
+      { method: "GET", headers },
+      "GitLab API"
     );
     headSha = branchData?.commit?.id || null;
     branchExists = Boolean(headSha);
@@ -118,10 +109,11 @@ export async function commitToGitlab({
   let startBranch;
   let branchExists = false;
   try {
-    await glFetchJson(
+    await providerFetchJson(
       fetchImpl,
       `${apiBase}/projects/${projectId}/repository/branches/${encodeURIComponent(cleanBranch)}`,
-      { method: "GET", headers }
+      { method: "GET", headers },
+      "GitLab API"
     );
     branchExists = true;
   } catch (err) {
@@ -129,23 +121,38 @@ export async function commitToGitlab({
     startBranch = undefined;
   }
 
-  const actions = [];
-  for (const file of files) {
-    let exists = false;
-    if (branchExists) {
-      const checkRes = await fetchImpl(
-        `${apiBase}/projects/${projectId}/repository/files/${encodeURIComponent(file.path)}?ref=${encodeURIComponent(cleanBranch)}`,
-        { method: "HEAD", headers }
-      );
-      exists = checkRes.ok;
-    }
-    actions.push({
-      action: exists ? "update" : "create",
-      file_path: file.path,
-      content: bytesToBase64(file.bytes),
-      encoding: "base64",
-    });
-  }
+  const actions = await runPool(
+    files,
+    async (file) => {
+      let exists = false;
+      if (branchExists) {
+        const checkRes = await fetchWithTimeoutAndRetry(
+          fetchImpl,
+          `${apiBase}/projects/${projectId}/repository/files/${encodeURIComponent(file.path)}?ref=${encodeURIComponent(cleanBranch)}`,
+          { method: "HEAD", headers }
+        );
+        try {
+          await checkRes.body?.cancel?.();
+        } catch {}
+        if (checkRes.ok) {
+          exists = true;
+        } else if (checkRes.status === 404) {
+          exists = false;
+        } else {
+          const err = new Error(`GitLab API file check failed (${checkRes.status}) for "${file.path}".`);
+          err.status = checkRes.status;
+          throw err;
+        }
+      }
+      return {
+        action: exists ? "update" : "create",
+        file_path: file.path,
+        content: bytesToBase64(file.bytes),
+        encoding: "base64",
+      };
+    },
+    4
+  );
 
   const payload = {
     branch: cleanBranch,
@@ -158,11 +165,16 @@ export async function commitToGitlab({
     payload.start_branch = startBranch;
   }
 
-  const commit = await glFetchJson(fetchImpl, `${apiBase}/projects/${projectId}/repository/commits`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify(payload),
-  });
+  const commit = await providerFetchJson(
+    fetchImpl,
+    `${apiBase}/projects/${projectId}/repository/commits`,
+    {
+      method: "POST",
+      headers,
+      body: JSON.stringify(payload),
+    },
+    "GitLab API"
+  );
 
   return {
     ok: true,

@@ -5,7 +5,13 @@
  * @license AGPL-3.0-only
  */
 
-import { bytesToBase64, validateBranchName, validateRemoteUrl } from "../core.js";
+import {
+  bytesToBase64,
+  providerFetchJson,
+  runPool,
+  validateBranchName,
+  validateRemoteUrl,
+} from "../core.js";
 
 function parseCodebergSlug(rawRepo) {
   let clean = String(rawRepo || "").trim();
@@ -39,21 +45,6 @@ function codebergHeaders(token) {
   };
 }
 
-async function cbFetchJson(fetchImpl, url, opts) {
-  const res = await fetchImpl(url, opts);
-  const text = await res.text();
-  let data = null;
-  try {
-    data = text ? JSON.parse(text) : null;
-  } catch {}
-  if (!res.ok) {
-    const err = new Error(data?.message || `Codeberg/Forgejo API error (${res.status}): ${text || res.statusText}`);
-    err.status = res.status;
-    throw err;
-  }
-  return data;
-}
-
 export async function testCodebergConnection({
   repo,
   branch = "main",
@@ -68,18 +59,21 @@ export async function testCodebergConnection({
   const apiBase = resolveCodebergApiBase(apiBaseUrl, allowLocal);
   const headers = codebergHeaders(token);
 
-  const repoInfo = await cbFetchJson(fetchImpl, `${apiBase}/repos/${owner}/${repoName}`, {
-    method: "GET",
-    headers,
-  });
+  const repoInfo = await providerFetchJson(
+    fetchImpl,
+    `${apiBase}/repos/${owner}/${repoName}`,
+    { method: "GET", headers },
+    "Codeberg/Forgejo API"
+  );
 
   let headSha = null;
   let branchExists = false;
   try {
-    const branchData = await cbFetchJson(
+    const branchData = await providerFetchJson(
       fetchImpl,
       `${apiBase}/repos/${owner}/${repoName}/branches/${encodeURIComponent(cleanBranch)}`,
-      { method: "GET", headers }
+      { method: "GET", headers },
+      "Codeberg/Forgejo API"
     );
     headSha = branchData?.commit?.id || null;
     branchExists = Boolean(headSha);
@@ -116,43 +110,52 @@ export async function commitToCodeberg({
   const headers = codebergHeaders(token);
   const repoApi = `${apiBase}/repos/${owner}/${repoName}`;
 
-  const fileOps = [];
-  for (const file of files) {
-    const encodedPath = file.path.split("/").map(encodeURIComponent).join("/");
-    let existingSha = null;
-    try {
-      const existing = await cbFetchJson(
-        fetchImpl,
-        `${repoApi}/contents/${encodedPath}?ref=${encodeURIComponent(cleanBranch)}`,
-        { method: "GET", headers }
-      );
-      if (existing && typeof existing.sha === "string") {
-        existingSha = existing.sha;
+  const fileOps = await runPool(
+    files,
+    async (file) => {
+      const encodedPath = file.path.split("/").map(encodeURIComponent).join("/");
+      let existingSha = null;
+      try {
+        const existing = await providerFetchJson(
+          fetchImpl,
+          `${repoApi}/contents/${encodedPath}?ref=${encodeURIComponent(cleanBranch)}`,
+          { method: "GET", headers },
+          "Codeberg/Forgejo API"
+        );
+        if (existing && typeof existing.sha === "string") {
+          existingSha = existing.sha;
+        }
+      } catch (err) {
+        if (err.status !== 404) throw err;
       }
-    } catch (err) {
-      if (err.status !== 404) throw err;
-    }
 
-    const op = {
-      operation: existingSha ? "update" : "create",
-      path: file.path,
-      content: bytesToBase64(file.bytes),
-    };
-    if (existingSha) op.sha = existingSha;
-    fileOps.push(op);
-  }
+      const op = {
+        operation: existingSha ? "update" : "create",
+        path: file.path,
+        content: bytesToBase64(file.bytes),
+      };
+      if (existingSha) op.sha = existingSha;
+      return op;
+    },
+    4
+  );
 
-  const res = await cbFetchJson(fetchImpl, `${repoApi}/contents`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify({
-      branch: cleanBranch,
-      message,
-      author: { name: author.name, email: author.email },
-      committer: { name: author.name, email: author.email },
-      files: fileOps,
-    }),
-  });
+  const res = await providerFetchJson(
+    fetchImpl,
+    `${repoApi}/contents`,
+    {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        branch: cleanBranch,
+        message,
+        author: { name: author.name, email: author.email },
+        committer: { name: author.name, email: author.email },
+        files: fileOps,
+      }),
+    },
+    "Codeberg/Forgejo API"
+  );
 
   const commitSha = res?.commit?.sha || res?.commit?.id || null;
   return {

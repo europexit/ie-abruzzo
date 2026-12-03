@@ -12,6 +12,7 @@
 import { escapeHtml, testStorage } from "./utils.js";
 import { isSystemFolderPath } from "./sitemap-generator.js";
 import { saveFileSmart, downloadAsBlob } from "./fileIO.js";
+import { fetchWithRetry, runWithConcurrency } from "./net.js";
 
 // ==========================================
 // 1. BROWSER CAPABILITY & SANITIZATION HELPERS
@@ -986,7 +987,7 @@ export async function syncSitemapIndexes({
     if (typeof fetch !== "function") {
       throw new Error("Fetch API is not supported in this browser");
     }
-    const response = await fetch(sitemapUrl);
+    const response = await fetchWithRetry(sitemapUrl, { timeoutMs: 8000, retries: 1 });
     if (!response.ok) throw new Error(`HTTP ${response.status} fetching sitemap`);
     xmlText = await response.text();
   }
@@ -999,50 +1000,68 @@ export async function syncSitemapIndexes({
   let updatedCount = 0;
   let skippedCount = 0;
   let failedCount = 0;
-  const freshPages = [];
   const activeUrls = new Set();
+  const entriesToFetch = [];
 
-  for (const entry of sitemapEntries) {
+  for (let i = 0; i < sitemapEntries.length; i++) {
+    const entry = sitemapEntries[i];
     activeUrls.add(entry.loc);
     const cached = pagesMap.get(entry.loc);
     const needsFetch = force || !cached || !cached.lastmod || isNewerLastmod(entry.lastmod, cached.lastmod);
-
     if (!needsFetch) {
-      freshPages.push(cached);
       skippedCount++;
-      continue;
-    }
-
-    const candidateUrls = getCandidateIndexUrls(entry.loc, indexFolder);
-    let pageIndexData = null;
-    const tried = new Set();
-
-    for (const url of candidateUrls) {
-      if (tried.has(url)) continue;
-      tried.add(url);
-      try {
-        const idxRes = await fetch(url);
-        if (idxRes.ok) {
-          const parsedJson = await idxRes.json();
-          if (parsedJson && typeof parsedJson === "object") {
-            pageIndexData = parsedJson;
-            break;
-          }
-        }
-      } catch {}
-    }
-
-    if (pageIndexData) {
-      pageIndexData.lastmod = entry.lastmod || pageIndexData.lastmod || new Date().toISOString();
-      pageIndexData.url = pageIndexData.url || entry.loc;
-      freshPages.push(pageIndexData);
-      pagesMap.set(entry.loc, pageIndexData);
-      updatedCount++;
     } else {
-      failedCount++;
-      if (cached) freshPages.push(cached);
+      entriesToFetch.push({ entry, cached, index: i });
     }
   }
+
+  const orderedResults = new Array(sitemapEntries.length).fill(null);
+  for (let i = 0; i < sitemapEntries.length; i++) {
+    const entry = sitemapEntries[i];
+    const cached = pagesMap.get(entry.loc);
+    const needsFetch = force || !cached || !cached.lastmod || isNewerLastmod(entry.lastmod, cached.lastmod);
+    if (!needsFetch && cached) {
+      orderedResults[i] = cached;
+    }
+  }
+
+  await runWithConcurrency(
+    entriesToFetch,
+    async ({ entry, cached, index }) => {
+      const candidateUrls = getCandidateIndexUrls(entry.loc, indexFolder);
+      let pageIndexData = null;
+      const tried = new Set();
+
+      for (const url of candidateUrls) {
+        if (tried.has(url)) continue;
+        tried.add(url);
+        try {
+          const idxRes = await fetchWithRetry(url, { timeoutMs: 6000, retries: 1 });
+          if (idxRes.ok) {
+            const parsedJson = await idxRes.json();
+            if (parsedJson && typeof parsedJson === "object") {
+              pageIndexData = parsedJson;
+              break;
+            }
+          }
+        } catch {}
+      }
+
+      if (pageIndexData) {
+        pageIndexData.lastmod = entry.lastmod || pageIndexData.lastmod || new Date().toISOString();
+        pageIndexData.url = pageIndexData.url || entry.loc;
+        orderedResults[index] = pageIndexData;
+        pagesMap.set(entry.loc, pageIndexData);
+        updatedCount++;
+      } else {
+        failedCount++;
+        if (cached) orderedResults[index] = cached;
+      }
+    },
+    4
+  );
+
+  const freshPages = orderedResults.filter(Boolean);
 
   // Prune pages removed from sitemap
   for (const key of Array.from(pagesMap.keys())) {
@@ -1052,10 +1071,18 @@ export async function syncSitemapIndexes({
   }
 
   await db.savePagesAndRebuildInverted(freshPages, { replaceAll: true });
-  const timestamp = Date.now();
+  const prevMeta = await db.getMeta("sync_state").catch(() => null);
+  const allFailed =
+    entriesToFetch.length > 0 &&
+    updatedCount === 0 &&
+    skippedCount === 0 &&
+    failedCount === sitemapEntries.length;
+  const now = Date.now();
+  const effectiveLastSync = allFailed ? prevMeta?.lastSync || 0 : now;
+
   await db.setMeta({
     key: "sync_state",
-    lastSync: timestamp,
+    lastSync: effectiveLastSync,
     sitemapUrl,
     pagesCount: freshPages.length,
     lastUpdatedCount: updatedCount,
@@ -1068,7 +1095,8 @@ export async function syncSitemapIndexes({
     updated: updatedCount,
     skipped: skippedCount,
     failed: failedCount,
-    timestamp,
+    timestamp: effectiveLastSync,
+    syncFailed: allFailed,
     empty: false,
   };
 }

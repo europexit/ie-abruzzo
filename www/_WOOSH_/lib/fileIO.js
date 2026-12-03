@@ -17,6 +17,7 @@ import {
   guessContentTypeForPath,
   inferChangeKind,
   setLastOpfsFallbackAlert,
+  normalizeSiteRelativePath,
 } from "./persistStore.js";
 
 /**
@@ -69,17 +70,7 @@ export function resolvePath(basePath, relativePath) {
  * @returns {string} Normalized site-relative file path.
  */
 export function normalizeFilePath(path) {
-  if (!path || path === "/") return "index.html";
-  let clean = path.startsWith("/") ? path.substring(1) : path;
-  if (!clean || clean === "/") return "index.html";
-  if (clean.endsWith("/")) {
-    return clean + "index.html";
-  }
-  const lastPart = clean.split("/").pop();
-  if (lastPart && !lastPart.includes(".")) {
-    return clean + "/index.html";
-  }
-  return clean;
+  return normalizeSiteRelativePath(path);
 }
 
 /**
@@ -271,18 +262,20 @@ export async function persistFile({
 
   // Fallback if no target has succeeded yet (e.g. FS API unconnected without OPFS/Cache/Download, or all unchecked)
   if (targetsUsed.length === 0) {
-    if (needsSinglePicker && "showSaveFilePicker" in window) {
-      handle = await window.showSaveFilePicker({ suggestedName: resolvedName, types });
-      const writable = await handle.createWritable();
-      await writable.write(content);
-      await writable.close();
-      targetsUsed.push("fsapi-picker");
-    } else if (!isDependent && "showSaveFilePicker" in window && prefs.useFsApi) {
-      handle = await window.showSaveFilePicker({ suggestedName: resolvedName, types });
-      const writable = await handle.createWritable();
-      await writable.write(content);
-      await writable.close();
-      targetsUsed.push("fsapi-picker");
+    if ((needsSinglePicker || (!isDependent && prefs.useFsApi)) && "showSaveFilePicker" in window) {
+      try {
+        handle = await window.showSaveFilePicker({ suggestedName: resolvedName, types });
+        const writable = await handle.createWritable();
+        await writable.write(content);
+        await writable.close();
+        targetsUsed.push("fsapi-picker");
+      } catch (pickerErr) {
+        if (pickerErr?.name === "AbortError") {
+          throw pickerErr;
+        }
+        downloadAsBlob(content, resolvedName, mimeType);
+        targetsUsed.push("download");
+      }
     } else {
       downloadAsBlob(content, resolvedName, mimeType);
       targetsUsed.push("download");

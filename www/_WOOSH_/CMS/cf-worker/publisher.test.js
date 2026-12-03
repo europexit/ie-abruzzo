@@ -234,3 +234,105 @@ test("VPS fsAdapter writes static assets to public/, big assets to kv/, and vers
     await fs.rm(tmpDir, { recursive: true, force: true });
   }
 });
+
+test("VPS fsAdapter serializes concurrent putAsset writes so woosh-index.json never drops entries", async () => {
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "woosh-vps-race-"));
+  try {
+    const storage = createFsAdapter(tmpDir);
+    const paths = ["a.html", "b.html", "c.html", "d.html", "e.html"];
+    await Promise.all(
+      paths.map((p) =>
+        storage.putAsset({
+          path: p,
+          bytes: new TextEncoder().encode(`<p>${p}</p>`),
+          contentType: "text/html",
+          tier: "static",
+          sha256: "deadbeef",
+          updatedAt: new Date().toISOString(),
+          keyId: "test-key",
+        })
+      )
+    );
+    const list = await storage.listIndex();
+    assert.deepEqual(
+      list.map((e) => e.path).sort(),
+      paths
+    );
+  } finally {
+    await fs.rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("KV adapter rolls back orphaned chunk keys if index write fails and router preserves CORS on storage failure", async () => {
+  const underlying = new Map();
+  let failIndexWrite = true;
+  const flakyKv = {
+    get: async (k, opts) => {
+      const val = underlying.get(k) ?? null;
+      if (!val) return null;
+      if (opts === "json" || opts?.type === "json") return JSON.parse(val);
+      if (opts === "arrayBuffer" || opts?.type === "arrayBuffer") {
+        return new TextEncoder().encode(val).buffer;
+      }
+      return val;
+    },
+    put: async (k, v) => {
+      if (failIndexWrite && k === "__woosh_index__") {
+        throw new Error("Simulated KV index write outage");
+      }
+      underlying.set(
+        k,
+        v instanceof ArrayBuffer || v instanceof Uint8Array
+          ? new TextDecoder().decode(v)
+          : String(v)
+      );
+    },
+    delete: async (k) => {
+      underlying.delete(k);
+    },
+  };
+
+  const kvStorage = createKvAdapter(flakyKv, { chunkBytes: 10 });
+  await assert.rejects(
+    () =>
+      kvStorage.putAsset({
+        path: "big.txt",
+        bytes: new TextEncoder().encode("0123456789ABCDEF"),
+        contentType: "text/plain",
+        tier: "kv",
+        sha256: "deadbeef",
+        updatedAt: new Date().toISOString(),
+        keyId: "test-key",
+      }),
+    /Simulated KV index write outage/
+  );
+  // Chunk and meta keys must have been rolled back
+  assert.equal(underlying.size, 0);
+
+  // Router top-level error still returns JSON + CORS headers
+  const kp = await generateTestKeypair();
+  const handler = createPublisherHandler({
+    storage: {
+      listIndex: async () => {
+        throw new Error("Storage backend crashed");
+      },
+    },
+    config: {
+      authorizedKeys: { [kp.keyId]: kp.publicKeyJwk },
+      allowedOrigins: ["https://cms.example.com"],
+    },
+  });
+  const exportUrl = "https://api.example.com/_woosh_export";
+  const hdr = await signRequest(exportUrl, "GET", new Uint8Array(0), kp);
+  const res = await handler(
+    new Request(exportUrl, {
+      method: "GET",
+      headers: { Origin: "https://cms.example.com", ...hdr },
+    })
+  );
+  assert.equal(res.status, 500);
+  assert.equal(res.headers.get("Access-Control-Allow-Origin"), "https://cms.example.com");
+  const json = await res.json();
+  assert.equal(json.ok, false);
+  assert.match(json.error, /Storage backend crashed/);
+});

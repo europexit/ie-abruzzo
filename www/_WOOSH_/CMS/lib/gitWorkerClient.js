@@ -6,33 +6,18 @@
  * @license AGPL-3.0-only
  */
 
-import { createNSStore } from "../../lib/nsstore.js";
+import { getWooshLocalStore } from "../../lib/nsstore.js";
 import {
   ensureUnlockedKeypair,
   signWorkerRequest,
   toBase64Url,
 } from "./cfWorkerAuth.js";
 import { normalizeSiteRelativePath } from "../../lib/persistStore.js";
+import { fetchWithRetry, fetchWithTimeout, parseJsonOrThrow } from "../../lib/net.js";
 
 const GIT_PREFS_KEY = "gitWorkerPrefs";
 
-const memoryFallback = new Map();
-function getStore() {
-  if (typeof localStorage !== "undefined") {
-    return createNSStore({ storage: localStorage, namespace: "woosh" });
-  }
-  return {
-    getItem(k) {
-      return memoryFallback.has(k) ? memoryFallback.get(k) : null;
-    },
-    setItem(k, v) {
-      memoryFallback.set(k, v);
-    },
-    removeItem(k) {
-      memoryFallback.delete(k);
-    },
-  };
-}
+const getStore = () => getWooshLocalStore("woosh");
 
 export const SUPPORTED_GIT_PROVIDERS = Object.freeze([
   { id: "github", label: "GitHub (Git Data API)" },
@@ -121,18 +106,6 @@ function resolveGitEndpoint(overrideEndpoint) {
   return clean;
 }
 
-async function parseJsonOrThrow(res) {
-  const text = await res.text();
-  let data = null;
-  try {
-    data = text ? JSON.parse(text) : null;
-  } catch {}
-  if (!res.ok) {
-    throw new Error(data?.error || `HTTP ${res.status}: ${text || res.statusText}`);
-  }
-  return data;
-}
-
 async function serializeCommitFile(entry) {
   const cleanPath = normalizeSiteRelativePath(entry.path);
   const content = entry.content;
@@ -158,16 +131,21 @@ async function serializeCommitFile(entry) {
 /**
  * Checks `/_woosh_git_health` on the configured Git Worker / VPS endpoint.
  */
-export async function checkGitWorkerHealth(endpoint) {
+export async function checkGitWorkerHealth(endpoint, { timeoutMs = 8000, signal = null } = {}) {
   const base = resolveGitEndpoint(endpoint);
-  const res = await fetch(`${base}/_woosh_git_health`);
+  const res = await fetchWithRetry(`${base}/_woosh_git_health`, {
+    method: "GET",
+    timeoutMs,
+    retries: 1,
+    signal,
+  });
   return parseJsonOrThrow(res);
 }
 
 /**
  * Tests repository connectivity and branch lookup via signed `POST /_woosh_git_test`.
  */
-export async function testGitWorkerConnection({ prefsOverride = null, keypair = null } = {}) {
+export async function testGitWorkerConnection({ prefsOverride = null, keypair = null, timeoutMs = 15000, signal = null } = {}) {
   const prefs = prefsOverride ? { ...loadGitWorkerPrefs(), ...prefsOverride } : loadGitWorkerPrefs();
   const base = resolveGitEndpoint(prefs.endpoint);
   const activeKeypair =
@@ -193,13 +171,15 @@ export async function testGitWorkerConnection({ prefsOverride = null, keypair = 
     keypair: activeKeypair,
   });
 
-  const res = await fetch(url, {
+  const res = await fetchWithTimeout(url, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       ...authHeaders,
     },
     body: bodyBytes,
+    timeoutMs,
+    signal,
   });
   return parseJsonOrThrow(res);
 }
@@ -212,12 +192,16 @@ export async function testGitWorkerConnection({ prefsOverride = null, keypair = 
  * @param {string} [opts.message]
  * @param {Object} [opts.prefsOverride]
  * @param {Object} [opts.keypair]
+ * @param {number} [opts.timeoutMs=30000]
+ * @param {AbortSignal|null} [opts.signal=null]
  */
 export async function commitToGitWorker({
   files,
   message = "",
   prefsOverride = null,
   keypair = null,
+  timeoutMs = 30000,
+  signal = null,
 } = {}) {
   const prefs = prefsOverride ? { ...loadGitWorkerPrefs(), ...prefsOverride } : loadGitWorkerPrefs();
   if (!prefs.enabled && !prefsOverride?.enabled) {
@@ -271,13 +255,16 @@ export async function commitToGitWorker({
     keypair: activeKeypair,
   });
 
-  const res = await fetch(url, {
+  // Never auto-retry POST commit to avoid duplicate commits if server committed before connection dropped
+  const res = await fetchWithTimeout(url, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       ...authHeaders,
     },
     body: bodyBytes,
+    timeoutMs,
+    signal,
   });
 
   return parseJsonOrThrow(res);

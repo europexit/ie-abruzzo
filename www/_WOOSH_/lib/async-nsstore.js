@@ -57,8 +57,13 @@ const createNSStore = (options = {}) => {
     }
 
     const controller = new AbortController();
+    let timedOut = false;
     const timer = setTimeout(() => {
-      controller.abort(new Error(`Storage lock acquisition timed out after ${opTimeout}ms`));
+      timedOut = true;
+      const timeoutErr = new Error(`Storage lock acquisition timed out after ${opTimeout}ms`);
+      timeoutErr.name = 'TimeoutError';
+      timeoutErr.isTimeout = true;
+      controller.abort(timeoutErr);
     }, opTimeout);
 
     try {
@@ -70,6 +75,11 @@ const createNSStore = (options = {}) => {
           return await callback();
         }
       );
+    } catch (err) {
+      if (timedOut && err && !err.isTimeout) {
+        err.isTimeout = true;
+      }
+      throw err;
     } finally {
       clearTimeout(timer);
     }
@@ -79,7 +89,7 @@ const createNSStore = (options = {}) => {
    * Wraps lock acquisition in a retry loop.
    */
   const withLock = async (callback, lockOptions = {}, config = {}) => {
-    if (typeof navigator === 'undefined' || !('locks' in navigator)) {
+    if (typeof navigator === 'undefined' || !navigator.locks) {
       return await callback();
     }
 
@@ -95,15 +105,19 @@ const createNSStore = (options = {}) => {
       } catch (err) {
         attempt++;
 
+        const isLockTimeout = Boolean(
+          err?.isTimeout || err?.name === 'AbortError' || err?.name === 'TimeoutError'
+        );
+
         // If it was a timeout/AbortError and we still have attempts left, retry after delay
-        if (err.name === 'AbortError' && attempt <= maxRetries) {
+        if (isLockTimeout && attempt <= maxRetries) {
           const backoff = delay * attempt + Math.random() * 50;
           await sleep(backoff);
           continue;
         }
 
         // If max retries reached or error was unhandled (non-timeout), rethrow formatted error
-        if (err.name === 'AbortError') {
+        if (isLockTimeout) {
           throw new Error(
             `[async createNSStore] Failed to acquire lock for namespace "${namespace}" after ${attempt} attempts (timeout: ${opTimeout}ms each).`
           );

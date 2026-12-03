@@ -44,7 +44,13 @@ function buildCorsHeaders(request, allowedOrigins) {
         .map((s) => s.trim())
         .filter(Boolean);
 
-  const reqOrigin = new URL(request.url).origin;
+  let reqOrigin = "";
+  try {
+    reqOrigin = new URL(request.url).origin;
+  } catch {
+    return {};
+  }
+
   if (origin === reqOrigin || list.includes(origin)) {
     return {
       "Access-Control-Allow-Origin": origin,
@@ -58,10 +64,19 @@ function buildCorsHeaders(request, allowedOrigins) {
   return {};
 }
 
+function mapUpstreamErrorStatus(err) {
+  if (err?.isTimeout) return 504;
+  if (err?.isUpstreamNetworkError) return 502;
+  if (Number.isInteger(err?.status) && err.status >= 400 && err.status <= 599) {
+    return err.status;
+  }
+  return 400;
+}
+
 const PROVIDER_ADAPTERS = {
   github: { test: testGithubConnection, commit: commitToGithub },
   gitlab: { test: testGitlabConnection, commit: commitToGitlab },
-  codeberg: { test: commitToCodeberg, commit: commitToCodeberg },
+  codeberg: { test: testCodebergConnection, commit: commitToCodeberg },
   "plain-git": { test: testPlainGitConnection, commit: commitToPlainGit },
 };
 
@@ -106,147 +121,153 @@ export function createGitWorkerHandler({ config = {}, sandbox = null, fetchImpl 
   };
 
   return async function handleRequest(request, envOverride = {}) {
-    const url = new URL(request.url);
-    const rt = getRuntimeConfig(envOverride);
-    const corsHeaders = buildCorsHeaders(request, rt.allowedOrigins);
+    let corsHeaders = {};
+    try {
+      const rt = getRuntimeConfig(envOverride);
+      corsHeaders = buildCorsHeaders(request, rt.allowedOrigins);
+      const url = new URL(request.url);
 
-    let pathname = url.pathname;
-    if (basePrefix && pathname.startsWith(basePrefix)) {
-      pathname = pathname.slice(basePrefix.length) || "/";
-    }
-
-    if (request.method === "OPTIONS") {
-      return new Response(null, { status: 204, headers: corsHeaders });
-    }
-
-    // ── Health check (zero secrets exposed) ──
-    if (pathname === "/_woosh_git_health" && request.method === "GET") {
-      return jsonResponse(
-        {
-          ok: true,
-          service: "woosh-git-worker",
-          providers: Object.keys(PROVIDER_ADAPTERS),
-          tokenConfigured: Boolean(rt.gitToken || rt.sandboxMode),
-          sandboxMode: rt.sandboxMode,
-          configuredKeys: Object.keys(rt.authorizedKeys),
-        },
-        200,
-        corsHeaders
-      );
-    }
-
-    const authenticate = async (bodyBytes) => {
-      return verifySignedRequest(request, bodyBytes, rt.authorizedKeys, { keyCache });
-    };
-
-    // ── Test Git repository connectivity: POST /_woosh_git_test ──
-    if (pathname === "/_woosh_git_test" && request.method === "POST") {
-      const bodyBytes = new Uint8Array(await request.arrayBuffer());
-      const auth = await authenticate(bodyBytes);
-      if (!auth.ok) {
-        return jsonResponse({ ok: false, error: auth.error }, auth.status || 401, corsHeaders);
+      let pathname = url.pathname;
+      if (basePrefix && pathname.startsWith(basePrefix)) {
+        pathname = pathname.slice(basePrefix.length) || "/";
       }
 
-      let payload;
-      try {
-        payload = bodyBytes.byteLength > 0 ? JSON.parse(new TextDecoder().decode(bodyBytes)) : {};
-      } catch {
-        return jsonResponse({ ok: false, error: "Invalid JSON payload." }, 400, corsHeaders);
+      if (request.method === "OPTIONS") {
+        return new Response(null, { status: 204, headers: corsHeaders });
       }
 
-      try {
-        const provider = validateProvider(payload?.provider || "github");
-        const repo = String(payload?.repo || rt.defaultRepo || "").trim();
-        if (!repo && !rt.sandboxMode) {
-          return jsonResponse({ ok: false, error: "Missing repository slug or URL." }, 400, corsHeaders);
+      // ── Health check (zero secrets exposed) ──
+      if (pathname === "/_woosh_git_health" && request.method === "GET") {
+        return jsonResponse(
+          {
+            ok: true,
+            service: "woosh-git-worker",
+            providers: Object.keys(PROVIDER_ADAPTERS),
+            tokenConfigured: Boolean(rt.gitToken || rt.sandboxMode),
+            sandboxMode: rt.sandboxMode,
+            configuredKeys: Object.keys(rt.authorizedKeys),
+          },
+          200,
+          corsHeaders
+        );
+      }
+
+      const authenticate = async (bodyBytes) => {
+        return verifySignedRequest(request, bodyBytes, rt.authorizedKeys, { keyCache });
+      };
+
+      // ── Test Git repository connectivity: POST /_woosh_git_test ──
+      if (pathname === "/_woosh_git_test" && request.method === "POST") {
+        const bodyBytes = new Uint8Array(await request.arrayBuffer());
+        const auth = await authenticate(bodyBytes);
+        if (!auth.ok) {
+          return jsonResponse({ ok: false, error: auth.error }, auth.status || 401, corsHeaders);
         }
-        const branch = validateBranchName(payload?.branch || rt.defaultBranch || "main");
-        const apiBaseUrl = String(payload?.apiBaseUrl || "").trim();
 
-        if (rt.sandboxMode) {
-          const result = await sandbox.testConnection({ provider, repo: repo || "local/woosh-sandbox", branch });
+        let payload;
+        try {
+          payload = bodyBytes.byteLength > 0 ? JSON.parse(new TextDecoder().decode(bodyBytes)) : {};
+        } catch {
+          return jsonResponse({ ok: false, error: "Invalid JSON payload." }, 400, corsHeaders);
+        }
+
+        try {
+          const provider = validateProvider(payload?.provider || "github");
+          const repo = String(payload?.repo || rt.defaultRepo || "").trim();
+          if (!repo && !rt.sandboxMode) {
+            return jsonResponse({ ok: false, error: "Missing repository slug or URL." }, 400, corsHeaders);
+          }
+          const branch = validateBranchName(payload?.branch || rt.defaultBranch || "main");
+          const apiBaseUrl = String(payload?.apiBaseUrl || "").trim();
+
+          if (rt.sandboxMode) {
+            const result = await sandbox.testConnection({ provider, repo: repo || "local/woosh-sandbox", branch });
+            return jsonResponse(result, 200, corsHeaders);
+          }
+
+          const adapter = PROVIDER_ADAPTERS[provider];
+          const result = await adapter.test({
+            repo,
+            branch,
+            apiBaseUrl,
+            token: rt.gitToken,
+            username: rt.gitUsername,
+            allowLocal: rt.allowLocalGit,
+            fetchImpl,
+          });
           return jsonResponse(result, 200, corsHeaders);
+        } catch (err) {
+          return jsonResponse({ ok: false, error: err.message }, mapUpstreamErrorStatus(err), corsHeaders);
+        }
+      }
+
+      // ── Atomic multi-file commit: POST /_woosh_git_commit ──
+      if (pathname === "/_woosh_git_commit" && request.method === "POST") {
+        const bodyBytes = new Uint8Array(await request.arrayBuffer());
+        const auth = await authenticate(bodyBytes);
+        if (!auth.ok) {
+          return jsonResponse({ ok: false, error: auth.error }, auth.status || 401, corsHeaders);
         }
 
-        const adapter = PROVIDER_ADAPTERS[provider];
-        const result = await adapter.test({
-          repo,
-          branch,
-          apiBaseUrl,
-          token: rt.gitToken,
-          username: rt.gitUsername,
-          allowLocal: rt.allowLocalGit,
-          fetchImpl,
-        });
-        return jsonResponse(result, 200, corsHeaders);
-      } catch (err) {
-        return jsonResponse({ ok: false, error: err.message }, err.status && err.status >= 400 && err.status < 500 ? err.status : 400, corsHeaders);
-      }
-    }
-
-    // ── Atomic multi-file commit: POST /_woosh_git_commit ──
-    if (pathname === "/_woosh_git_commit" && request.method === "POST") {
-      const bodyBytes = new Uint8Array(await request.arrayBuffer());
-      const auth = await authenticate(bodyBytes);
-      if (!auth.ok) {
-        return jsonResponse({ ok: false, error: auth.error }, auth.status || 401, corsHeaders);
-      }
-
-      let payload;
-      try {
-        payload = JSON.parse(new TextDecoder().decode(bodyBytes));
-      } catch {
-        return jsonResponse({ ok: false, error: "Invalid JSON payload." }, 400, corsHeaders);
-      }
-
-      try {
-        const provider = validateProvider(payload?.provider || "github");
-        const repo = String(payload?.repo || rt.defaultRepo || "").trim();
-        if (!repo && !rt.sandboxMode) {
-          return jsonResponse({ ok: false, error: "Missing repository slug or URL." }, 400, corsHeaders);
+        let payload;
+        try {
+          payload = JSON.parse(new TextDecoder().decode(bodyBytes));
+        } catch {
+          return jsonResponse({ ok: false, error: "Invalid JSON payload." }, 400, corsHeaders);
         }
-        const branch = validateBranchName(payload?.branch || rt.defaultBranch || "main");
-        const basePath = String(payload?.basePath || "");
-        const apiBaseUrl = String(payload?.apiBaseUrl || "").trim();
-        const files = normalizeCommitFiles(payload?.files, basePath);
-        const author = normalizeAuthor({
-          authorName: payload?.authorName,
-          authorEmail: payload?.authorEmail,
-        });
-        const message = sanitizeCommitMessage(payload?.message, files.length);
 
-        if (rt.sandboxMode) {
-          const result = await sandbox.commitFiles({
-            provider,
-            repo: repo || "local/woosh-sandbox",
+        try {
+          const provider = validateProvider(payload?.provider || "github");
+          const repo = String(payload?.repo || rt.defaultRepo || "").trim();
+          if (!repo && !rt.sandboxMode) {
+            return jsonResponse({ ok: false, error: "Missing repository slug or URL." }, 400, corsHeaders);
+          }
+          const branch = validateBranchName(payload?.branch || rt.defaultBranch || "main");
+          const basePath = String(payload?.basePath || "");
+          const apiBaseUrl = String(payload?.apiBaseUrl || "").trim();
+          const files = normalizeCommitFiles(payload?.files, basePath);
+          const author = normalizeAuthor({
+            authorName: payload?.authorName,
+            authorEmail: payload?.authorEmail,
+          });
+          const message = sanitizeCommitMessage(payload?.message, files.length);
+
+          if (rt.sandboxMode) {
+            const result = await sandbox.commitFiles({
+              provider,
+              repo: repo || "local/woosh-sandbox",
+              branch,
+              message,
+              author,
+              files,
+            });
+            return jsonResponse(result, 200, corsHeaders);
+          }
+
+          const adapter = PROVIDER_ADAPTERS[provider];
+          const result = await adapter.commit({
+            repo,
             branch,
             message,
             author,
             files,
+            apiBaseUrl,
+            token: rt.gitToken,
+            username: rt.gitUsername,
+            allowLocal: rt.allowLocalGit,
+            fetchImpl,
           });
           return jsonResponse(result, 200, corsHeaders);
+        } catch (err) {
+          return jsonResponse({ ok: false, error: err.message }, mapUpstreamErrorStatus(err), corsHeaders);
         }
-
-        const adapter = PROVIDER_ADAPTERS[provider];
-        const result = await adapter.commit({
-          repo,
-          branch,
-          message,
-          author,
-          files,
-          apiBaseUrl,
-          token: rt.gitToken,
-          username: rt.gitUsername,
-          allowLocal: rt.allowLocalGit,
-          fetchImpl,
-        });
-        return jsonResponse(result, 200, corsHeaders);
-      } catch (err) {
-        const status = err.status && err.status >= 400 && err.status < 500 ? err.status : 400;
-        return jsonResponse({ ok: false, error: err.message }, status, corsHeaders);
       }
-    }
 
-    return jsonResponse({ ok: false, error: "Not Found" }, 404, corsHeaders);
+      return jsonResponse({ ok: false, error: "Not Found" }, 404, corsHeaders);
+    } catch (err) {
+      const status =
+        Number.isInteger(err?.status) && err.status >= 400 && err.status <= 599 ? err.status : 500;
+      return jsonResponse({ ok: false, error: err?.message || "Internal Git worker error." }, status, corsHeaders);
+    }
   };
 }

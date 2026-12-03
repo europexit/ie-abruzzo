@@ -116,18 +116,25 @@ function normalizeRequestPath(rootDir, rawPathname) {
   return { ok: true, relParts, endsWithSlash };
 }
 
+function isWithinRealRoot(targetReal, realRootDir, realRootWithSep) {
+  return targetReal === realRootDir || targetReal.startsWith(realRootWithSep);
+}
+
 /**
- * Resolves a static file candidate inside `rootDir` supporting clean URLs (`.html`, `.htm`, and `index.html`).
+ * Resolves a static file candidate inside `rootDir` supporting clean URLs (`.html`, `.htm`, and `index.html`),
+ * enforcing realpath confinement so symlinks cannot escape `rootDir`.
  * @param {string} rootDir - Absolute site root directory.
+ * @param {string} realRootDir - Canonicalized realpath of `rootDir`.
  * @param {string[]} relParts - Sanitized path segments relative to `rootDir`.
  * @param {boolean} endsWithSlash - Whether the request URL ended with `/`.
- * @returns {Promise<{ filePath: string, size: number }|null>}
+ * @returns {Promise<{ filePath: string, size: number, denied?: boolean }|null>}
  */
-async function resolveStaticFile(rootDir, relParts, endsWithSlash) {
+async function resolveStaticFile(rootDir, realRootDir, relParts, endsWithSlash) {
   const baseTarget = path.resolve(rootDir, ...relParts);
   const rootWithSep = rootDir.endsWith(path.sep) ? rootDir : rootDir + path.sep;
-  if (baseTarget !== rootDir && !baseTarget.startsWith(rootWithSep)) {
-    return null;
+  const realRootWithSep = realRootDir.endsWith(path.sep) ? realRootDir : realRootDir + path.sep;
+  if (!isWithinRealRoot(baseTarget, rootDir, rootWithSep)) {
+    return { denied: true };
   }
 
   const candidates = [];
@@ -145,11 +152,15 @@ async function resolveStaticFile(rootDir, relParts, endsWithSlash) {
   }
 
   for (const candidate of candidates) {
-    if (candidate !== rootDir && !candidate.startsWith(rootWithSep)) continue;
+    if (!isWithinRealRoot(candidate, rootDir, rootWithSep)) continue;
     try {
       const stat = await fsp.stat(candidate);
       if (stat.isFile()) {
-        return { filePath: candidate, size: stat.size };
+        const realCandidate = await fsp.realpath(candidate);
+        if (!isWithinRealRoot(realCandidate, realRootDir, realRootWithSep)) {
+          return { denied: true };
+        }
+        return { filePath: realCandidate, size: stat.size };
       }
     } catch {
       // Try next candidate
@@ -299,9 +310,30 @@ async function forwardToWebHandler(req, res, handler, env = {}) {
       return;
     }
 
-    Readable.fromWeb(webRes.body).pipe(res);
+    const nodeStream = Readable.fromWeb(webRes.body);
+    const cleanup = () => {
+      nodeStream.destroy();
+      if (typeof webRes.body?.cancel === "function") {
+        webRes.body.cancel().catch(() => {});
+      }
+    };
+    res.once("close", () => {
+      if (!res.writableEnded) cleanup();
+    });
+    nodeStream.once("error", () => {
+      if (!res.headersSent) {
+        sendJson(res, 500, { ok: false, error: "Sandbox upstream stream failed." });
+      } else {
+        res.destroy();
+      }
+    });
+    nodeStream.pipe(res);
   } catch (err) {
-    sendJson(res, 500, { ok: false, error: err?.message || "Sandbox request failed." });
+    if (!res.headersSent) {
+      sendJson(res, 500, { ok: false, error: err?.message || "Sandbox request failed." });
+    } else {
+      res.destroy();
+    }
   }
 }
 
@@ -395,7 +427,7 @@ async function tryLoadCmsSandboxes(sandboxEnabled) {
  * @param {string} rawDir - Requested relative/rooted folder path (default `/_WOOSH_/cached`).
  * @returns {Promise<{ ok: boolean, status: number, payload: Record<string, unknown> }>}
  */
-async function listPrecacheFiles(rootDir, rawDir) {
+async function listPrecacheFiles(rootDir, realRootDir, rawDir) {
   const cleanRaw = typeof rawDir === "string" && rawDir.trim() ? rawDir.trim() : "/_WOOSH_/cached";
   const relDir = cleanRaw.replace(/^\/+/, "").replace(/\/+$/, "");
   if (!relDir || relDir.includes("\0") || relDir.includes("\\")) {
@@ -410,12 +442,32 @@ async function listPrecacheFiles(rootDir, rawDir) {
 
   const resolvedDir = path.resolve(rootDir, relDir);
   const rootWithSep = rootDir.endsWith(path.sep) ? rootDir : rootDir + path.sep;
-  if (resolvedDir !== rootDir && !resolvedDir.startsWith(rootWithSep)) {
+  const realRootWithSep = realRootDir.endsWith(path.sep) ? realRootDir : realRootDir + path.sep;
+  if (!isWithinRealRoot(resolvedDir, rootDir, rootWithSep)) {
     return { ok: false, status: 400, payload: { ok: false, error: "Path traversal denied." } };
   }
 
+  let realStartDir;
+  try {
+    realStartDir = await fsp.realpath(resolvedDir);
+  } catch (err) {
+    if (err && err.code === "ENOENT") {
+      return { ok: true, status: 200, payload: { ok: true, dir: "/" + relDir, files: [] } };
+    }
+    throw err;
+  }
+
+  if (!isWithinRealRoot(realStartDir, realRootDir, realRootWithSep)) {
+    return { ok: false, status: 403, payload: { ok: false, error: "Path traversal denied." } };
+  }
+
   const files = [];
-  async function walk(currentDir) {
+  const visitedRealDirs = new Set();
+
+  async function walk(currentDir, currentRealDir) {
+    if (visitedRealDirs.has(currentRealDir)) return;
+    visitedRealDirs.add(currentRealDir);
+
     let entries;
     try {
       entries = await fsp.readdir(currentDir, { withFileTypes: true });
@@ -428,16 +480,27 @@ async function listPrecacheFiles(rootDir, rawDir) {
         continue;
       }
       const fullPath = path.join(currentDir, entry.name);
-      if (entry.isDirectory()) {
-        await walk(fullPath);
-      } else if (entry.isFile() && entry.name !== "manifest.json") {
+      let realTarget;
+      let targetStat;
+      try {
+        targetStat = await fsp.stat(fullPath);
+        realTarget = await fsp.realpath(fullPath);
+      } catch {
+        continue;
+      }
+      if (!isWithinRealRoot(realTarget, realRootDir, realRootWithSep)) {
+        continue;
+      }
+      if (targetStat.isDirectory()) {
+        await walk(fullPath, realTarget);
+      } else if (targetStat.isFile() && entry.name !== "manifest.json") {
         const rel = path.relative(rootDir, fullPath).split(path.sep).join("/");
         files.push("/" + rel);
       }
     }
   }
 
-  await walk(resolvedDir);
+  await walk(resolvedDir, realStartDir);
   files.sort();
   return { ok: true, status: 200, payload: { ok: true, dir: "/" + relDir, files } };
 }
@@ -459,6 +522,7 @@ export async function createWooshRequestHandler(options = {}) {
   const rootDir = path.resolve(
     options.rootDir || process.env.ROOT_DIR || path.resolve(__dirname, "..")
   );
+  const realRootDir = await fsp.realpath(rootDir).catch(() => rootDir);
   const sandboxEnabled =
     typeof options.sandboxEnabled === "boolean"
       ? options.sandboxEnabled
@@ -517,103 +581,122 @@ export async function createWooshRequestHandler(options = {}) {
    * @param {import("node:http").ServerResponse} res
    */
   async function handler(req, res) {
-    const method = (req.method || "GET").toUpperCase();
-    let reqUrl;
     try {
-      reqUrl = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
-    } catch {
-      sendText(res, 400, "Bad Request");
-      return;
-    }
-    const pathname = reqUrl.pathname;
-
-    // 1. Optional CF Worker Dev Sandbox (available only when `_WOOSH_/CMS` is present)
-    if (cms && (pathname === "/_woosh_cf_sandbox" || pathname.startsWith("/_woosh_cf_sandbox/"))) {
-      if (pathname === "/_woosh_cf_sandbox/_dev_authorize" && method === "POST") {
-        await handleDevAuthorize(req, res, "CF");
+      const method = (req.method || "GET").toUpperCase();
+      let reqUrl;
+      try {
+        reqUrl = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
+      } catch {
+        sendText(res, 400, "Bad Request");
         return;
       }
-      await forwardToWebHandler(req, res, cms.cfHandler, {
-        AUTHORIZED_KEYS: cms.authorizedKeys,
-      });
-      return;
-    }
+      const pathname = reqUrl.pathname;
 
-    // 2. Optional Git Worker Dev Sandbox (available only when `_WOOSH_/CMS` is present)
-    if (cms?.gitHandler && (pathname === "/_woosh_git_sandbox" || pathname.startsWith("/_woosh_git_sandbox/"))) {
-      if (pathname === "/_woosh_git_sandbox/_dev_authorize" && method === "POST") {
-        await handleDevAuthorize(req, res, "Git");
-        return;
-      }
-      if (pathname === "/_woosh_git_sandbox/_dev_commits" && method === "GET") {
-        if (!sandboxEnabled) {
-          sendJson(res, 403, { ok: false, error: "Git sandbox is disabled in production." });
+      // 1. Optional CF Worker Dev Sandbox (available only when `_WOOSH_/CMS` is present)
+      if (cms && (pathname === "/_woosh_cf_sandbox" || pathname.startsWith("/_woosh_cf_sandbox/"))) {
+        if (pathname === "/_woosh_cf_sandbox/_dev_authorize" && method === "POST") {
+          await handleDevAuthorize(req, res, "CF");
           return;
         }
-        const provider = String(reqUrl.searchParams.get("provider") || "github");
-        const repo = String(reqUrl.searchParams.get("repo") || "local/woosh-sandbox");
-        const branch = String(reqUrl.searchParams.get("branch") || "main");
-        const commits = cms.sandboxGit ? cms.sandboxGit.listCommits({ provider, repo, branch }) : [];
-        sendJson(res, 200, { ok: true, commits });
+        await forwardToWebHandler(req, res, cms.cfHandler, {
+          AUTHORIZED_KEYS: cms.authorizedKeys,
+        });
         return;
       }
-      await forwardToWebHandler(req, res, cms.gitHandler, {
-        AUTHORIZED_KEYS: cms.authorizedKeys,
-        WOOSH_GIT_SANDBOX_MODE: sandboxEnabled ? "true" : "false",
-      });
-      return;
-    }
 
-    // 3. Root Service Worker startup precache file manifest endpoint
-    if (pathname === "/_woosh_sw_precache_list" && method === "GET") {
-      try {
-        const result = await listPrecacheFiles(rootDir, reqUrl.searchParams.get("dir") || "/_WOOSH_/cached");
-        sendJson(res, result.status, result.payload);
-      } catch (err) {
-        sendJson(res, 500, { ok: false, error: err?.message || "Failed to scan precache directory." });
+      // 2. Optional Git Worker Dev Sandbox (available only when `_WOOSH_/CMS` is present)
+      if (cms?.gitHandler && (pathname === "/_woosh_git_sandbox" || pathname.startsWith("/_woosh_git_sandbox/"))) {
+        if (pathname === "/_woosh_git_sandbox/_dev_authorize" && method === "POST") {
+          await handleDevAuthorize(req, res, "Git");
+          return;
+        }
+        if (pathname === "/_woosh_git_sandbox/_dev_commits" && method === "GET") {
+          if (!sandboxEnabled) {
+            sendJson(res, 403, { ok: false, error: "Git sandbox is disabled in production." });
+            return;
+          }
+          const provider = String(reqUrl.searchParams.get("provider") || "github");
+          const repo = String(reqUrl.searchParams.get("repo") || "local/woosh-sandbox");
+          const branch = String(reqUrl.searchParams.get("branch") || "main");
+          const commits = cms.sandboxGit ? cms.sandboxGit.listCommits({ provider, repo, branch }) : [];
+          sendJson(res, 200, { ok: true, commits });
+          return;
+        }
+        await forwardToWebHandler(req, res, cms.gitHandler, {
+          AUTHORIZED_KEYS: cms.authorizedKeys,
+          WOOSH_GIT_SANDBOX_MODE: sandboxEnabled ? "true" : "false",
+        });
+        return;
       }
-      return;
-    }
 
-    // 4. Static file serving (GET / HEAD only; no special Service-Worker-Allowed headers)
-    if (method !== "GET" && method !== "HEAD") {
-      sendText(res, 405, "Method Not Allowed");
-      return;
-    }
+      // 3. Root Service Worker startup precache file manifest endpoint
+      if (pathname === "/_woosh_sw_precache_list" && method === "GET") {
+        try {
+          const result = await listPrecacheFiles(
+            rootDir,
+            realRootDir,
+            reqUrl.searchParams.get("dir") || "/_WOOSH_/cached"
+          );
+          sendJson(res, result.status, result.payload);
+        } catch (err) {
+          sendJson(res, 500, { ok: false, error: err?.message || "Failed to scan precache directory." });
+        }
+        return;
+      }
 
-    const norm = normalizeRequestPath(rootDir, pathname);
-    if (!norm.ok) {
-      sendText(res, norm.status || 400, norm.error || "Forbidden");
-      return;
-    }
+      // 4. Static file serving (GET / HEAD only; no special Service-Worker-Allowed headers)
+      if (method !== "GET" && method !== "HEAD") {
+        sendText(res, 405, "Method Not Allowed");
+        return;
+      }
 
-    const resolved = await resolveStaticFile(rootDir, norm.relParts, norm.endsWithSlash);
-    if (!resolved) {
-      sendText(res, 404, "Not Found");
-      return;
-    }
+      const norm = normalizeRequestPath(rootDir, pathname);
+      if (!norm.ok) {
+        sendText(res, norm.status || 400, norm.error || "Forbidden");
+        return;
+      }
 
-    const contentType = getMimeType(resolved.filePath);
-    res.writeHead(200, {
-      "Content-Type": contentType,
-      "Content-Length": String(resolved.size),
-      "X-Content-Type-Options": "nosniff",
-    });
+      const resolved = await resolveStaticFile(rootDir, realRootDir, norm.relParts, norm.endsWithSlash);
+      if (!resolved) {
+        sendText(res, 404, "Not Found");
+        return;
+      }
+      if (resolved.denied) {
+        sendText(res, 403, "Access denied.");
+        return;
+      }
 
-    if (method === "HEAD") {
-      res.end();
-      return;
-    }
+      const contentType = getMimeType(resolved.filePath);
+      res.writeHead(200, {
+        "Content-Type": contentType,
+        "Content-Length": String(resolved.size),
+        "X-Content-Type-Options": "nosniff",
+      });
 
-    const stream = fs.createReadStream(resolved.filePath);
-    stream.on("error", () => {
+      if (method === "HEAD") {
+        res.end();
+        return;
+      }
+
+      const stream = fs.createReadStream(resolved.filePath);
+      res.once("close", () => {
+        if (!res.writableEnded) stream.destroy();
+      });
+      stream.on("error", () => {
+        if (!res.headersSent) {
+          sendText(res, 500, "Failed to read file");
+        } else {
+          res.destroy();
+        }
+      });
+      stream.pipe(res);
+    } catch (err) {
       if (!res.headersSent) {
-        sendText(res, 500, "Failed to read file");
+        sendText(res, 500, "Internal Server Error");
       } else {
         res.destroy();
       }
-    });
-    stream.pipe(res);
+    }
   }
 
   return { handler, rootDir, cmsLoaded: Boolean(cms) };
@@ -630,7 +713,11 @@ export async function createWooshRequestHandler(options = {}) {
  * @returns {Promise<{ server: import("node:http").Server, port: number, host: string, rootDir: string, cmsLoaded: boolean }>}
  */
 export async function startWooshServer(options = {}) {
-  const port = Number(options.port ?? process.env.PORT ?? 3000);
+  const rawPort = options.port !== undefined ? options.port : (process.env.PORT !== undefined ? process.env.PORT : 3000);
+  const port = Number(rawPort);
+  if (!Number.isInteger(port) || port < 0 || port > 65535) {
+    throw new Error(`Invalid port "${rawPort}". Expected integer between 0 and 65535.`);
+  }
   const host = String(options.host ?? process.env.HOST ?? "0.0.0.0");
   const { handler, rootDir, cmsLoaded } = await createWooshRequestHandler(options);
 
@@ -661,8 +748,13 @@ function parseCliArgs(argv) {
   const out = {};
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
-    if (arg === "--port" && argv[i + 1]) {
-      out.port = Number(argv[++i]);
+    if (arg === "--port") {
+      if (i + 1 >= argv.length) throw new Error("Missing value for --port");
+      const val = Number(argv[++i]);
+      if (!Number.isInteger(val) || val < 0 || val > 65535) {
+        throw new Error(`Invalid --port value "${argv[i]}"`);
+      }
+      out.port = val;
     } else if (arg === "--host" && argv[i + 1]) {
       out.host = String(argv[++i]);
     } else if (arg === "--root" && argv[i + 1]) {

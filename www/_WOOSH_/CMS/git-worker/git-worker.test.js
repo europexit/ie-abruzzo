@@ -338,3 +338,101 @@ test("Git Worker health check never leaks GIT_TOKEN and gitWorkerClient defaults
   const json = JSON.parse(text);
   assert.equal(json.tokenConfigured, true);
 });
+
+test("Codeberg _woosh_git_test calls testCodebergConnection, upstream 503/429 propagate, and GET retries recover", async () => {
+  const kp = await generatePublisherKeypair("cb-test-route");
+  const env = { AUTHORIZED_KEYS: { [kp.keyId]: kp.publicKeyJwk }, GIT_TOKEN: "cb_tok" };
+
+  let repoGetCount = 0;
+  let postContentsCalled = false;
+  const handler = createGitWorkerHandler({
+    fetchImpl: async (url, opts) => {
+      if (url.endsWith("/repos/team/site") && opts.method === "GET") {
+        repoGetCount++;
+        if (repoGetCount === 1) {
+          return new Response("Temporarily overloaded", { status: 503 });
+        }
+        return new Response(JSON.stringify({ default_branch: "main" }), { status: 200 });
+      }
+      if (url.includes("/branches/main") && opts.method === "GET") {
+        return new Response(JSON.stringify({ commit: { id: "cb_head_sha" } }), { status: 200 });
+      }
+      if (url.endsWith("/contents") && opts.method === "POST") {
+        postContentsCalled = true;
+      }
+      return new Response("Not Found", { status: 404 });
+    },
+  });
+
+  const payload = new TextEncoder().encode(
+    JSON.stringify({ provider: "codeberg", repo: "team/site", branch: "main" })
+  );
+  const testUrl = "https://git.example.com/_woosh_git_test";
+  const headers = await signWorkerRequest({ method: "POST", url: testUrl, bodyBytes: payload, keypair: kp });
+  const res = await handler(new Request(testUrl, { method: "POST", headers, body: payload }), env);
+  const json = await res.json();
+  assert.equal(res.status, 200);
+  assert.equal(json.ok, true);
+  assert.equal(json.provider, "codeberg");
+  assert.equal(json.headSha, "cb_head_sha");
+  assert.equal(repoGetCount, 2); // recovered on retry
+  assert.equal(postContentsCalled, false); // did NOT run commitToCodeberg!
+
+  // Persistent upstream 429 on commit must propagate 429 (not 400) and NOT retry POST
+  let postCommitAttempts = 0;
+  const rateLimitHandler = createGitWorkerHandler({
+    fetchImpl: async (url, opts) => {
+      if (opts.method === "GET" && url.includes("/branches/main")) {
+        return new Response(JSON.stringify({ name: "main", commit: { id: "abc" } }), { status: 200 });
+      }
+      if (opts.method === "HEAD") {
+        return new Response(null, { status: 200 });
+      }
+      if (opts.method === "POST" && url.endsWith("/repository/commits")) {
+        postCommitAttempts++;
+        return new Response(JSON.stringify({ message: "Rate limit exceeded" }), { status: 429 });
+      }
+      return new Response("Not Found", { status: 404 });
+    },
+  });
+
+  const glCommitPayload = new TextEncoder().encode(
+    JSON.stringify({
+      provider: "gitlab",
+      repo: "group/site",
+      branch: "main",
+      files: [{ path: "index.html", content: "hi" }],
+    })
+  );
+  const commitUrl = "https://git.example.com/_woosh_git_commit";
+  const commitHdr = await signWorkerRequest({ method: "POST", url: commitUrl, bodyBytes: glCommitPayload, keypair: kp });
+  const rateRes = await rateLimitHandler(
+    new Request(commitUrl, { method: "POST", headers: commitHdr, body: glCommitPayload }),
+    env
+  );
+  assert.equal(rateRes.status, 429);
+  assert.equal(postCommitAttempts, 1);
+
+  // GitLab 500 on HEAD file check fails with 500 instead of silently assuming action: "create"
+  let glCommitCalledOnHead500 = false;
+  const headFailHandler = createGitWorkerHandler({
+    fetchImpl: async (url, opts) => {
+      if (opts.method === "GET" && url.includes("/branches/main")) {
+        return new Response(JSON.stringify({ name: "main", commit: { id: "abc" } }), { status: 200 });
+      }
+      if (opts.method === "HEAD") {
+        return new Response(null, { status: 500 });
+      }
+      if (opts.method === "POST" && url.endsWith("/repository/commits")) {
+        glCommitCalledOnHead500 = true;
+      }
+      return new Response("Not Found", { status: 404 });
+    },
+  });
+  const headFailRes = await headFailHandler(
+    new Request(commitUrl, { method: "POST", headers: commitHdr, body: glCommitPayload }),
+    env
+  );
+  assert.equal(headFailRes.status, 500);
+  assert.equal(glCommitCalledOnHead500, false);
+});

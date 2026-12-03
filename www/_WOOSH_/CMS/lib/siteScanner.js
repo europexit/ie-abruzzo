@@ -13,6 +13,7 @@ import { isRuntimeHeadArtifact } from "./syncMetadata.js";
 import { getSitemapSequence, parseSitemapEntries } from "../../lib/sitemap-generator.js";
 import { loadSiteConfig } from "../../lib/siteConfigStore.js";
 import { getPendingChanges, readLocalPersistedText } from "../../lib/persistStore.js";
+import { fetchWithTimeout, runWithConcurrency } from "../../lib/net.js";
 import {
   IGNORED_DIR_NAMES,
   isTextEditablePath,
@@ -142,7 +143,7 @@ async function crawlSiteViaFetch(startPath = "/index.html") {
       if (window.location.pathname === currentPath || (window.location.pathname === "/" && currentPath === "/index.html")) {
         doc = document;
       } else {
-        const res = await fetch(currentPath);
+        const res = await fetchWithTimeout(currentPath, { timeoutMs: 6000 });
         if (!res.ok) continue;
         const html = await res.text();
         doc = parser.parseFromString(html, "text/html");
@@ -431,24 +432,32 @@ export async function gatherSiteHeadSnapshots({ forceRescan = false, maxFetch = 
 
   if (toFetch.length > 0 && typeof fetch === "function" && typeof DOMParser !== "undefined") {
     const parser = new DOMParser();
-    const fetchedEntries = await Promise.allSettled(
-      toFetch.map(async (pagePath) => {
-        const res = await fetch(pagePath, { cache: forceRescan ? "no-cache" : "default" });
-        if (!res.ok) return null;
-        const ctype = (res.headers?.get("content-type") || "").toLowerCase();
-        if (ctype && !ctype.includes("text/html") && !ctype.includes("application/xhtml")) {
+    const fetchedEntries = await runWithConcurrency(
+      toFetch,
+      async (pagePath) => {
+        try {
+          const res = await fetchWithTimeout(pagePath, {
+            cache: forceRescan ? "no-cache" : "default",
+            timeoutMs: 6000,
+          });
+          if (!res.ok) return null;
+          const ctype = (res.headers?.get("content-type") || "").toLowerCase();
+          if (ctype && !ctype.includes("text/html") && !ctype.includes("application/xhtml")) {
+            return null;
+          }
+          const html = await res.text();
+          const doc = parser.parseFromString(html, "text/html");
+          return extractPageInfo(doc, pagePath);
+        } catch {
           return null;
         }
-        const html = await res.text();
-        const doc = parser.parseFromString(html, "text/html");
-        return extractPageInfo(doc, pagePath);
-      })
+      },
+      4
     );
 
     const newInfos = [];
-    for (const r of fetchedEntries) {
-      if (r.status === "fulfilled" && r.value) {
-        const info = r.value;
+    for (const info of fetchedEntries) {
+      if (info) {
         byPath.set(info.path, info);
         _headSnapshotSessionCache.set(info.path, info);
         newInfos.push(info);
@@ -564,7 +573,7 @@ export async function listEditableSiteFiles({
       }
       if (typeof html !== "string" && typeof fetch === "function") {
         try {
-          const res = await fetch(candPath, { cache: "no-store" });
+          const res = await fetchWithTimeout(candPath, { cache: "no-store", timeoutMs: 4000 });
           if (res.ok) html = await res.text();
         } catch {}
       }

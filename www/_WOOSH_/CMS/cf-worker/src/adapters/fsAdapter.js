@@ -29,12 +29,35 @@ function confinePath(baseDir, relPath) {
  * @param {string} rootDir
  * @returns {Object}
  */
+async function atomicWriteFile(targetPath, data, encoding = undefined) {
+  await fs.mkdir(path.dirname(targetPath), { recursive: true });
+  const tmpPath = `${targetPath}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  try {
+    if (encoding) {
+      await fs.writeFile(tmpPath, data, encoding);
+    } else {
+      await fs.writeFile(tmpPath, data);
+    }
+    await fs.rename(tmpPath, targetPath);
+  } catch (err) {
+    await fs.rm(tmpPath, { force: true }).catch(() => {});
+    throw err;
+  }
+}
+
 export function createFsAdapter(rootDir) {
   const publicDir = path.resolve(rootDir, "public");
   const kvDir = path.resolve(rootDir, "kv");
   const metaDir = path.resolve(rootDir, "meta");
   const versionsDir = path.resolve(rootDir, "versions");
   const indexPath = path.resolve(rootDir, "woosh-index.json");
+
+  let writeTail = Promise.resolve();
+  function enqueueWrite(fn) {
+    const next = writeTail.then(fn, fn);
+    writeTail = next.catch(() => {});
+    return next;
+  }
 
   async function readIndexMap() {
     try {
@@ -47,8 +70,7 @@ export function createFsAdapter(rootDir) {
   }
 
   async function writeIndexMap(map) {
-    await fs.mkdir(path.dirname(indexPath), { recursive: true });
-    await fs.writeFile(indexPath, JSON.stringify(map, null, 2), "utf8");
+    await atomicWriteFile(indexPath, JSON.stringify(map, null, 2), "utf8");
   }
 
   async function readMeta(assetPath) {
@@ -62,6 +84,72 @@ export function createFsAdapter(rootDir) {
 
   function dataFileForTier(assetPath, tier) {
     return confinePath(tier === "static" ? publicDir : kvDir, assetPath);
+  }
+
+  async function backupIfExistsUnlocked(assetPath, ttlSeconds) {
+    const meta = await readMeta(assetPath);
+    if (!meta) return null;
+
+    let bytes;
+    try {
+      bytes = await fs.readFile(dataFileForTier(assetPath, meta.tier));
+    } catch {
+      return null;
+    }
+
+    const versionId = `${Date.now()}-${toBase64Url(crypto.getRandomValues(new Uint8Array(4)))}`;
+    const expiresAt = new Date(Date.now() + ttlSeconds * 1000).toISOString();
+    const backupMeta = {
+      versionId,
+      path: assetPath,
+      size: meta.size,
+      contentType: meta.contentType,
+      sha256: meta.sha256,
+      createdAt: new Date().toISOString(),
+      expiresAt,
+      originalUpdatedAt: meta.updatedAt,
+    };
+
+    const verFolder = confinePath(versionsDir, assetPath);
+    await atomicWriteFile(confinePath(verFolder, `${versionId}.bin`), bytes);
+    await atomicWriteFile(confinePath(verFolder, `${versionId}.json`), JSON.stringify(backupMeta, null, 2), "utf8");
+
+    return backupMeta;
+  }
+
+  async function putAssetUnlocked({ path: assetPath, bytes, contentType, tier, sha256, updatedAt, keyId }) {
+    const prevMeta = await readMeta(assetPath);
+    if (prevMeta && prevMeta.tier !== tier) {
+      await fs.rm(dataFileForTier(assetPath, prevMeta.tier), { force: true });
+    }
+
+    const dataFile = dataFileForTier(assetPath, tier);
+    await atomicWriteFile(dataFile, bytes);
+
+    const meta = {
+      path: assetPath,
+      tier,
+      size: bytes.byteLength,
+      contentType,
+      sha256,
+      updatedAt,
+      keyId,
+    };
+    const metaFile = confinePath(metaDir, `${assetPath}.json`);
+    await atomicWriteFile(metaFile, JSON.stringify(meta, null, 2), "utf8");
+
+    const index = await readIndexMap();
+    index[assetPath] = {
+      path: assetPath,
+      tier,
+      size: bytes.byteLength,
+      contentType,
+      sha256,
+      updatedAt,
+    };
+    await writeIndexMap(index);
+
+    return { staticSynced: tier === "static" };
   }
 
   return {
@@ -81,87 +169,28 @@ export function createFsAdapter(rootDir) {
       }
     },
 
-    async putAsset({ path: assetPath, bytes, contentType, tier, sha256, updatedAt, keyId }) {
-      const prevMeta = await readMeta(assetPath);
-      if (prevMeta && prevMeta.tier !== tier) {
-        await fs.rm(dataFileForTier(assetPath, prevMeta.tier), { force: true });
-      }
-
-      const dataFile = dataFileForTier(assetPath, tier);
-      await fs.mkdir(path.dirname(dataFile), { recursive: true });
-      await fs.writeFile(dataFile, bytes);
-
-      const meta = {
-        path: assetPath,
-        tier,
-        size: bytes.byteLength,
-        contentType,
-        sha256,
-        updatedAt,
-        keyId,
-      };
-      const metaFile = confinePath(metaDir, `${assetPath}.json`);
-      await fs.mkdir(path.dirname(metaFile), { recursive: true });
-      await fs.writeFile(metaFile, JSON.stringify(meta, null, 2), "utf8");
-
-      const index = await readIndexMap();
-      index[assetPath] = {
-        path: assetPath,
-        tier,
-        size: bytes.byteLength,
-        contentType,
-        sha256,
-        updatedAt,
-      };
-      await writeIndexMap(index);
-
-      return { staticSynced: tier === "static" };
+    async putAsset(opts) {
+      return enqueueWrite(() => putAssetUnlocked(opts));
     },
 
     async deleteAsset(assetPath) {
-      const meta = await readMeta(assetPath);
-      if (!meta) return false;
-      await fs.rm(dataFileForTier(assetPath, meta.tier), { force: true });
-      await fs.rm(confinePath(metaDir, `${assetPath}.json`), { force: true });
+      return enqueueWrite(async () => {
+        const meta = await readMeta(assetPath);
+        if (!meta) return false;
+        await fs.rm(dataFileForTier(assetPath, meta.tier), { force: true });
+        await fs.rm(confinePath(metaDir, `${assetPath}.json`), { force: true });
 
-      const index = await readIndexMap();
-      if (index[assetPath]) {
-        delete index[assetPath];
-        await writeIndexMap(index);
-      }
-      return true;
+        const index = await readIndexMap();
+        if (index[assetPath]) {
+          delete index[assetPath];
+          await writeIndexMap(index);
+        }
+        return true;
+      });
     },
 
     async backupIfExists(assetPath, ttlSeconds) {
-      const meta = await readMeta(assetPath);
-      if (!meta) return null;
-
-      let bytes;
-      try {
-        bytes = await fs.readFile(dataFileForTier(assetPath, meta.tier));
-      } catch {
-        return null;
-      }
-
-      const versionId = `${Date.now()}-${toBase64Url(crypto.getRandomValues(new Uint8Array(4)))}`;
-      const expiresAt = new Date(Date.now() + ttlSeconds * 1000).toISOString();
-      const backupMeta = {
-        versionId,
-        path: assetPath,
-        size: meta.size,
-        contentType: meta.contentType,
-        sha256: meta.sha256,
-        createdAt: new Date().toISOString(),
-        expiresAt,
-        originalUpdatedAt: meta.updatedAt,
-      };
-
-      const verFolder = confinePath(versionsDir, assetPath);
-      await fs.mkdir(verFolder, { recursive: true });
-      await fs.writeFile(confinePath(verFolder, `${versionId}.json`), JSON.stringify(backupMeta, null, 2), "utf8");
-      await fs.writeFile(confinePath(verFolder, `${versionId}.bin`), bytes);
-
-      return backupMeta;
+      return enqueueWrite(() => backupIfExistsUnlocked(assetPath, ttlSeconds));
     },
 
     async listVersions(filterPath = null) {
@@ -206,39 +235,41 @@ export function createFsAdapter(rootDir) {
     },
 
     async restoreVersion({ path: assetPath, versionId, backupRetentionSeconds, sizeThresholdBytes, keyId }) {
-      const verFolder = confinePath(versionsDir, assetPath);
-      let verMeta;
-      let bytes;
-      try {
-        verMeta = JSON.parse(await fs.readFile(confinePath(verFolder, `${versionId}.json`), "utf8"));
-        if (Date.parse(verMeta.expiresAt) <= Date.now()) return null;
-        bytes = new Uint8Array(await fs.readFile(confinePath(verFolder, `${versionId}.bin`)));
-      } catch {
-        return null;
-      }
+      return enqueueWrite(async () => {
+        const verFolder = confinePath(versionsDir, assetPath);
+        let verMeta;
+        let bytes;
+        try {
+          verMeta = JSON.parse(await fs.readFile(confinePath(verFolder, `${versionId}.json`), "utf8"));
+          if (Date.parse(verMeta.expiresAt) <= Date.now()) return null;
+          bytes = new Uint8Array(await fs.readFile(confinePath(verFolder, `${versionId}.bin`)));
+        } catch {
+          return null;
+        }
 
-      const previousBackup = await this.backupIfExists(assetPath, backupRetentionSeconds);
-      const tier = classifyAssetTier(bytes.byteLength, sizeThresholdBytes);
-      const updatedAt = new Date().toISOString();
+        const previousBackup = await backupIfExistsUnlocked(assetPath, backupRetentionSeconds);
+        const tier = classifyAssetTier(bytes.byteLength, sizeThresholdBytes);
+        const updatedAt = new Date().toISOString();
 
-      await this.putAsset({
-        path: assetPath,
-        bytes,
-        contentType: verMeta.contentType,
-        tier,
-        sha256: verMeta.sha256,
-        updatedAt,
-        keyId,
+        await putAssetUnlocked({
+          path: assetPath,
+          bytes,
+          contentType: verMeta.contentType,
+          tier,
+          sha256: verMeta.sha256,
+          updatedAt,
+          keyId,
+        });
+
+        return {
+          path: assetPath,
+          restoredVersionId: versionId,
+          tier,
+          size: bytes.byteLength,
+          updatedAt,
+          previousBackup,
+        };
       });
-
-      return {
-        path: assetPath,
-        restoredVersionId: versionId,
-        tier,
-        size: bytes.byteLength,
-        updatedAt,
-        previousBackup,
-      };
     },
 
     async listIndex() {

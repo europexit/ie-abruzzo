@@ -59,6 +59,7 @@ import {
   getPendingChanges,
   consumeLastOpfsFallbackAlert,
   readLocalPersistedText,
+  normalizeSiteRelativePath,
 } from "../../lib/persistStore.js";
 import { getStoredDirHandle, verifyDirPermission } from "../../lib/dirStore.js";
 import { createNSStore } from "../../lib/nsstore.js";
@@ -73,6 +74,11 @@ import {
   isAdminMode,
 } from "../../lib/engine.js";
 import { detectActiveAssetTargets, getDefaultAssetDir } from "../lib/assetUploaderCore.js";
+import { fetchWithTimeout } from "../../lib/net.js";
+import {
+  getEditableContent,
+  getSuggestedFilename as deriveSuggestedFilename,
+} from "../../lib/utils.js";
 
 const wooshStore = createNSStore({ storage: localStorage, namespace: "woosh" });
 
@@ -156,7 +162,7 @@ export class WooshEngine extends HTMLElement {
    * @returns {HTMLElement|null}
    */
   _getEditableContent() {
-    return document.getElementById("woosh-editable-content") || document.querySelector("block-editor");
+    return getEditableContent();
   }
 
   _cleanupDragListeners() {
@@ -260,18 +266,7 @@ export class WooshEngine extends HTMLElement {
    * @returns {string}
    */
   getSuggestedFilename() {
-    const canonicalLink = document.head.querySelector('link[rel="canonical"]');
-    if (canonicalLink) {
-      const href = canonicalLink.getAttribute("href");
-      if (href) {
-        try {
-          return new URL(href).pathname.split("/").pop() || "index.html";
-        } catch {
-          return href.split("/").pop() || "index.html";
-        }
-      }
-    }
-    return location.pathname.split("/").pop() || "index.html";
+    return deriveSuggestedFilename();
   }
 
   /**
@@ -778,7 +773,15 @@ export class WooshEngine extends HTMLElement {
       );
       if (!beforeSave.notCanceled) return false;
 
-      const onlineChangeCheck = await checkOnlineSitemapChanged(config);
+      // Kick off online conflict check non-blockingly so unreachable/slow remote sites never stall local saves
+      const onlineCheckPromise = checkOnlineSitemapChanged(config)
+        .then((res) => {
+          if (res?.hasChanged) {
+            emitWooshEvent(WOOSH_EVENTS.ONLINE_CONFLICT, { conflictInfo: res });
+          }
+          return res;
+        })
+        .catch(() => null);
 
       let html = await this._getCleanHTML();
       const serialized = await this._emitLifecycleEvent(
@@ -822,6 +825,7 @@ export class WooshEngine extends HTMLElement {
         reportWarning: (phase, message) => warnings.push({ phase, message }),
       });
       void commitEvent;
+      await this._reconcilePersistCommitPending(commitResults, batchFiles);
       this._updatePendingBadge();
 
       await this._emitLifecycleEvent(WOOSH_EVENTS.AFTER_SAVE, {
@@ -834,7 +838,8 @@ export class WooshEngine extends HTMLElement {
         html,
         renderOriginal,
         config,
-        onlineChangeCheck,
+        onlineChangeCheck: null,
+        onlineCheckPromise,
         commitResults,
       });
 
@@ -871,9 +876,6 @@ export class WooshEngine extends HTMLElement {
         );
       }
 
-      if (onlineChangeCheck?.hasChanged) {
-        emitWooshEvent(WOOSH_EVENTS.ONLINE_CONFLICT, { conflictInfo: onlineChangeCheck });
-      }
       return true;
     } catch (err) {
       if (err?.name === "AbortError") return false;
@@ -907,8 +909,9 @@ export class WooshEngine extends HTMLElement {
     try {
       const config = await loadSiteConfig();
       const currentPath = location.pathname;
-      const currentFileName = currentPath.split("/").pop() || "index.html";
-      const upLink = document.head.querySelector('link[rel="up"]');
+      const currentFileName =
+        normalizeSiteRelativePath(currentPath).split("/").pop() || "index.html";
+      const upLink = document.head.querySelector('link[rel~="up"]');
       const upHref = upLink ? upLink.getAttribute("href") : "";
       const renderOriginal = this.renderOriginal;
 
@@ -924,7 +927,14 @@ export class WooshEngine extends HTMLElement {
       );
       if (!beforePublish.notCanceled) return false;
 
-      const onlineChangeCheck = await checkOnlineSitemapChanged(config);
+      const onlineCheckPromise = checkOnlineSitemapChanged(config)
+        .then((res) => {
+          if (res?.hasChanged) {
+            emitWooshEvent(WOOSH_EVENTS.ONLINE_CONFLICT, { conflictInfo: res });
+          }
+          return res;
+        })
+        .catch(() => null);
 
       // 1. Update draft status tag to published
       let metaStatus = document.head.querySelector('meta[name="woosh-status"]');
@@ -950,7 +960,7 @@ export class WooshEngine extends HTMLElement {
             if (rootDirHandle && (await verifyDirPermission(rootDirHandle, true))) {
               parentHtml = await readFileFromDir(rootDirHandle, parentPath.substring(1));
             } else {
-              const res = await fetch(parentPath);
+              const res = await fetchWithTimeout(parentPath, { timeoutMs: 6000 });
               if (res.ok) parentHtml = await res.text();
             }
           } catch (e) {
@@ -974,21 +984,40 @@ export class WooshEngine extends HTMLElement {
           }
 
           if (indexList) {
-            const relLinkPath = currentFileName;
-            const existingLink = Array.from(indexList.querySelectorAll("a")).find(
-              (a) =>
-                a.getAttribute("href") === relLinkPath ||
-                a.getAttribute("href") === `./${relLinkPath}`
-            );
+            const normParent = normalizeSiteRelativePath(parentPath);
+            const normCurrent = normalizeSiteRelativePath(currentPath);
+            const parentDir = normParent.includes("/")
+              ? normParent.slice(0, normParent.lastIndexOf("/") + 1)
+              : "";
+            let relLinkHref;
+            if (!parentDir) {
+              relLinkHref = `./${normCurrent}`;
+            } else if (normCurrent.startsWith(parentDir)) {
+              relLinkHref = `./${normCurrent.slice(parentDir.length)}`;
+            } else {
+              relLinkHref = `/${normCurrent}`;
+            }
+            const relLinkNoDot = relLinkHref.startsWith("./")
+              ? relLinkHref.slice(2)
+              : relLinkHref;
+
+            const existingLink = Array.from(indexList.querySelectorAll("a")).find((a) => {
+              const href = a.getAttribute("href");
+              return (
+                href === relLinkHref ||
+                href === relLinkNoDot ||
+                href === `/${normCurrent}`
+              );
+            });
 
             if (!existingLink) {
               const li = parentDoc.createElement("li");
               const anchor = parentDoc.createElement("a");
-              anchor.setAttribute("href", `./${relLinkPath}`);
+              anchor.setAttribute("href", relLinkHref);
               anchor.textContent = pageTitle;
-              li.appendChild(document.createTextNode(" "));
+              li.appendChild(parentDoc.createTextNode(" "));
               li.appendChild(anchor);
-              li.appendChild(document.createTextNode(" "));
+              li.appendChild(parentDoc.createTextNode(" "));
               indexList.appendChild(li);
 
               const finalParentHtml = "<!DOCTYPE html>\n" + parentDoc.documentElement.outerHTML;
@@ -1038,7 +1067,8 @@ export class WooshEngine extends HTMLElement {
         html,
         renderOriginal,
         config,
-        onlineChangeCheck,
+        onlineChangeCheck: null,
+        onlineCheckPromise,
       });
 
       const batchFiles = endGitPersistBatch();
@@ -1055,10 +1085,12 @@ export class WooshEngine extends HTMLElement {
       });
 
       this.markClean();
+      await this._reconcilePersistCommitPending(commitResults, batchFiles);
       this._updatePendingBadge();
 
       const fallbackAlert = saveRes?.opfsFallbackAlert || consumeLastOpfsFallbackAlert();
       const gitPromotedInfo = commitResults.find((r) => r.target === "git")?.info || null;
+      const cfPromotedInfo = commitResults.find((r) => r.target === "cf")?.info || null;
 
       if (fallbackAlert) {
         this.showFlash(`⚠️ ${fallbackAlert}`, true);
@@ -1067,9 +1099,17 @@ export class WooshEngine extends HTMLElement {
           `⚠️ Draft promoted with ${warnings.length} component warning(s) (see console).`,
           true
         );
+      } else if (cfPromotedInfo && gitPromotedInfo) {
+        this.showFlash(
+          `🚀 Draft promoted, published to CF Worker & committed ${gitPromotedInfo.filesCommitted} file(s) atomically to Git!`
+        );
       } else if (gitPromotedInfo) {
         this.showFlash(
           `🚀 Draft promoted & committed ${gitPromotedInfo.filesCommitted} file(s) atomically to Git!`
+        );
+      } else if (cfPromotedInfo) {
+        this.showFlash(
+          `🚀 Draft promoted & published to CF Worker!`
         );
       } else {
         this.showFlash(
@@ -1077,9 +1117,6 @@ export class WooshEngine extends HTMLElement {
         );
       }
 
-      if (onlineChangeCheck?.hasChanged) {
-        emitWooshEvent(WOOSH_EVENTS.ONLINE_CONFLICT, { conflictInfo: onlineChangeCheck });
-      }
       return true;
     } catch (err) {
       console.error("Draft promotion failed:", err);
@@ -1090,6 +1127,38 @@ export class WooshEngine extends HTMLElement {
       if (this._activeWarnings === warnings) {
         this._activeWarnings = null;
       }
+    }
+  }
+
+  /**
+   * Clears pending-change entries only for paths settled by ALL remote commit targets that executed.
+   * @private
+   */
+  async _reconcilePersistCommitPending(commitResults, batchFiles) {
+    if (!Array.isArray(commitResults) || commitResults.length === 0) return;
+    const { removePendingChanges } = await import("../../lib/persistStore.js");
+    const hasFailedTarget = commitResults.some((r) => r && r.ok === false);
+    if (hasFailedTarget) {
+      // Only clear paths explicitly confirmed by every active target
+      const activeSets = commitResults
+        .filter((r) => Array.isArray(r?.succeededPaths))
+        .map((r) => new Set(r.succeededPaths.map((p) => normalizeSiteRelativePath(p))));
+      if (activeSets.length === 0) return;
+      const candidates = (batchFiles || []).map((f) => normalizeSiteRelativePath(f.path));
+      const settled = candidates.filter((p) => activeSets.every((s) => s.has(p)));
+      if (settled.length > 0) {
+        await removePendingChanges(settled);
+      }
+      return;
+    }
+    const succeededSets = commitResults
+      .filter((r) => Array.isArray(r?.succeededPaths) && r.succeededPaths.length > 0)
+      .map((r) => new Set(r.succeededPaths.map((p) => normalizeSiteRelativePath(p))));
+    if (succeededSets.length === 0) return;
+    const allPaths = Array.from(succeededSets[0]);
+    const settled = allPaths.filter((p) => succeededSets.every((s) => s.has(p)));
+    if (settled.length > 0) {
+      await removePendingChanges(settled);
     }
   }
 

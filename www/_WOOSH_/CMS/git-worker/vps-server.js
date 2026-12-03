@@ -59,11 +59,34 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    Readable.fromWeb(webRes.body).pipe(res);
+    const nodeStream = Readable.fromWeb(webRes.body);
+    const cleanup = () => {
+      nodeStream.destroy();
+      if (typeof webRes.body?.cancel === "function") {
+        webRes.body.cancel().catch(() => {});
+      }
+    };
+    res.once("close", () => {
+      if (!res.writableEnded) cleanup();
+    });
+    nodeStream.once("error", () => {
+      if (!res.headersSent) {
+        res.statusCode = 500;
+        res.setHeader("Content-Type", "application/json; charset=utf-8");
+        res.end(JSON.stringify({ ok: false, error: "Upstream stream failed." }));
+      } else {
+        res.destroy();
+      }
+    });
+    nodeStream.pipe(res);
   } catch (err) {
-    res.statusCode = 500;
-    res.setHeader("Content-Type", "application/json; charset=utf-8");
-    res.end(JSON.stringify({ ok: false, error: err.message }));
+    if (!res.headersSent) {
+      res.statusCode = 500;
+      res.setHeader("Content-Type", "application/json; charset=utf-8");
+      res.end(JSON.stringify({ ok: false, error: err.message }));
+    } else {
+      res.destroy();
+    }
   }
 });
 

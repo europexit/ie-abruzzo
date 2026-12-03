@@ -25,6 +25,7 @@ import { loadSiteConfig } from "../../lib/siteConfigStore.js";
 import { saveFileSmart } from "../../lib/fileIO.js";
 import { readLocalPersistedText } from "../../lib/persistStore.js";
 import { escapeHtml } from "../../lib/utils.js";
+import { fetchWithTimeout, fetchWithRetry } from "../../lib/net.js";
 import { emitWooshEvent, onWooshEvent, registerWooshPlugin, WOOSH_EVENTS } from "../../lib/engine.js";
 
 export class SitemapEditor extends HTMLElement {
@@ -168,6 +169,7 @@ export class SitemapEditor extends HTMLElement {
       // 1. Load configured/website-root sitemap.html (prefer locally persisted copy)
       let loadedHtml = null;
       let resolvedFile = configuredFile;
+      let loadNetworkError = null;
       for (const cand of candidates) {
         let html = await readLocalPersistedText(`/${cand}`).catch(() => null);
         if (!html) {
@@ -175,10 +177,13 @@ export class SitemapEditor extends HTMLElement {
             const url = cand === "_WOOSH_/sitemap.html"
               ? new URL("../../sitemap.html", import.meta.url).href
               : `/${cand}`;
-            const res = await fetch(url, { cache: "no-cache" });
+            const res = await fetchWithRetry(url, { cache: "no-cache", timeoutMs: 6000, retries: 1 });
             if (!this.isConnected) return;
             if (res.ok) html = await res.text();
-          } catch {}
+            else if (res.status >= 500) loadNetworkError = `HTTP ${res.status} loading /${cand}`;
+          } catch (err) {
+            loadNetworkError = err?.message || `Failed to load /${cand}`;
+          }
         }
         if (html) {
           const parsed = parseSitemapEntries(html, sysFolder);
@@ -212,17 +217,24 @@ export class SitemapEditor extends HTMLElement {
       } else {
         this._activeEntries = [];
         this._draftEntries = [];
+        if (loadNetworkError) {
+          this._setSaveError(`Could not load sitemap over network (${loadNetworkError}).`);
+        }
       }
 
       // 2. Discover unlisted HTML files from site files
-      await this._discoverUnlistedPages();
+      const discoveryWarn = await this._discoverUnlistedPages();
       if (!this.isConnected) return;
+      if (discoveryWarn && !loadNetworkError) {
+        this._setStatusMessage(`⚠️ ${discoveryWarn}`);
+      }
 
       this.setLoading(false);
       this.renderTabs();
     } catch (err) {
       console.error("Failed to load sitemap editor data:", err);
       if (this.isConnected) {
+        this._setSaveError(`Failed to load sitemap: ${err?.message || err}`);
         this.setLoading(false);
       }
     }
@@ -241,6 +253,7 @@ export class SitemapEditor extends HTMLElement {
 
     const unlisted = [];
     const checked = new Set();
+    let networkWarning = null;
 
     for (const path of candidates) {
       const norm = normalizeSitemapPath(path);
@@ -248,9 +261,9 @@ export class SitemapEditor extends HTMLElement {
       if (knownLocs.has(norm) || checked.has(norm)) continue;
       checked.add(norm);
 
-      // Verify file exists via quick HEAD or fetch
+      // Verify file exists via quick bounded HEAD check
       try {
-        const res = await fetch(norm, { method: "HEAD" });
+        const res = await fetchWithTimeout(norm, { method: "HEAD", timeoutMs: 4000 });
         if (res.ok) {
           unlisted.push({
             loc: norm,
@@ -259,11 +272,16 @@ export class SitemapEditor extends HTMLElement {
             changefreq: "weekly",
             lastmod: new Date().toISOString(),
           });
+        } else if (res.status >= 500 || res.status === 429) {
+          networkWarning = `Could not verify ${norm} (HTTP ${res.status})`;
         }
-      } catch (e) {}
+      } catch (e) {
+        networkWarning = `Could not check unlisted pages while offline/unreachable (${e?.message || "network error"}).`;
+      }
     }
 
     this._unlistedPages = unlisted;
+    return networkWarning;
   }
 
   setLoading(isLoading) {

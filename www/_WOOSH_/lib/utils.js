@@ -179,3 +179,37 @@ export function createStorageAccessors({
 
   return { getStore, setStore, clearStore };
 }
+
+/**
+ * Returns the primary `<block-editor>` editable container on the active document.
+ * @param {Document} [doc]
+ * @returns {HTMLElement|null}
+ */
+export function getEditableContent(doc = typeof document !== "undefined" ? document : null) {
+  if (!doc) return null;
+  return doc.getElementById("woosh-editable-content") || doc.querySelector("block-editor");
+}
+
+/**
+ * Derives a sensible download/save filename from the canonical `<link>` or pathname.
+ * @param {Document} [doc]
+ * @param {Location|{ pathname?: string }} [loc]
+ * @returns {string}
+ */
+export function getSuggestedFilename(
+  doc = typeof document !== "undefined" ? document : null,
+  loc = typeof location !== "undefined" ? location : null
+) {
+  const canonicalLink = doc?.head?.querySelector?.('link[rel="canonical"]');
+  if (canonicalLink) {
+    const href = canonicalLink.getAttribute("href");
+    if (href) {
+      try {
+        return new URL(href).pathname.split("/").pop() || "index.html";
+      } catch {
+        return href.split("/").pop() || "index.html";
+      }
+    }
+  }
+  return String(loc?.pathname || "").split("/").pop() || "index.html";
+}

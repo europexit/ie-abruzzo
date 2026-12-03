@@ -16,6 +16,7 @@ import { saveFileSmart, readFileFromDir } from "./fileIO.js";
 import { getStoredDirHandle, verifyDirPermission } from "./dirStore.js";
 import { readLocalPersistedText } from "./persistStore.js";
 import { escapeXml, formatReadableDate, resolveBaseUrl } from "./utils.js";
+import { fetchWithTimeout, fetchWithRetry } from "./net.js";
 
 export { checkOnlineSitemapChanged, extractLastUpdatedFromSitemap };
 
@@ -75,7 +76,7 @@ export async function discoverSite(startUrl, deepScan = false, systemFolder = "_
             if (url === window.location.href) {
                 doc = document;
             } else if (deepScan) {
-                const response = await fetch(url);
+                const response = await fetchWithTimeout(url, { timeoutMs: 6000 });
                 if (!response.ok) continue;
                 const html = await response.text();
                 const parser = new DOMParser();
@@ -724,7 +725,7 @@ export async function generateSitemap() {
       }
       if (!existingHtml) {
         const fallbackUrl = new URL("../sitemap.html", import.meta.url).href;
-        const response = await fetch(fallbackUrl, { cache: "no-cache" });
+        const response = await fetchWithTimeout(fallbackUrl, { cache: "no-cache", timeoutMs: 5000 });
         if (response.ok) existingHtml = await response.text();
       }
       if (existingHtml) {
@@ -925,7 +926,7 @@ export async function getSitemapSequence() {
     }
 
     const sitemapUrl = new URL("../sitemap.html", import.meta.url).href;
-    const res = await fetch(sitemapUrl);
+    const res = await fetchWithRetry(sitemapUrl, { timeoutMs: 5000, retries: 1 });
     if (!res.ok) return { active: [], drafts: [] };
     const html = await res.text();
     return parseSitemapEntries(html, sysFolder);
@@ -976,7 +977,7 @@ export async function getSitemapXmlSequence() {
       ? new URL("/sitemap.xml", window.location.origin).href
       : "/sitemap.xml";
 
-    const res = await fetch(sitemapXmlUrl);
+    const res = await fetchWithRetry(sitemapXmlUrl, { timeoutMs: 5000, retries: 1 });
     if (res.ok) {
       const xmlText = await res.text();
       if (xmlText.includes("<urlset")) {
@@ -1052,7 +1053,7 @@ async function _readSiteTextFile(sitePath) {
   } catch {}
 
   try {
-    const res = await fetch(cleanUrlPath, { cache: "no-cache" });
+    const res = await fetchWithRetry(cleanUrlPath, { cache: "no-cache", timeoutMs: 5000, retries: 1 });
     if (res.ok) {
       return await res.text();
     }
@@ -1140,7 +1141,7 @@ export async function reindexSitemapFromXml(options = {}) {
       }
       if (!html) {
         const sitemapUrl = new URL("../sitemap.html", import.meta.url).href;
-        const res = await fetch(sitemapUrl, { cache: "no-cache" });
+        const res = await fetchWithTimeout(sitemapUrl, { cache: "no-cache", timeoutMs: 5000 });
         if (res.ok) html = await res.text();
       }
       if (html) {

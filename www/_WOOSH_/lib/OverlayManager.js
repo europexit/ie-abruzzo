@@ -29,8 +29,16 @@ export class OverlayManager {
 
         this.applyBtn?.addEventListener("click", async (e) => {
             e.stopPropagation();
-            if (this.onApply) await this.onApply();
-            this.close();
+            if (this.applyBtn.disabled) return;
+            this.applyBtn.disabled = true;
+            try {
+                const res = this.onApply ? await this.onApply() : true;
+                if (res !== false) {
+                    this.close();
+                }
+            } finally {
+                this.applyBtn.disabled = false;
+            }
         });
 
         // Prevent accidental closing when dragging or clicking outside

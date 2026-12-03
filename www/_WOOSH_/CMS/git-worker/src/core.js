@@ -411,3 +411,201 @@ export function sanitizeCommitMessage(msg, fileCount = 1) {
   const clean = String(msg || "").replace(/\r\n/g, "\n").trim().slice(0, 2000);
   return clean || `WOOSH CMS update (${fileCount} file${fileCount === 1 ? "" : "s"})`;
 }
+
+export const DEFAULT_UPSTREAM_TIMEOUT_MS = 12000;
+const RETRYABLE_UPSTREAM_STATUSES = new Set([408, 425, 429, 500, 502, 503, 504]);
+const IDEMPOTENT_HTTP_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
+function parseRetryAfterMs(headerVal) {
+  if (!headerVal) return 0;
+  const trimmed = String(headerVal).trim();
+  const sec = Number(trimmed);
+  if (Number.isFinite(sec) && sec >= 0) {
+    return Math.min(sec * 1000, 10000);
+  }
+  const ts = Date.parse(trimmed);
+  if (Number.isFinite(ts)) {
+    return Math.min(Math.max(0, ts - Date.now()), 10000);
+  }
+  return 0;
+}
+
+function sleep(ms) {
+  if (ms <= 0) return Promise.resolve();
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Self-contained fetch wrapper with per-attempt AbortController timeout and
+ * bounded backoff retries for idempotent upstream Git calls.
+ *
+ * @param {typeof fetch} fetchImpl
+ * @param {string} url
+ * @param {RequestInit} [opts={}]
+ * @param {Object} [retryOpts={}]
+ * @returns {Promise<Response>}
+ */
+export async function fetchWithTimeoutAndRetry(
+  fetchImpl,
+  url,
+  opts = {},
+  {
+    timeoutMs = DEFAULT_UPSTREAM_TIMEOUT_MS,
+    retries = 2,
+    baseDelayMs = 80,
+    maxDelayMs = 1500,
+    retryUnsafe = false,
+  } = {}
+) {
+  const doFetch = fetchImpl || fetch;
+  const method = String(opts?.method || "GET").toUpperCase();
+  const canRetry = retryUnsafe || IDEMPOTENT_HTTP_METHODS.has(method);
+  const maxRetries = canRetry ? Math.max(0, Number(retries) || 0) : 0;
+
+  let attempt = 0;
+  while (true) {
+    const controller = typeof AbortController === "function" ? new AbortController() : null;
+    let timedOut = false;
+    let timer = null;
+    const callerSignal = opts?.signal || null;
+
+    const onCallerAbort = () => {
+      if (controller && !controller.signal.aborted) {
+        controller.abort(callerSignal.reason);
+      }
+    };
+    if (callerSignal) {
+      if (callerSignal.aborted) {
+        const abortErr = new Error("Upstream request aborted.");
+        abortErr.name = "AbortError";
+        abortErr.status = 499;
+        throw abortErr;
+      }
+      callerSignal.addEventListener("abort", onCallerAbort, { once: true });
+    }
+
+    if (controller && Number.isFinite(timeoutMs) && timeoutMs > 0) {
+      timer = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, timeoutMs);
+    }
+
+    try {
+      const res = await doFetch(url, {
+        ...opts,
+        ...(controller ? { signal: controller.signal } : {}),
+      });
+      if (res && !res.ok && RETRYABLE_UPSTREAM_STATUSES.has(res.status) && attempt < maxRetries) {
+        const retryAfterMs = parseRetryAfterMs(res.headers?.get?.("Retry-After"));
+        const expMs = Math.min(maxDelayMs, baseDelayMs * Math.pow(2, attempt));
+        const delayMs = retryAfterMs > 0 ? retryAfterMs : expMs;
+        try {
+          await res.body?.cancel?.();
+        } catch {}
+        attempt += 1;
+        await sleep(delayMs);
+        continue;
+      }
+      return res;
+    } catch (err) {
+      if (timedOut) {
+        const timeoutErr = new Error(`Upstream request timed out after ${timeoutMs}ms`);
+        timeoutErr.name = "TimeoutError";
+        timeoutErr.status = 504;
+        timeoutErr.isTimeout = true;
+        if (attempt < maxRetries) {
+          const delayMs = Math.min(maxDelayMs, baseDelayMs * Math.pow(2, attempt));
+          attempt += 1;
+          await sleep(delayMs);
+          continue;
+        }
+        throw timeoutErr;
+      }
+      if (callerSignal?.aborted || err?.name === "AbortError") {
+        throw err;
+      }
+      const netErr = err instanceof Error ? err : new Error(String(err || "Upstream network error"));
+      if (netErr.status === undefined) netErr.status = 502;
+      netErr.isUpstreamNetworkError = true;
+      if (attempt < maxRetries) {
+        const delayMs = Math.min(maxDelayMs, baseDelayMs * Math.pow(2, attempt));
+        attempt += 1;
+        await sleep(delayMs);
+        continue;
+      }
+      throw netErr;
+    } finally {
+      if (timer !== null) clearTimeout(timer);
+      if (callerSignal) callerSignal.removeEventListener("abort", onCallerAbort);
+    }
+  }
+}
+
+/**
+ * Shared JSON fetch helper across GitHub, GitLab, and Codeberg adapters.
+ * Preserves upstream HTTP status codes and normalizes error messages.
+ *
+ * @param {typeof fetch} fetchImpl
+ * @param {string} url
+ * @param {RequestInit} opts
+ * @param {string} [providerLabel="Git API"]
+ * @param {Object} [retryOpts={}]
+ * @returns {Promise<any>}
+ */
+export async function providerFetchJson(
+  fetchImpl,
+  url,
+  opts = {},
+  providerLabel = "Git API",
+  retryOpts = {}
+) {
+  const res = await fetchWithTimeoutAndRetry(fetchImpl, url, opts, retryOpts);
+  const text = await res.text();
+  let data = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {}
+  if (!res.ok) {
+    let detail = "";
+    if (typeof data?.message === "string") {
+      detail = data.message;
+    } else if (data?.message && typeof data.message === "object") {
+      detail = JSON.stringify(data.message);
+    } else if (typeof data?.error === "string") {
+      detail = data.error;
+    }
+    const err = new Error(detail || `${providerLabel} error (${res.status}): ${text || res.statusText}`);
+    err.status = res.status;
+    err.data = data;
+    throw err;
+  }
+  return data;
+}
+
+/**
+ * Executes async work over `items` with bounded concurrency, preserving item order.
+ *
+ * @template T, R
+ * @param {T[]} items
+ * @param {(item: T, index: number) => Promise<R>} workerFn
+ * @param {number} [concurrency=4]
+ * @returns {Promise<R[]>}
+ */
+export async function runPool(items, workerFn, concurrency = 4) {
+  const list = Array.isArray(items) ? items : [];
+  if (list.length === 0) return [];
+  const limit = Math.max(1, Math.min(Number(concurrency) || 4, list.length));
+  const results = new Array(list.length);
+  let nextIdx = 0;
+
+  async function worker() {
+    while (nextIdx < list.length) {
+      const idx = nextIdx++;
+      results[idx] = await workerFn(list[idx], idx);
+    }
+  }
+
+  await Promise.all(Array.from({ length: limit }, () => worker()));
+  return results;
+}

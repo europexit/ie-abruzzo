@@ -13,9 +13,11 @@
 
 import { getSitemapXmlSequence, normalizeSitemapPath, isSystemFolderPath } from "../../lib/sitemap-generator.js";
 import { onWooshEvent, registerWooshPlugin, WOOSH_EVENTS } from "../../lib/engine.js";
+import { fetchWithRetry, runWithConcurrency } from "../../lib/net.js";
 
 /**
  * In-memory cache for resolved link rel="up" destinations to minimize network requests.
+ * Only populated on confirmed DOM/2xx parses or definitive 404/410 responses.
  * @type {Map<string, string|null>}
  */
 const relUpCache = new Map();
@@ -28,14 +30,16 @@ const pageTitleCache = new Map();
 
 /**
  * Resolves the absolute normalized path of link[rel="up"] for a given page URL.
- * 
+ * Distinguishes definitive resolution from transient network/5xx failures so
+ * transient errors do not poison `relUpCache`.
+ *
  * @param {string} pagePath - Normalized pathname (e.g. "/foo/bar/a/index.html")
- * @returns {Promise<string|null>} - Normalized destination path of rel="up", or null if none
+ * @returns {Promise<{ ok: boolean, relUp: string|null }>}
  */
-async function getPageRelUp(pagePath) {
+async function resolvePageRelUp(pagePath) {
     const norm = normalizeSitemapPath(pagePath);
     if (relUpCache.has(norm)) {
-        return relUpCache.get(norm);
+        return { ok: true, relUp: relUpCache.get(norm) };
     }
 
     const currentNorm = typeof window !== "undefined" ? normalizeSitemapPath(window.location.pathname) : "";
@@ -45,60 +49,61 @@ async function getPageRelUp(pagePath) {
         const upLink = document.head.querySelector('link[rel="up"]');
         if (!upLink) {
             relUpCache.set(norm, null);
-            return null;
+            return { ok: true, relUp: null };
         }
         const href = upLink.getAttribute("href");
         if (!href) {
             relUpCache.set(norm, null);
-            return null;
+            return { ok: true, relUp: null };
         }
         try {
             const resolved = new URL(href, window.location.href).pathname;
             const normResolved = normalizeSitemapPath(resolved);
             relUpCache.set(norm, normResolved);
-            return normResolved;
+            return { ok: true, relUp: normResolved };
         } catch (e) {
             relUpCache.set(norm, null);
-            return null;
+            return { ok: true, relUp: null };
         }
     }
 
     // Fetch page HTML to inspect link rel="up"
     try {
         const pageUrl = new URL(norm, window.location.origin).href;
-        const res = await fetch(pageUrl);
+        const res = await fetchWithRetry(pageUrl, { timeoutMs: 6000, retries: 1 });
         if (!res.ok) {
-            relUpCache.set(norm, null);
-            return null;
+            if (res.status === 404 || res.status === 410) {
+                relUpCache.set(norm, null);
+            }
+            return { ok: false, relUp: null };
         }
         const html = await res.text();
         const doc = new DOMParser().parseFromString(html, "text/html");
-        
+
         // Cache title if found
         const titleEl = doc.querySelector("title");
         if (titleEl && titleEl.textContent.trim()) {
             pageTitleCache.set(norm, titleEl.textContent.trim());
         }
 
-        const upLink = doc.head.querySelector('link[rel="up"]');
+        const upLink = doc.head?.querySelector('link[rel="up"]');
         if (!upLink) {
             relUpCache.set(norm, null);
-            return null;
+            return { ok: true, relUp: null };
         }
         const href = upLink.getAttribute("href");
         if (!href) {
             relUpCache.set(norm, null);
-            return null;
+            return { ok: true, relUp: null };
         }
 
         const resolved = new URL(href, pageUrl).pathname;
         const normResolved = normalizeSitemapPath(resolved);
         relUpCache.set(norm, normResolved);
-        return normResolved;
+        return { ok: true, relUp: normResolved };
     } catch (err) {
         console.warn(`[peer-page-indexer] Could not resolve rel="up" for ${norm}:`, err);
-        relUpCache.set(norm, null);
-        return null;
+        return { ok: false, relUp: null };
     }
 }
 
@@ -190,8 +195,13 @@ export class PeerPageIndexer extends HTMLElement {
             const targetPath = targetAttr ? normalizeSitemapPath(targetAttr) : currentPath;
 
             // 1. Resolve target page's rel="up" destination
-            const targetRelUp = await getPageRelUp(targetPath);
+            const targetRes = await resolvePageRelUp(targetPath);
             if (!this.isConnected) return;
+            if (!targetRes.ok) {
+                this.innerHTML = `<!-- peer-page-indexer: Could not resolve target page ${targetPath} -->`;
+                return;
+            }
+            const targetRelUp = targetRes.relUp;
 
             // 2. Load active pages strictly in sitemap.xml order
             const sitemapEntries = await getSitemapXmlSequence();
@@ -201,30 +211,33 @@ export class PeerPageIndexer extends HTMLElement {
                 return;
             }
 
-            // 3. Filter candidates:
-            // Must be on the same level (e.g. foo/bar/*/index.html) AND have the same rel="up" destination
-            const matchingPeers = [];
+            // 3. Filter same-level candidates first, then resolve rel="up" with bounded concurrency
+            const candidateEntries = [];
             for (const entry of sitemapEntries) {
                 const candPath = normalizeSitemapPath(entry.loc);
-                if (isSystemFolderPath(candPath)) {
-                    continue;
-                }
+                if (isSystemFolderPath(candPath)) continue;
+                if (!isSameLevelCandidate(candPath, targetPath)) continue;
+                candidateEntries.push({ entry, candPath });
+            }
 
-                if (!isSameLevelCandidate(candPath, targetPath)) {
-                    continue;
-                }
-
-                // Check rel="up" destination
-                const candRelUp = await getPageRelUp(candPath);
-                if (!this.isConnected) return;
-                if (candRelUp === targetRelUp) {
-                    matchingPeers.push({
+            const resolvedCandidates = await runWithConcurrency(
+                candidateEntries,
+                async ({ entry, candPath }) => {
+                    const candRes = await resolvePageRelUp(candPath);
+                    if (!candRes.ok || candRes.relUp !== targetRelUp) {
+                        return null;
+                    }
+                    return {
                         ...entry,
                         loc: candPath,
-                        title: pageTitleCache.get(candPath) || entry.title || candPath.split("/").slice(-2)[0] || candPath
-                    });
-                }
-            }
+                        title: pageTitleCache.get(candPath) || entry.title || candPath.split("/").slice(-2)[0] || candPath,
+                    };
+                },
+                4
+            );
+            if (!this.isConnected) return;
+
+            const matchingPeers = resolvedCandidates.filter(Boolean);
 
             // 4. Exclude current page if requested
             const shouldExcludeCurrent = this.getAttribute("exclude-current") === "true";

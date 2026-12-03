@@ -32,16 +32,30 @@ async function cfAssetHashHex(bytes) {
   return hex;
 }
 
+async function cfDirectFetchWithTimeout(url, init = {}, timeoutMs = 10000) {
+  if (typeof AbortController !== "function") {
+    return fetch(url, init);
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * Optional: pushes a static-tier file into Cloudflare Workers Static Assets
  * via the Workers Assets Direct Upload API when CF_API_TOKEN / CF_ACCOUNT_ID / CF_SCRIPT_NAME exist.
+ * Returns structured status so callers can observe partial static sync issues cleanly.
  */
 async function trySyncToCloudflareStaticAssets({ path, bytes, contentType, env }) {
   const token = env?.CF_API_TOKEN;
   const accountId = env?.CF_ACCOUNT_ID;
   const scriptName = env?.CF_SCRIPT_NAME;
   if (!token || !accountId || !scriptName) {
-    return false;
+    return { synced: false, error: null };
   }
 
   try {
@@ -51,7 +65,7 @@ async function trySyncToCloudflareStaticAssets({ path, bytes, contentType, env }
       [leadingPath]: { hash, size: bytes.byteLength },
     };
 
-    const sessionRes = await fetch(
+    const sessionRes = await cfDirectFetchWithTimeout(
       `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/workers/scripts/${encodeURIComponent(scriptName)}/assets-upload-session`,
       {
         method: "POST",
@@ -63,7 +77,9 @@ async function trySyncToCloudflareStaticAssets({ path, bytes, contentType, env }
       }
     );
 
-    if (!sessionRes.ok) return false;
+    if (!sessionRes.ok) {
+      return { synced: false, error: `CF Assets session HTTP ${sessionRes.status}` };
+    }
     const sessionJson = await sessionRes.json();
     const jwt = sessionJson?.result?.jwt;
     const buckets = sessionJson?.result?.buckets || [];
@@ -72,22 +88,25 @@ async function trySyncToCloudflareStaticAssets({ path, bytes, contentType, env }
     if (buckets.length > 0 && jwt) {
       const form = new FormData();
       form.append(hash, new Blob([bytes], { type: contentType || "application/octet-stream" }), hash);
-      const uploadRes = await fetch(
+      const uploadRes = await cfDirectFetchWithTimeout(
         `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/workers/assets/upload?base64=false`,
         {
           method: "POST",
           headers: { "Authorization": `Bearer ${jwt}` },
           body: form,
-        }
+        },
+        15000
       );
-      if (!uploadRes.ok) return false;
+      if (!uploadRes.ok) {
+        return { synced: false, error: `CF Assets upload HTTP ${uploadRes.status}` };
+      }
       const uploadJson = await uploadRes.json();
       if (uploadJson?.result?.jwt) completionJwt = uploadJson.result.jwt;
     }
 
-    return Boolean(completionJwt);
-  } catch {
-    return false;
+    return { synced: Boolean(completionJwt), error: completionJwt ? null : "Missing completion JWT" };
+  } catch (err) {
+    return { synced: false, error: err?.message || "CF Assets sync failed" };
   }
 }
 
@@ -175,6 +194,8 @@ export function createKvAdapter(kv, opts = {}) {
     async putAsset({ path, bytes, contentType, tier, sha256, updatedAt, keyId }) {
       const chunks = splitIntoChunks(bytes, chunkBytes);
       const chunkCount = chunks.length;
+      const writtenKeys = [];
+      let wroteMeta = false;
 
       // Clean up old chunks if shrinking
       const prevMeta = await readMeta(path);
@@ -184,48 +205,71 @@ export function createKvAdapter(kv, opts = {}) {
         }
       }
 
-      if (chunkCount <= 1) {
-        await kv.put(`data:${path}`, bytes);
-      } else {
-        for (let i = 0; i < chunkCount; i++) {
-          await kv.put(`chunk:${path}:${i}`, chunks[i]);
+      try {
+        if (chunkCount <= 1) {
+          const key = `data:${path}`;
+          await kv.put(key, bytes);
+          writtenKeys.push(key);
+        } else {
+          for (let i = 0; i < chunkCount; i++) {
+            const key = `chunk:${path}:${i}`;
+            await kv.put(key, chunks[i]);
+            writtenKeys.push(key);
+          }
         }
+
+        const meta = {
+          path,
+          tier,
+          size: bytes.byteLength,
+          contentType,
+          sha256,
+          updatedAt,
+          keyId,
+          chunkCount,
+        };
+        await kv.put(`meta:${path}`, JSON.stringify(meta));
+        wroteMeta = true;
+
+        const index = await readIndexMap();
+        index[path] = {
+          path,
+          tier,
+          size: bytes.byteLength,
+          contentType,
+          sha256,
+          updatedAt,
+        };
+        await writeIndexMap(index);
+      } catch (err) {
+        // Roll back orphaned data/chunk/meta keys if this was a new asset, or restore prevMeta
+        if (!prevMeta) {
+          for (const key of writtenKeys) {
+            await kv.delete(key).catch(() => {});
+          }
+          if (wroteMeta) {
+            await kv.delete(`meta:${path}`).catch(() => {});
+          }
+        } else if (wroteMeta) {
+          await kv.put(`meta:${path}`, JSON.stringify(prevMeta)).catch(() => {});
+        }
+        throw err;
       }
 
-      const meta = {
-        path,
-        tier,
-        size: bytes.byteLength,
-        contentType,
-        sha256,
-        updatedAt,
-        keyId,
-        chunkCount,
-      };
-      await kv.put(`meta:${path}`, JSON.stringify(meta));
-
-      const index = await readIndexMap();
-      index[path] = {
-        path,
-        tier,
-        size: bytes.byteLength,
-        contentType,
-        sha256,
-        updatedAt,
-      };
-      await writeIndexMap(index);
-
       let staticSynced = false;
+      let staticSyncError = null;
       if (tier === "static") {
-        staticSynced = await trySyncToCloudflareStaticAssets({
+        const syncRes = await trySyncToCloudflareStaticAssets({
           path,
           bytes,
           contentType,
           env,
         });
+        staticSynced = Boolean(syncRes?.synced);
+        staticSyncError = syncRes?.error || null;
       }
 
-      return { staticSynced };
+      return { staticSynced, ...(staticSyncError ? { staticSyncError } : {}) };
     },
 
     async deleteAsset(path) {

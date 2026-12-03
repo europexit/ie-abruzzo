@@ -13,6 +13,7 @@ const EDITS_CACHE = "woosh-sw-edits-v1";
 const PRECACHE_CACHE = "woosh-sw-precache-v1";
 const CONFIG_KEY = "/__woosh_sw_internal__/config.json";
 const OPFS_SITE_DIR = "woosh-site";
+const SW_FETCH_TIMEOUT_MS = 8000;
 
 const DEFAULT_CONFIG = {
   "useOpfs": false,
@@ -51,6 +52,37 @@ const MIME_MAP = {
   woff: "font/woff",
   woff2: "font/woff2",
 };
+
+/**
+ * Performs a bounded-timeout fetch inside the Service Worker.
+ * @param {RequestInfo|URL} input
+ * @param {RequestInit} [init={}]
+ * @param {number} [timeoutMs=SW_FETCH_TIMEOUT_MS]
+ * @returns {Promise<Response>}
+ */
+async function swFetchWithTimeout(input, init = {}, timeoutMs = SW_FETCH_TIMEOUT_MS) {
+  if (typeof AbortController !== "function") {
+    return fetch(input, init);
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Checks whether a pathname matches any bypass route using segment boundaries.
+ * @param {string} pathname
+ * @returns {boolean}
+ */
+function shouldBypassSw(pathname) {
+  return BYPASS_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(prefix + "/")
+  );
+}
 
 /**
  * Infers MIME Content-Type from a URL path extension.
@@ -212,30 +244,40 @@ async function readFromEditsCache(pathname) {
  * Discovers files inside the startup precache directory via the built-in Node server
  * endpoint or a static `manifest.json` fallback on plain static hosts.
  * @param {string} precacheDir
- * @returns {Promise<string[]>}
+ * @returns {Promise<{ files: string[], discoveryFailed: boolean }>}
  */
 async function discoverPrecacheUrls(precacheDir) {
   const cleanDir = normalizePrecacheDir(precacheDir);
+  let hadTransientError = false;
+
   // 1. Try built-in zero-dep Node server / VPS directory listing endpoint
   try {
-    const res = await fetch(`/_woosh_sw_precache_list?dir=${encodeURIComponent(cleanDir)}`, {
-      cache: "no-store",
-    });
+    const res = await swFetchWithTimeout(
+      `/_woosh_sw_precache_list?dir=${encodeURIComponent(cleanDir)}`,
+      { cache: "no-store" }
+    );
     if (res.ok) {
       const data = await res.json();
       if (Array.isArray(data?.files)) {
-        return data.files.filter((f) => typeof f === "string" && f.startsWith("/"));
+        return {
+          files: [...new Set(data.files.filter((f) => typeof f === "string" && f.startsWith("/")))],
+          discoveryFailed: false,
+        };
       }
+    } else if (res.status >= 500 || res.status === 429) {
+      hadTransientError = true;
     }
-  } catch {}
+  } catch {
+    hadTransientError = true;
+  }
 
   // 2. Fallback to static manifest.json inside the precache folder (Cloudflare Workers / static hosts)
   try {
-    const manRes = await fetch(`${cleanDir}/manifest.json`, { cache: "no-store" });
+    const manRes = await swFetchWithTimeout(`${cleanDir}/manifest.json`, { cache: "no-store" });
     if (manRes.ok) {
       const data = await manRes.json();
       const rawList = Array.isArray(data) ? data : (Array.isArray(data?.files) ? data.files : []);
-      return rawList
+      const files = rawList
         .map((item) => {
           const s = String(item || "").trim();
           if (!s) return "";
@@ -243,44 +285,98 @@ async function discoverPrecacheUrls(precacheDir) {
           return `${cleanDir}/${s.replace(/^\/+/, "")}`;
         })
         .filter(Boolean);
+      return { files: [...new Set(files)], discoveryFailed: false };
     }
-  } catch {}
+    if (manRes.status >= 500 || manRes.status === 429) {
+      hadTransientError = true;
+    }
+  } catch {
+    hadTransientError = true;
+  }
 
-  return [];
+  return { files: [], discoveryFailed: hadTransientError };
 }
 
 /**
- * Fetches and precaches startup assets from `precacheDir`.
+ * Fetches and precaches startup assets from `precacheDir` atomically,
+ * preserving previously cached entries if discovery or individual asset refreshes fail.
  * @param {string} precacheDir
- * @returns {Promise<{ ok: boolean, dir: string, count: number, files: string[] }>}
+ * @returns {Promise<{ ok: boolean, dir: string, count: number, files: string[], failed: Array<Object>, preserved?: boolean, discoveryFailed?: boolean }>}
  */
 async function warmPrecache(precacheDir) {
   const cleanDir = normalizePrecacheDir(precacheDir);
-  const files = await discoverPrecacheUrls(cleanDir);
+  const { files, discoveryFailed } = await discoverPrecacheUrls(cleanDir);
   const cache = await caches.open(PRECACHE_CACHE);
-
   const existingKeys = await cache.keys();
-  await Promise.all(existingKeys.map((req) => cache.delete(req)));
 
-  const cached = [];
-  for (const fileUrl of files) {
-    try {
-      const res = await fetch(fileUrl, { cache: "no-cache" });
-      if (res.ok) {
-        const headers = new Headers(res.headers);
-        headers.set("X-Woosh-Source", "sw-precache");
-        const clone = new Response(await res.arrayBuffer(), {
-          status: res.status,
-          statusText: res.statusText,
-          headers,
-        });
-        await cache.put(fileUrl, clone);
-        cached.push(fileUrl);
-      }
-    } catch {}
+  if (discoveryFailed) {
+    return {
+      ok: false,
+      dir: cleanDir,
+      count: existingKeys.length,
+      files: existingKeys.map((k) => {
+        try { return new URL(k.url).pathname; } catch { return k.url; }
+      }),
+      failed: [],
+      preserved: true,
+      discoveryFailed: true,
+    };
   }
 
-  return { ok: true, dir: cleanDir, count: cached.length, files: cached };
+  const desiredSet = new Set(files);
+  const cached = [];
+  const failed = [];
+  const CONCURRENCY = 4;
+  let nextIdx = 0;
+
+  async function worker() {
+    while (nextIdx < files.length) {
+      const fileUrl = files[nextIdx++];
+      try {
+        const res = await swFetchWithTimeout(fileUrl, { cache: "no-cache" });
+        if (res.ok) {
+          const headers = new Headers(res.headers);
+          headers.set("X-Woosh-Source", "sw-precache");
+          const clone = new Response(await res.arrayBuffer(), {
+            status: res.status,
+            statusText: res.statusText,
+            headers,
+          });
+          await cache.put(fileUrl, clone);
+          cached.push(fileUrl);
+        } else {
+          failed.push({ url: fileUrl, status: res.status });
+        }
+      } catch (err) {
+        failed.push({ url: fileUrl, error: err?.message || "Network error" });
+      }
+    }
+  }
+
+  if (files.length > 0) {
+    await Promise.all(
+      Array.from({ length: Math.min(CONCURRENCY, files.length) }, () => worker())
+    );
+  }
+
+  // Prune only stale entries no longer in the manifest; preserve existing cache for failed refreshes
+  for (const req of existingKeys) {
+    let pathname = req.url;
+    try {
+      pathname = new URL(req.url).pathname;
+    } catch {}
+    if (!desiredSet.has(pathname)) {
+      await cache.delete(req);
+    }
+  }
+
+  return {
+    ok: failed.length === 0,
+    dir: cleanDir,
+    count: cached.length,
+    files: cached,
+    failed,
+  };
 }
 
 self.addEventListener("install", (event) => {
@@ -383,7 +479,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  if (BYPASS_PREFIXES.some((prefix) => url.pathname.startsWith(prefix))) {
+  if (shouldBypassSw(url.pathname)) {
     return;
   }
 
@@ -420,7 +516,19 @@ self.addEventListener("fetch", (event) => {
         return preRes;
       }
 
-      return fetch(req);
+      try {
+        return await fetch(req);
+      } catch {
+        return new Response("Offline / Network unavailable", {
+          status: 503,
+          statusText: "Service Unavailable",
+          headers: {
+            "Content-Type": "text/plain; charset=utf-8",
+            "Cache-Control": "no-store",
+            "X-Woosh-Offline": "1",
+          },
+        });
+      }
     })()
   );
 });

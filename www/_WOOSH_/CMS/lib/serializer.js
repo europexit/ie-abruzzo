@@ -10,6 +10,7 @@
 import { syncMetadata } from "./syncMetadata.js";
 import { stripTransientCmsMarkersFromHtml } from "./sourceStudioCore.js";
 import { readLocalPersistedText } from "../../lib/persistStore.js";
+import { fetchWithRetry } from "../../lib/net.js";
 
 let _bodySourceOverride = null;
 let _bodyOverridePathname = null;
@@ -58,9 +59,22 @@ async function getPristineDocument() {
       }
     } catch {}
   }
-  const response = await fetch(window.location.href, { cache: "no-store" });
-  const htmlString = await response.text();
-  return htmlString;
+  try {
+    const response = await fetchWithRetry(window.location.href, {
+      cache: "no-store",
+      timeoutMs: 8000,
+      retries: 1,
+    });
+    if (!response.ok) {
+      console.warn(`[WOOSH] Pristine document fetch returned HTTP ${response.status}; falling back to live DOM clone.`);
+      return null;
+    }
+    const htmlString = await response.text();
+    return htmlString && htmlString.trim() ? htmlString : null;
+  } catch (err) {
+    console.warn("[WOOSH] Pristine document fetch failed; falling back to live DOM clone:", err?.message || err);
+    return null;
+  }
 }
 
 /**
@@ -189,63 +203,65 @@ export async function getCleanHTML(opts = {}) {
     // Fetch the current page's raw HTML and parse it directly
     const htmlString = await getPristineDocument();
 
-    const parser = new DOMParser();
-    const tDoc = parser.parseFromString(htmlString, "text/html");
+    if (htmlString) {
+      const parser = new DOMParser();
+      const tDoc = parser.parseFromString(htmlString, "text/html");
 
-    // 1. Sync metadata from live document to template
-    syncMetadata(tDoc);
+      // 1. Sync metadata from live document to template
+      syncMetadata(tDoc);
 
-    // 1.5 Apply Admin full-body override if present before syncing block-editor / forms
-    const bodyOverride = getBodySourceOverride();
-    if (typeof bodyOverride === "string" && tDoc.body) {
-      tDoc.body.innerHTML = bodyOverride;
-      cleanCmsArtifacts(tDoc.documentElement);
+      // 1.5 Apply Admin full-body override if present before syncing block-editor / forms
+      const bodyOverride = getBodySourceOverride();
+      if (typeof bodyOverride === "string" && tDoc.body) {
+        tDoc.body.innerHTML = bodyOverride;
+        cleanCmsArtifacts(tDoc.documentElement);
+      }
+
+      // 2. Sync block-editor content
+      tDoc.querySelectorAll("block-editor").forEach((tBlock) => {
+        const id = tBlock.id;
+        if (id) {
+          const liveBlock = document.getElementById(id);
+          if (liveBlock && liveBlock.tagName === "BLOCK-EDITOR") {
+            tBlock.innerHTML = liveBlock.value;
+          }
+        }
+      });
+
+      // 3. Sync standalone forms located outside block-editor
+      const liveStandaloneForms = Array.from(document.querySelectorAll("form")).filter(
+        (f) => !f.closest("block-editor")
+      );
+      const tStandaloneForms = Array.from(tDoc.querySelectorAll("form")).filter(
+        (f) => !f.closest("block-editor")
+      );
+      tStandaloneForms.forEach((tForm, idx) => {
+        let liveMatch = null;
+        if (tForm.id) {
+          const byId = document.getElementById(tForm.id);
+          if (byId && byId.tagName === "FORM") {
+            liveMatch = byId;
+          }
+        }
+        if (!liveMatch && liveStandaloneForms[idx]) {
+          liveMatch = liveStandaloneForms[idx];
+        }
+        if (liveMatch && (liveMatch.hasAttribute("data-woosh-form") || tForm.hasAttribute("data-woosh-form"))) {
+          syncFormElement(tForm, liveMatch);
+        }
+      });
+
+      // Ensure authored form-editor anchors and forms carry no transient runtime attributes
+      tDoc.querySelectorAll("form-editor").forEach((fe) => {
+        fe.removeAttribute("open");
+        fe.removeAttribute("editable");
+      });
+      tDoc.querySelectorAll("[data-woosh-form-target]").forEach((el) => {
+        el.removeAttribute("data-woosh-form-target");
+      });
+
+      return "<!DOCTYPE html>\n" + tDoc.documentElement.outerHTML;
     }
-
-    // 2. Sync block-editor content
-    tDoc.querySelectorAll("block-editor").forEach((tBlock) => {
-      const id = tBlock.id;
-      if (id) {
-        const liveBlock = document.getElementById(id);
-        if (liveBlock && liveBlock.tagName === "BLOCK-EDITOR") {
-          tBlock.innerHTML = liveBlock.value;
-        }
-      }
-    });
-
-    // 3. Sync standalone forms located outside block-editor
-    const liveStandaloneForms = Array.from(document.querySelectorAll("form")).filter(
-      (f) => !f.closest("block-editor")
-    );
-    const tStandaloneForms = Array.from(tDoc.querySelectorAll("form")).filter(
-      (f) => !f.closest("block-editor")
-    );
-    tStandaloneForms.forEach((tForm, idx) => {
-      let liveMatch = null;
-      if (tForm.id) {
-        const byId = document.getElementById(tForm.id);
-        if (byId && byId.tagName === "FORM") {
-          liveMatch = byId;
-        }
-      }
-      if (!liveMatch && liveStandaloneForms[idx]) {
-        liveMatch = liveStandaloneForms[idx];
-      }
-      if (liveMatch && (liveMatch.hasAttribute("data-woosh-form") || tForm.hasAttribute("data-woosh-form"))) {
-        syncFormElement(tForm, liveMatch);
-      }
-    });
-
-    // Ensure authored form-editor anchors and forms carry no transient runtime attributes
-    tDoc.querySelectorAll("form-editor").forEach((fe) => {
-      fe.removeAttribute("open");
-      fe.removeAttribute("editable");
-    });
-    tDoc.querySelectorAll("[data-woosh-form-target]").forEach((el) => {
-      el.removeAttribute("data-woosh-form-target");
-    });
-
-    return "<!DOCTYPE html>\n" + tDoc.documentElement.outerHTML;
   }
 
   // ── Fallback: clone the live DOM and strip CMS artifacts ──

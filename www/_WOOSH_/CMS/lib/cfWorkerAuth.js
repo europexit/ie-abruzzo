@@ -7,29 +7,13 @@
  * @license AGPL-3.0-only
  */
 
-import { createNSStore } from "../../lib/nsstore.js";
+import { getWooshLocalStore } from "../../lib/nsstore.js";
 
 const PREFS_KEY = "cfWorkerPrefs";
 const KEYPAIR_KEY = "cfWorkerKeypair";
 export const KEYPAIR_PBKDF2_ITERATIONS = 310000;
 
-const memoryFallback = new Map();
-function getStore() {
-  if (typeof localStorage !== "undefined") {
-    return createNSStore({ storage: localStorage, namespace: "woosh" });
-  }
-  return {
-    getItem(k) {
-      return memoryFallback.has(k) ? memoryFallback.get(k) : null;
-    },
-    setItem(k, v) {
-      memoryFallback.set(k, v);
-    },
-    removeItem(k) {
-      memoryFallback.delete(k);
-    },
-  };
-}
+const getStore = () => getWooshLocalStore("woosh");
 
 let unlockedKeypairCache = null;
 

@@ -16,7 +16,7 @@
  */
 
 import { removePendingChanges, normalizeSiteRelativePath } from "../../lib/persistStore.js";
-import { loadCfWorkerPrefs, ensureUnlockedKeypair } from "../lib/cfWorkerAuth.js";
+import { loadCfWorkerPrefs, getStoredKeypairInfo, ensureUnlockedKeypair } from "../lib/cfWorkerAuth.js";
 import { loadGitWorkerPrefs, commitToGitWorker } from "../lib/gitWorkerClient.js";
 import {
   WOOSH_EVENTS,
@@ -76,6 +76,7 @@ export class GitPersisterPlugin extends HTMLElement {
 
         d.waitUntil?.(
           (async () => {
+            const committedPaths = batchFiles.map((f) => normalizeSiteRelativePath(f.path));
             try {
               const activeKp = await ensureUnlockedKeypair({
                 promptTitle: "Unlock Keypair to Commit to Git",
@@ -88,11 +89,24 @@ export class GitPersisterPlugin extends HTMLElement {
                 keypair: activeKp,
               });
               const cfPrefs = loadCfWorkerPrefs();
-              if (!cfPrefs.endpoint) {
-                await removePendingChanges(batchFiles.map((f) => f.path));
+              const cfWillAutoRun = Boolean(
+                cfPrefs.useAsDefaultSave && cfPrefs.endpoint && getStoredKeypairInfo()
+              );
+              if (!cfWillAutoRun) {
+                await removePendingChanges(committedPaths);
               }
-              d.results?.push({ target: "git", info });
+              d.results?.push({
+                target: "git",
+                ok: true,
+                info,
+                succeededPaths: committedPaths,
+              });
             } catch (gitErr) {
+              d.results?.push({
+                target: "git",
+                ok: false,
+                succeededPaths: [],
+              });
               d.reportWarning?.("git-worker", gitErr.message);
             }
           })()

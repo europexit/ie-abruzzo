@@ -82,13 +82,44 @@
  *   if they need to react to the replacement.
  */
 import { registerWooshPlugin } from "../../lib/engine.js";
+import { fetchWithTimeout } from "../../lib/net.js";
+
+/** @type {Map<string, Promise<string|null>>} */
+const svgTextCache = new Map();
+
+function getSvgTextCached(src) {
+    let cacheKey = src;
+    try {
+        const base = typeof window !== "undefined" ? window.location.href : "http://localhost/";
+        cacheKey = new URL(src, base).href;
+    } catch {}
+
+    if (svgTextCache.has(cacheKey)) {
+        return svgTextCache.get(cacheKey);
+    }
+
+    const promise = (async () => {
+        const response = await fetchWithTimeout(src, { timeoutMs: 6000 });
+        if (!response.ok) {
+            svgTextCache.delete(cacheKey);
+            return null;
+        }
+        return await response.text();
+    })().catch((err) => {
+        svgTextCache.delete(cacheKey);
+        throw err;
+    });
+
+    svgTextCache.set(cacheKey, promise);
+    return promise;
+}
 
 export class SvgIcon extends HTMLElement {
     /**
      * Called by the browser when the element is first inserted into the document.
      *
-     * Reads the `src` attribute, fetches the SVG file, transfers any accessibility
-     * attributes, and replaces this element with the inlined `<svg>` node.
+     * Reads the `src` attribute, fetches the SVG file (deduplicated per URL), transfers
+     * accessibility attributes, and replaces this element with the inlined `<svg>` node.
      *
      * @returns {Promise<void>} Resolves once the icon has been fetched and inserted,
      *   or immediately if `src` is absent or the fetch fails.
@@ -96,16 +127,16 @@ export class SvgIcon extends HTMLElement {
     async connectedCallback() {
         const src = this.getAttribute('src');
         if (!src) return;
+        const loadToken = Symbol('svg-load');
+        this._loadToken = loadToken;
 
         try {
-            // Fetch external SVG file
-            const response = await fetch(src);
-            if (!response.ok) return;
+            const svgText = await getSvgTextCached(src);
+            if (!svgText || !this.isConnected || this._loadToken !== loadToken) return;
 
-            const svgText = await response.text();
-            if (!this.isConnected) return;
             const parser = new DOMParser();
             const doc = parser.parseFromString(svgText, 'image/svg+xml');
+            if (doc.querySelector('parsererror')) return;
             const svg = doc.querySelector('svg');
 
             if (svg) {
@@ -134,6 +165,10 @@ export class SvgIcon extends HTMLElement {
         } catch (err) {
             console.error(`Failed to load SVG: ${src}`, err);
         }
+    }
+
+    disconnectedCallback() {
+        this._loadToken = null;
     }
 }
 

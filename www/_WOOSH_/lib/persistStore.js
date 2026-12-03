@@ -7,6 +7,7 @@
  */
 
 import { getStoredDirHandle, verifyDirPermission } from "./dirStore.js";
+import { fetchWithRetry, fetchWithTimeout } from "./net.js";
 
 export const PERSIST_PREFS_KEY = "woosh:persistPrefs";
 export const PENDING_CHANGES_KEY = "woosh:pendingChanges";
@@ -1124,10 +1125,16 @@ export async function getPendingFileContent(sitePath) {
   } catch {}
 
   if (typeof fetch === "function") {
-    const res = await fetch("/" + cleanPath, { cache: "no-store" });
-    if (res.ok) {
-      return await res.text();
-    }
+    try {
+      const res = await fetchWithRetry("/" + cleanPath, {
+        cache: "no-store",
+        timeoutMs: 8000,
+        retries: 1,
+      });
+      if (res.ok) {
+        return await res.text();
+      }
+    } catch {}
   }
 
   throw new Error(`Could not load content for pending file "${cleanPath}".`);
@@ -1146,14 +1153,19 @@ export async function probeRootServiceWorkerScript(fetchImpl = null) {
     return { exists: false };
   }
   try {
-    const res = await doFetch(SW_SCRIPT_PATH, { method: "HEAD", cache: "no-store" });
+    const res = await fetchWithTimeout(SW_SCRIPT_PATH, {
+      method: "HEAD",
+      cache: "no-store",
+      timeoutMs: 4000,
+      fetchImpl: doFetch,
+    });
     return { exists: Boolean(res?.ok), status: res?.status };
   } catch {
     return { exists: false };
   }
 }
 
-function sendSwMessage(targetSw, message, timeoutMs = 2500) {
+function sendSwMessage(targetSw, message, timeoutMs = 4000) {
   return new Promise((resolve) => {
     if (!targetSw) {
       resolve(null);
@@ -1161,7 +1173,10 @@ function sendSwMessage(targetSw, message, timeoutMs = 2500) {
     }
     try {
       const channel = new MessageChannel();
-      const timer = setTimeout(() => resolve({ ok: true, timedOut: true }), timeoutMs);
+      const timer = setTimeout(() => {
+        channel.port1.onmessage = null;
+        resolve({ ok: false, timedOut: true, error: `Service Worker message timed out after ${timeoutMs}ms` });
+      }, timeoutMs);
       channel.port1.onmessage = (e) => {
         clearTimeout(timer);
         resolve(e.data || { ok: true });

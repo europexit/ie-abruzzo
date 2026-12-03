@@ -11,6 +11,8 @@ import {
   loadCfWorkerPrefs,
   signWorkerRequest,
 } from "./cfWorkerAuth.js";
+import { normalizeSiteRelativePath } from "../../lib/persistStore.js";
+import { fetchWithRetry, fetchWithTimeout, parseJsonOrThrow } from "../../lib/net.js";
 
 function resolveEndpoint(overrideEndpoint) {
   const raw = (overrideEndpoint ?? loadCfWorkerPrefs().endpoint ?? "").trim();
@@ -18,17 +20,10 @@ function resolveEndpoint(overrideEndpoint) {
     throw new Error("CF Worker endpoint is not configured. Set it in Site Configuration.");
   }
   const clean = raw.replace(/\/+$/, "");
-  if (clean.startsWith("/")) {
+  if (clean.startsWith("/") && typeof window !== "undefined") {
     return `${window.location.origin}${clean}`;
   }
   return clean;
-}
-
-function normalizeClientPath(rawPath) {
-  let p = String(rawPath || "").trim().replace(/^\/+/, "");
-  if (!p) return "index.html";
-  if (p.endsWith("/")) p += "index.html";
-  return p;
 }
 
 async function toUint8Array(content) {
@@ -40,18 +35,6 @@ async function toUint8Array(content) {
   return new TextEncoder().encode(String(content ?? ""));
 }
 
-async function parseJsonOrThrow(res) {
-  const text = await res.text();
-  let data = null;
-  try {
-    data = text ? JSON.parse(text) : null;
-  } catch {}
-  if (!res.ok) {
-    throw new Error(data?.error || `HTTP ${res.status}: ${text || res.statusText}`);
-  }
-  return data;
-}
-
 /**
  * Publishes an HTML page or binary asset to the configured CF Worker / VPS endpoint.
  */
@@ -61,10 +44,12 @@ export async function publishToCfWorker({
   contentType = "text/html; charset=utf-8",
   endpoint,
   keypair,
+  timeoutMs = 20000,
+  signal = null,
 }) {
   const base = resolveEndpoint(endpoint);
   const activeKeypair = keypair || (await ensureUnlockedKeypair({ promptTitle: "Unlock Keypair to Publish to CF Worker" }));
-  const cleanPath = normalizeClientPath(path);
+  const cleanPath = normalizeSiteRelativePath(path);
   const url = `${base}/_woosh_publish?path=${encodeURIComponent(cleanPath)}`;
   const bodyBytes = await toUint8Array(content);
 
@@ -75,13 +60,18 @@ export async function publishToCfWorker({
     keypair: activeKeypair,
   });
 
-  const res = await fetch(url, {
+  // PUT /_woosh_publish is safe to retry once on transient 5xx/network failures when keypair & content are unchanged
+  const res = await fetchWithRetry(url, {
     method: "PUT",
     headers: {
       "Content-Type": contentType,
       ...authHeaders,
     },
     body: bodyBytes,
+    timeoutMs,
+    retries: 1,
+    retryUnsafe: true,
+    signal,
   });
 
   return parseJsonOrThrow(res);
@@ -94,6 +84,8 @@ export async function exportCfWorkerUrls({
   endpoint,
   keypair,
   format = "urls",
+  timeoutMs = 12000,
+  signal = null,
 } = {}) {
   const base = resolveEndpoint(endpoint);
   const activeKeypair = keypair || (await ensureUnlockedKeypair({ promptTitle: "Unlock Keypair to Export CF Worker URLs" }));
@@ -106,18 +98,16 @@ export async function exportCfWorkerUrls({
     keypair: activeKeypair,
   });
 
-  const res = await fetch(url, {
+  const res = await fetchWithRetry(url, {
     method: "GET",
     headers: authHeaders,
+    timeoutMs,
+    retries: 2,
+    signal,
   });
 
   if (!res.ok) {
-    const errText = await res.text();
-    let msg = errText;
-    try {
-      msg = JSON.parse(errText)?.error || errText;
-    } catch {}
-    throw new Error(msg || `HTTP ${res.status}`);
+    await parseJsonOrThrow(res);
   }
 
   return format === "json" ? res.json() : res.text();
@@ -130,10 +120,12 @@ export async function listCfWorkerVersions({
   endpoint,
   keypair,
   path = "",
+  timeoutMs = 10000,
+  signal = null,
 } = {}) {
   const base = resolveEndpoint(endpoint);
   const activeKeypair = keypair || (await ensureUnlockedKeypair({ promptTitle: "Unlock Keypair to List CF Worker Backups" }));
-  const query = path ? `?path=${encodeURIComponent(normalizeClientPath(path))}` : "";
+  const query = path ? `?path=${encodeURIComponent(normalizeSiteRelativePath(path))}` : "";
   const url = `${base}/_woosh_versions${query}`;
 
   const authHeaders = await signWorkerRequest({
@@ -143,7 +135,13 @@ export async function listCfWorkerVersions({
     keypair: activeKeypair,
   });
 
-  const res = await fetch(url, { method: "GET", headers: authHeaders });
+  const res = await fetchWithRetry(url, {
+    method: "GET",
+    headers: authHeaders,
+    timeoutMs,
+    retries: 2,
+    signal,
+  });
   return parseJsonOrThrow(res);
 }
 
@@ -155,12 +153,14 @@ export async function restoreCfWorkerVersion({
   keypair,
   path,
   versionId,
+  timeoutMs = 15000,
+  signal = null,
 }) {
   const base = resolveEndpoint(endpoint);
   const activeKeypair = keypair || (await ensureUnlockedKeypair({ promptTitle: "Unlock Keypair to Restore CF Worker Backup" }));
   const url = `${base}/_woosh_versions/restore`;
   const bodyBytes = new TextEncoder().encode(
-    JSON.stringify({ path: normalizeClientPath(path), versionId })
+    JSON.stringify({ path: normalizeSiteRelativePath(path), versionId })
   );
 
   const authHeaders = await signWorkerRequest({
@@ -170,13 +170,15 @@ export async function restoreCfWorkerVersion({
     keypair: activeKeypair,
   });
 
-  const res = await fetch(url, {
+  const res = await fetchWithTimeout(url, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       ...authHeaders,
     },
     body: bodyBytes,
+    timeoutMs,
+    signal,
   });
 
   return parseJsonOrThrow(res);
@@ -185,8 +187,13 @@ export async function restoreCfWorkerVersion({
 /**
  * Checks `/_woosh_health` on the target Worker / VPS endpoint.
  */
-export async function checkCfWorkerHealth(endpoint) {
+export async function checkCfWorkerHealth(endpoint, { timeoutMs = 8000, signal = null } = {}) {
   const base = resolveEndpoint(endpoint);
-  const res = await fetch(`${base}/_woosh_health`);
+  const res = await fetchWithRetry(`${base}/_woosh_health`, {
+    method: "GET",
+    timeoutMs,
+    retries: 1,
+    signal,
+  });
   return parseJsonOrThrow(res);
 }

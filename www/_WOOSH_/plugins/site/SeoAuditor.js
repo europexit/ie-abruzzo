@@ -564,10 +564,162 @@ export function formatSeoReportMarkdown(
 }
 
 /**
+ * Checks whether a URL uses `http:` or `https:` and targets a publicly routable host
+ * (excluding localhost, loopback, `.local`/`.internal`, and private IP ranges).
+ *
+ * @param {string} rawUrl - Candidate page URL.
+ * @returns {boolean} True when Google PageSpeed Insights can plausibly reach the URL.
+ */
+export function isPublicHttpUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== "string") return false;
+  let parsed;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return false;
+  }
+
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    return false;
+  }
+
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (!host) return false;
+
+  if (
+    host === "localhost" ||
+    host.endsWith(".localhost") ||
+    host === "0.0.0.0" ||
+    host === "::1" ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal") ||
+    host.endsWith(".test") ||
+    host.endsWith(".lan") ||
+    host.endsWith(".home")
+  ) {
+    return false;
+  }
+
+  // Private IPv6 (ULA fc00::/7 or link-local fe80::/10) or single-label hostname
+  if (host.includes(":")) {
+    return !/^(fc|fd|fe8|fe9|fea|feb)/i.test(host);
+  }
+  if (!host.includes(".")) {
+    return false;
+  }
+
+  // Private/reserved IPv4 ranges
+  const ipv4Match = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (ipv4Match) {
+    const a = Number(ipv4Match[1]);
+    const b = Number(ipv4Match[2]);
+    if (
+      a === 10 ||
+      a === 127 ||
+      a === 0 ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) ||
+      (a === 100 && b >= 64 && b <= 127)
+    ) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+/**
+ * Computes tailored Lighthouse guidance for the current browser and page URL.
+ *
+ * @param {string} [targetUrl] - Current page URL.
+ * @param {Navigator|null} [nav] - Navigator object for browser/platform detection.
+ * @returns {{
+ *   browserLabel: string,
+ *   hasDevToolsLighthouse: boolean,
+ *   shortcut: string,
+ *   isPublicUrl: boolean,
+ *   psiUrl: string|null,
+ *   cliCommand: string|null,
+ *   badgeText: string,
+ *   guidanceText: string,
+ *   privateUrlNote: string|null
+ * }}
+ */
+export function getLighthouseGuidance(
+  targetUrl = typeof window !== "undefined" ? window.location.href : "",
+  nav = typeof navigator !== "undefined" ? navigator : null
+) {
+  const ua = String(nav?.userAgent || "");
+  const brands = Array.isArray(nav?.userAgentData?.brands)
+    ? nav.userAgentData.brands.map((b) => b?.brand || "").join(" ")
+    : "";
+  const platform = String(nav?.userAgentData?.platform || nav?.platform || ua);
+  const isMac = /Mac|iPhone|iPad|iPod/i.test(platform);
+  const isFirefox = /Firefox|FxiOS/i.test(ua);
+  const isBrave = Boolean(nav?.brave) || /Brave/i.test(`${brands} ${ua}`);
+  const isEdge = /Edg\//i.test(ua) || /Microsoft Edge/i.test(brands);
+  const isOpera = /OPR\//i.test(ua) || /Opera/i.test(brands);
+  const isChromium =
+    !isFirefox &&
+    (isBrave ||
+      isEdge ||
+      isOpera ||
+      /Chrome|Chromium|CriOS/i.test(ua) ||
+      /Chromium|Google Chrome/i.test(brands));
+
+  let browserLabel = "this browser";
+  if (isBrave) browserLabel = "Brave";
+  else if (isEdge) browserLabel = "Edge";
+  else if (isOpera) browserLabel = "Opera";
+  else if (isChromium) browserLabel = "Chrome";
+  else if (isFirefox) browserLabel = "Firefox";
+  else if (/Safari\//i.test(ua)) browserLabel = "Safari";
+
+  const shortcut = isMac ? "Cmd + Option + I" : "F12 or Ctrl + Shift + I";
+  const isPublicUrl = isPublicHttpUrl(targetUrl);
+
+  let httpHref = null;
+  try {
+    const parsed = new URL(targetUrl);
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      httpHref = parsed.href;
+    }
+  } catch {
+    httpHref = null;
+  }
+
+  const psiUrl = isPublicUrl && httpHref
+    ? `https://pagespeed.web.dev/analysis?url=${encodeURIComponent(httpHref)}`
+    : null;
+  const cliCommand = httpHref
+    ? `npx lighthouse "${httpHref.replace(/"/g, '\\"')}" --view`
+    : null;
+
+  return {
+    browserLabel,
+    hasDevToolsLighthouse: isChromium,
+    shortcut,
+    isPublicUrl,
+    psiUrl,
+    cliCommand,
+    badgeText: isChromium ? "DevTools Ready" : "External / CLI",
+    guidanceText: isChromium
+      ? `Open ${browserLabel} DevTools (${shortcut}) → Lighthouse tab → Analyze page load for Core Web Vitals, accessibility, best practices, and crawlability.`
+      : `Built-in Lighthouse is unavailable in ${browserLabel} DevTools. Use Chrome/Brave/Edge DevTools, run Lighthouse via CLI, or test public URLs with PageSpeed Insights.`,
+    privateUrlNote: !isPublicUrl
+      ? "Current URL is local or private, so online PageSpeed Insights cannot crawl it directly."
+      : null,
+  };
+}
+
+const BaseHTMLElement = typeof HTMLElement !== "undefined" ? HTMLElement : class {};
+
+/**
  * Standalone interactive on-page SEO auditing Web Component.
  * @extends HTMLElement
  */
-export class SeoAuditor extends HTMLElement {
+export class SeoAuditor extends BaseHTMLElement {
   static get observedAttributes() {
     return ["enabled", "active", "floating"];
   }
@@ -1012,6 +1164,96 @@ export class SeoAuditor extends HTMLElement {
           font-size: 12px;
           color: #64748b;
         }
+
+        .lighthouse-box {
+          border: 1px solid #bae6fd;
+          background: #f0f9ff;
+          border-radius: 6px;
+          padding: 12px 14px;
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+        }
+
+        .lighthouse-header {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+          flex-wrap: wrap;
+        }
+
+        .lighthouse-title {
+          font-weight: 600;
+          font-size: 13px;
+          color: #0c4a6e;
+          display: flex;
+          align-items: center;
+          gap: 6px;
+        }
+
+        .lighthouse-badge {
+          font-size: 11px;
+          font-weight: 600;
+          padding: 2px 7px;
+          border-radius: 4px;
+          background: #e0f2fe;
+          color: #0369a1;
+          border: 1px solid #7dd3fc;
+        }
+
+        .lighthouse-desc {
+          margin: 0;
+          font-size: 12.5px;
+          color: #0f172a;
+          line-height: 1.45;
+        }
+
+        .lighthouse-note {
+          margin: 0;
+          font-size: 12px;
+          color: #475569;
+          font-style: italic;
+        }
+
+        .lighthouse-actions {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          flex-wrap: wrap;
+        }
+
+        .lh-btn {
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+          padding: 5px 10px;
+          font-size: 12px;
+          font-weight: 500;
+          border-radius: 4px;
+          border: 1px solid #7dd3fc;
+          background: #ffffff;
+          color: #0369a1;
+          cursor: pointer;
+          text-decoration: none;
+        }
+
+        .lh-btn:hover {
+          background: #e0f2fe;
+          color: #0c4a6e;
+        }
+
+        .lh-btn-primary {
+          background: #0284c7;
+          border-color: #0284c7;
+          color: #ffffff;
+        }
+
+        .lh-btn-primary:hover {
+          background: #0369a1;
+          border-color: #0369a1;
+          color: #ffffff;
+        }
       </style>
 
       <div class="seo-trigger-wrapper ${isFloating ? "floating" : ""}">
@@ -1028,6 +1270,7 @@ export class SeoAuditor extends HTMLElement {
 
   _renderModalHtml() {
     const a = this._lastAudit || this.runAudit();
+    const lh = getLighthouseGuidance();
     const scoreClass = a.score >= 85 ? "score-good" : a.score >= 60 ? "score-fair" : "score-poor";
     const scoreLabel = a.score >= 85 ? "Good" : a.score >= 60 ? "Needs Work" : "Poor";
 
@@ -1093,6 +1336,33 @@ export class SeoAuditor extends HTMLElement {
                   .join("")}
               </div>
             </div>
+
+            <div class="lighthouse-box" id="lighthouse-guidance">
+              <div class="lighthouse-header">
+                <div class="lighthouse-title">⚡ Deep Audit with Lighthouse</div>
+                <span class="lighthouse-badge">${escapeHtml(lh.badgeText)}</span>
+              </div>
+              <p class="lighthouse-desc">${escapeHtml(lh.guidanceText)}</p>
+              ${lh.privateUrlNote ? `<p class="lighthouse-note">${escapeHtml(lh.privateUrlNote)}</p>` : ""}
+              ${
+                lh.psiUrl || lh.cliCommand
+                  ? `
+                <div class="lighthouse-actions">
+                  ${
+                    lh.psiUrl
+                      ? `<a class="lh-btn lh-btn-primary" href="${escapeHtml(lh.psiUrl)}" target="_blank" rel="noopener noreferrer">Run PageSpeed Insights ↗</a>`
+                      : ""
+                  }
+                  ${
+                    lh.cliCommand
+                      ? `<button type="button" class="lh-btn" id="btn-copy-lh-cli" title="${escapeHtml(lh.cliCommand)}">📋 Copy Lighthouse CLI</button>`
+                      : ""
+                  }
+                </div>
+              `
+                  : ""
+              }
+            </div>
           </div>
 
           <div class="seo-footer">
@@ -1142,6 +1412,23 @@ export class SeoAuditor extends HTMLElement {
               copyBtn.textContent = "✔ Copied!";
               setTimeout(() => {
                 copyBtn.textContent = "📋 Copy";
+              }, 1500);
+            })
+            .catch(() => {});
+        });
+      }
+
+      const copyLhBtn = this.shadowRoot.getElementById("btn-copy-lh-cli");
+      if (copyLhBtn) {
+        copyLhBtn.addEventListener("click", () => {
+          const lh = getLighthouseGuidance();
+          if (!lh.cliCommand || !navigator?.clipboard?.writeText) return;
+          navigator.clipboard
+            .writeText(lh.cliCommand)
+            .then(() => {
+              copyLhBtn.textContent = "✔ Copied!";
+              setTimeout(() => {
+                copyLhBtn.textContent = "📋 Copy Lighthouse CLI";
               }, 1500);
             })
             .catch(() => {});

@@ -58,13 +58,23 @@
 import { registerLifecycleHook } from "../../lib/lifecycleRegistry.js";
 import { registerWooshPlugin, WOOSH_EVENTS, isEditMode, isStaticExportContext } from "../../lib/engine.js";
 import { readLocalPersistedText } from "../../lib/persistStore.js";
+import { fetchWithRetry } from "../../lib/net.js";
 
 const FRAGMENT_REGISTRY_KEY = "__wooshFragmentRegistry";
+
+function isEntryConnected(entry) {
+  if (!entry) return false;
+  if (entry.element) return Boolean(entry.element.isConnected);
+  if (entry.startMarker) return Boolean(entry.startMarker.isConnected);
+  return Boolean(entry.parentElement?.isConnected);
+}
 
 function getFragmentRegistry() {
   const root = typeof globalThis !== "undefined" ? globalThis : window;
   if (!Array.isArray(root[FRAGMENT_REGISTRY_KEY])) {
     root[FRAGMENT_REGISTRY_KEY] = [];
+  } else {
+    root[FRAGMENT_REGISTRY_KEY] = root[FRAGMENT_REGISTRY_KEY].filter(isEntryConnected);
   }
   return root[FRAGMENT_REGISTRY_KEY];
 }
@@ -146,6 +156,10 @@ function replaceRangeWithHtml(startMarker, endMarker, html) {
  * @see {@link https://developer.mozilla.org/en-US/docs/Web/Web_Components/Using_custom_elements|MDN: Using custom elements}
  */
 export class IncludeHtml extends HTMLElement {
+  static get observedAttributes() {
+    return ["src", "filter-tag", "filter-regexp"];
+  }
+
   /**
    * Creates an instance of IncludeHtml.
    */
@@ -154,6 +168,14 @@ export class IncludeHtml extends HTMLElement {
     this._shadowRoot = null;
     this._src = null;
     this._abortController = null;
+    this._onOnline = null;
+    this._failed = false;
+  }
+
+  attributeChangedCallback(name, oldValue, newValue) {
+    if (oldValue !== newValue && this.isConnected && this._loaded !== undefined) {
+      this.reload();
+    }
   }
 
   /**
@@ -163,123 +185,161 @@ export class IncludeHtml extends HTMLElement {
    * @fires IncludeHtml#error - When there's an error loading content
    */
   connectedCallback() {
-    const src = this.getAttribute("src");
     const shadowMode = this.getAttribute("shadow");
-    const tag = this.getAttribute("filter-tag");
-    const regexp = this.getAttribute("filter-regexp");
-
-    // Handle shadow DOM attachment
     if (shadowMode === "open" || shadowMode === "closed") {
       if (!this._shadowRoot) {
         this._shadowRoot = this.attachShadow({ mode: shadowMode });
       }
     }
+    this.reload();
+  }
 
-    // Determine target for content insertion
+  /**
+   * Fetches and renders the partial HTML from `src`, safely retrying transient errors
+   * and binding an online recovery listener if the request fails while disconnected/offline.
+   * @returns {Promise<void>}
+   */
+  async reload() {
+    const src = this.getAttribute("src");
+    const shadowMode = this.getAttribute("shadow");
+    const tag = this.getAttribute("filter-tag");
+    const regexp = this.getAttribute("filter-regexp");
     const target = shadowMode === "none" ? this : this._shadowRoot || this;
 
-    if (src) {
-      this._loaded = false;
-      this._src = src;
-      this._abortController?.abort();
-      this._abortController = new AbortController();
+    this._detachOnlineRetry();
 
-      const resolvedPath = resolveFragmentPathname(src);
+    if (!src) {
+      this._loaded = true;
+      this._failed = false;
+      target.innerHTML = "<!-- No source specified -->";
+      return;
+    }
 
-      const loadHtml = async () => {
-        if ((isEditMode() || isStaticExportContext()) && resolvedPath) {
-          const localOverride = await readLocalPersistedText(resolvedPath).catch(() => null);
-          if (typeof localOverride === "string") {
-            return localOverride;
-          }
+    this._loaded = false;
+    this._failed = false;
+    this._src = src;
+    this._abortController?.abort();
+    const controller = new AbortController();
+    this._abortController = controller;
+
+    const resolvedPath = resolveFragmentPathname(src);
+
+    try {
+      let html = null;
+      if ((isEditMode() || isStaticExportContext()) && resolvedPath) {
+        const localOverride = await readLocalPersistedText(resolvedPath).catch(() => null);
+        if (typeof localOverride === "string") {
+          html = localOverride;
         }
-        const response = await fetch(src, { signal: this._abortController.signal });
+      }
+
+      if (html === null) {
+        const response = await fetchWithRetry(src, {
+          signal: controller.signal,
+          timeoutMs: 8000,
+          retries: 1,
+        });
         if (!response.ok) {
           throw new Error(`HTTP ${response.status} (${response.statusText || "Failed to load"})`);
         }
-        return response.text();
-      };
+        html = await response.text();
+      }
 
-      loadHtml()
-        .then(html => {
-          if (!this.isConnected) return;
-          const content = extractBodyContent({ html, tagname: tag, regexp });
-          this._loaded = true;
-
-          const registry = getFragmentRegistry();
-
-          // Replace host tag only when unshadowed and shadow is not "none";
-          // ShadowRoot and shadow="none" always receive innerHTML.
-          if (shadowMode === "none" || this._shadowRoot) {
-            target.innerHTML = content;
-            const entry = {
-              src,
-              resolvedPath,
-              shadow: shadowMode || "",
-              filterTag: tag || "",
-              filterRegexp: regexp || "",
-              element: this,
-              parentElement: this.parentElement,
-              updateContent: (rawHtml) => {
-                if (!this.isConnected) return false;
-                target.innerHTML = extractBodyContent({ html: rawHtml, tagname: tag, regexp });
-                return true;
-              },
-            };
-            const existingIdx = registry.findIndex((item) => item.element === this);
-            if (existingIdx >= 0) registry[existingIdx] = entry;
-            else registry.push(entry);
-          } else {
-            const parent = this.parentElement;
-            if (isEditMode() && parent) {
-              const startMarker = document.createComment(`woosh-fragment-start:${resolvedPath}`);
-              const endMarker = document.createComment(`woosh-fragment-end:${resolvedPath}`);
-              parent.insertBefore(startMarker, this);
-              parent.insertBefore(endMarker, this);
-              this.remove();
-              replaceRangeWithHtml(startMarker, endMarker, content);
-              registry.push({
-                src,
-                resolvedPath,
-                shadow: "",
-                filterTag: tag || "",
-                filterRegexp: regexp || "",
-                element: null,
-                parentElement: parent,
-                startMarker,
-                endMarker,
-                updateContent: (rawHtml) => {
-                  const nextContent = extractBodyContent({ html: rawHtml, tagname: tag, regexp });
-                  return replaceRangeWithHtml(startMarker, endMarker, nextContent);
-                },
-              });
-            } else {
-              this.outerHTML = content;
-            }
-          }
-
-          this.dispatchEvent(new CustomEvent('load', {
-            bubbles: true,
-            composed: true,
-            detail: { src, tag, regexp }
-          }));
-        })
-        .catch(error => {
-          if (error?.name === "AbortError") return;
-          this._loaded = true;
-          if (this.isConnected) {
-            target.innerHTML = "<!-- Error loading content -->";
-          }
-          console.error(`IncludeHtml load error for ${src}:`, error);
-          this.dispatchEvent(new CustomEvent('error', {
-            bubbles: true,
-            composed: true,
-            detail: { src, error }
-          }));
-        });
-    } else {
+      if (!this.isConnected || this._abortController !== controller) return;
+      const content = extractBodyContent({ html, tagname: tag, regexp });
       this._loaded = true;
-      target.innerHTML = "<!-- No source specified -->";
+      this._failed = false;
+
+      const registry = getFragmentRegistry();
+
+      // Replace host tag only when unshadowed and shadow is not "none";
+      // ShadowRoot and shadow="none" always receive innerHTML.
+      if (shadowMode === "none" || this._shadowRoot) {
+        target.innerHTML = content;
+        const entry = {
+          src,
+          resolvedPath,
+          shadow: shadowMode || "",
+          filterTag: tag || "",
+          filterRegexp: regexp || "",
+          element: this,
+          parentElement: this.parentElement,
+          updateContent: (rawHtml) => {
+            if (!this.isConnected) return false;
+            target.innerHTML = extractBodyContent({ html: rawHtml, tagname: tag, regexp });
+            return true;
+          },
+        };
+        const existingIdx = registry.findIndex((item) => item.element === this);
+        if (existingIdx >= 0) registry[existingIdx] = entry;
+        else registry.push(entry);
+      } else {
+        const parent = this.parentElement;
+        if (isEditMode() && parent) {
+          const startMarker = document.createComment(`woosh-fragment-start:${resolvedPath}`);
+          const endMarker = document.createComment(`woosh-fragment-end:${resolvedPath}`);
+          parent.insertBefore(startMarker, this);
+          parent.insertBefore(endMarker, this);
+          this.remove();
+          replaceRangeWithHtml(startMarker, endMarker, content);
+          registry.push({
+            src,
+            resolvedPath,
+            shadow: "",
+            filterTag: tag || "",
+            filterRegexp: regexp || "",
+            element: null,
+            parentElement: parent,
+            startMarker,
+            endMarker,
+            updateContent: (rawHtml) => {
+              const nextContent = extractBodyContent({ html: rawHtml, tagname: tag, regexp });
+              return replaceRangeWithHtml(startMarker, endMarker, nextContent);
+            },
+          });
+        } else {
+          this.outerHTML = content;
+        }
+      }
+
+      this.dispatchEvent(new CustomEvent('load', {
+        bubbles: true,
+        composed: true,
+        detail: { src, tag, regexp }
+      }));
+    } catch (error) {
+      if (error?.name === "AbortError" && !error?.isTimeout) return;
+      if (this._abortController !== controller) return;
+      this._loaded = true;
+      this._failed = true;
+      if (this.isConnected) {
+        target.innerHTML = "<!-- Error loading content -->";
+        this._attachOnlineRetry();
+      }
+      console.error(`IncludeHtml load error for ${src}:`, error);
+      this.dispatchEvent(new CustomEvent('error', {
+        bubbles: true,
+        composed: true,
+        detail: { src, error }
+      }));
+    }
+  }
+
+  _attachOnlineRetry() {
+    if (typeof window === "undefined" || this._onOnline) return;
+    this._onOnline = () => {
+      this._detachOnlineRetry();
+      if (this.isConnected && this._failed) {
+        this.reload();
+      }
+    };
+    window.addEventListener("online", this._onOnline, { once: true });
+  }
+
+  _detachOnlineRetry() {
+    if (typeof window !== "undefined" && this._onOnline) {
+      window.removeEventListener("online", this._onOnline);
+      this._onOnline = null;
     }
   }
 
@@ -289,6 +349,7 @@ export class IncludeHtml extends HTMLElement {
   disconnectedCallback() {
     this._abortController?.abort();
     this._abortController = null;
+    this._detachOnlineRetry();
   }
 }
 

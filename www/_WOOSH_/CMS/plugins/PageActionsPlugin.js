@@ -33,11 +33,22 @@ import { cleanLibreOfficeHTML } from "../lib/oocleanup.js";
 import { OverlayManager } from "../../lib/OverlayManager.js";
 import { prepareLifecycleHooks } from "../../lib/lifecycleRegistry.js";
 import {
+  computeDefaultNewPagePath,
+  resolveNewPageTargetPath,
+  resolveRelUpForNewPage,
+  applyNewPageMetadataToDoc,
+} from "../lib/pageCreatorCore.js";
+import {
   WOOSH_EVENTS,
   emitWooshEvent,
   onWooshEvent,
   registerWooshPlugin,
 } from "../../lib/engine.js";
+import { fetchWithTimeout } from "../../lib/net.js";
+import {
+  getEditableContent,
+  getSuggestedFilename as deriveSuggestedFilename,
+} from "../../lib/utils.js";
 
 /**
  * Decoupled Page Actions Web Component (Create, Import, Download, Delete, Snapshots).
@@ -71,22 +82,11 @@ export class PageActionsPlugin extends HTMLElement {
   }
 
   _getEditableContent() {
-    return document.getElementById("woosh-editable-content") || document.querySelector("block-editor");
+    return getEditableContent();
   }
 
   _getSuggestedFilename() {
-    const canonicalLink = document.head.querySelector('link[rel="canonical"]');
-    if (canonicalLink) {
-      const href = canonicalLink.getAttribute("href");
-      if (href) {
-        try {
-          return new URL(href).pathname.split("/").pop() || "index.html";
-        } catch {
-          return href.split("/").pop() || "index.html";
-        }
-      }
-    }
-    return location.pathname.split("/").pop() || "index.html";
+    return deriveSuggestedFilename();
   }
 
   async _emitPhase(eventName, detail = {}, { cancelable = false } = {}) {
@@ -149,6 +149,36 @@ export class PageActionsPlugin extends HTMLElement {
     this.shadowRoot.innerHTML = `
       <style>
         @import '${cssUrl}';
+        .woosh-clone-hint {
+          margin-top: 6px;
+          font-size: 0.82rem;
+          line-height: 1.45;
+          color: var(--text-alt, #475569);
+          word-break: break-word;
+        }
+        .woosh-clone-warning {
+          margin-top: 8px;
+          padding: 10px 12px;
+          border-radius: 8px;
+          border: 1px solid var(--warning, #b45309);
+          background: rgba(245, 158, 11, 0.12);
+          color: var(--text-main, #0f172a);
+          font-size: 0.84rem;
+          line-height: 1.45;
+        }
+        .woosh-clone-error {
+          margin-top: 10px;
+          padding: 10px 12px;
+          border-radius: 8px;
+          border: 1px solid var(--danger, #b91c1c);
+          background: rgba(220, 38, 38, 0.1);
+          color: var(--danger, #b91c1c);
+          font-size: 0.85rem;
+          line-height: 1.45;
+        }
+        [hidden] {
+          display: none !important;
+        }
       </style>
 
       <input type="file" id="woosh-import-input" accept=".html,.htm" style="display: none;">
@@ -161,33 +191,23 @@ export class PageActionsPlugin extends HTMLElement {
             <button type="button" class="woosh-btn woosh-overlay-cancel" id="woosh-clone-close-btn" title="Close" aria-label="Close" style="min-height: 36px; min-width: 36px; padding: 4px 10px; font-size: 14px; border-radius: 8px;">✕</button>
           </div>
           <div class="woosh-form-group">
-            <label for="woosh-clone-title">Page Title</label>
-            <input type="text" id="woosh-clone-title" placeholder="e.g. Nuova Notizia">
+            <label for="woosh-clone-filename">Path / Filename</label>
+            <input type="text" id="woosh-clone-filename" placeholder="e.g. /docs/new-page or new-page.html">
+            <div id="woosh-clone-target-hint" class="woosh-clone-hint"></div>
           </div>
           <div class="woosh-form-group">
-            <label for="woosh-clone-filename">Filename or Folder Slug</label>
-            <input type="text" id="woosh-clone-filename" placeholder="e.g. nuova-notizia.html or nuova-sezione">
+            <label for="woosh-clone-relup">Parent Link (<code>link rel="up"</code>)</label>
+            <select id="woosh-clone-relup">
+              <option value="sibling">Same as current page (sibling)</option>
+              <option value="child">Current page (child)</option>
+              <option value="none">None (set manually later)</option>
+            </select>
+            <div id="woosh-clone-relup-info" class="woosh-clone-hint"></div>
           </div>
-          <div class="woosh-form-group">
-            <label>Page Structure Choice</label>
-            <div class="woosh-radio-group" style="display: flex; flex-direction: column; gap: 10px; margin-top: 10px;">
-              <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 500;">
-                <input type="radio" name="clone-location" value="sister" checked>
-                <svg-icon src="/_WOOSH_/ionicons/svg/document-text.svg" class="icon"></svg-icon> Sister page (same folder)
-              </label>
-              <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 500;">
-                <input type="radio" name="clone-location" value="peer">
-                <svg-icon src="/_WOOSH_/ionicons/svg/folder.svg" class="icon"></svg-icon> Peer page (new folder on same level)
-              </label>
-              <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 500;">
-                <input type="radio" name="clone-location" value="child">
-                <svg-icon src="/_WOOSH_/ionicons/svg/folder-open.svg" class="icon"></svg-icon> Child page (new folder inside current folder)
-              </label>
-            </div>
-          </div>
+          <div id="woosh-clone-error" class="woosh-clone-error" hidden></div>
           <div id="woosh-clone-actions" style="margin-top: 20px; display: flex; gap: 10px; justify-content: flex-end;">
-            <button class="woosh-btn woosh-overlay-cancel" id="woosh-clone-cancel">Cancel</button>
-            <button class="woosh-btn active woosh-overlay-apply" id="woosh-clone-confirm">Save Draft Page</button>
+            <button type="button" class="woosh-btn woosh-overlay-cancel" id="woosh-clone-cancel">Cancel</button>
+            <button type="button" class="woosh-btn active woosh-overlay-apply" id="woosh-clone-confirm">Create Draft Page</button>
           </div>
         </div>
       </div>
@@ -235,30 +255,127 @@ export class PageActionsPlugin extends HTMLElement {
     const importInput = id("woosh-import-input");
     const cloneOverlay = id("woosh-clone-overlay");
     const cloneModal = id("woosh-clone-modal");
-    const cloneTitle = id("woosh-clone-title");
     const cloneFilename = id("woosh-clone-filename");
+    const cloneRelUp = id("woosh-clone-relup");
+    const cloneTargetHint = id("woosh-clone-target-hint");
+    const cloneRelUpInfo = id("woosh-clone-relup-info");
+    const cloneError = id("woosh-clone-error");
+    const cloneConfirm = id("woosh-clone-confirm");
 
     if (cloneModal) {
       cloneModal.addEventListener("mousedown", (e) => e.stopPropagation());
       cloneModal.addEventListener("click", (e) => e.stopPropagation());
     }
 
+    const showCloneError = (msg) => {
+      if (!cloneError) return;
+      if (msg) {
+        cloneError.textContent = msg;
+        cloneError.removeAttribute("hidden");
+      } else {
+        cloneError.textContent = "";
+        cloneError.setAttribute("hidden", "");
+      }
+    };
+
+    const getCurrentUpMeta = () => {
+      const upEl = document.head.querySelector('link[rel~="up"]');
+      return {
+        currentUpHref: upEl?.getAttribute("href")?.trim() || "",
+        currentUpTitle: upEl?.getAttribute("title")?.trim() || "",
+        currentTitle: document.title?.trim() || "",
+      };
+    };
+
+    const updateClonePreview = () => {
+      const resolvedPath = resolveNewPageTargetPath(
+        cloneFilename?.value || "",
+        location.pathname
+      );
+
+      if (cloneTargetHint) {
+        if (resolvedPath.ok) {
+          cloneTargetHint.textContent = `Target file: ${resolvedPath.targetPath}`;
+          cloneTargetHint.style.color = "";
+        } else {
+          cloneTargetHint.textContent = resolvedPath.error || "";
+          cloneTargetHint.style.color = "var(--danger, #b91c1c)";
+        }
+      }
+
+      if (cloneRelUpInfo) {
+        const { currentUpHref, currentUpTitle, currentTitle } = getCurrentUpMeta();
+        const relUpMode = cloneRelUp?.value || "sibling";
+        const upInfo = resolveRelUpForNewPage({
+          relUpMode,
+          currentPathname: location.pathname,
+          currentUpHref,
+          currentUpTitle,
+          currentTitle,
+          targetPath: resolvedPath.ok ? resolvedPath.targetPath : "",
+        });
+
+        if (upInfo.warning) {
+          cloneRelUpInfo.className = "woosh-clone-warning";
+          cloneRelUpInfo.textContent = `⚠️ ${upInfo.warning}`;
+        } else {
+          cloneRelUpInfo.className = "woosh-clone-hint";
+          cloneRelUpInfo.textContent = `Will set: <link rel="up" href="${upInfo.href}"${upInfo.title ? ` title="${upInfo.title}"` : ""}>`;
+        }
+      }
+    };
+
+    cloneFilename?.addEventListener("input", () => {
+      showCloneError("");
+      updateClonePreview();
+    });
+    cloneRelUp?.addEventListener("change", () => {
+      showCloneError("");
+      updateClonePreview();
+    });
+
+    const submitOnEnter = (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        cloneConfirm?.click();
+      }
+    };
+    cloneFilename?.addEventListener("keydown", submitOnEnter);
+    cloneRelUp?.addEventListener("keydown", submitOnEnter);
+
     this._cloneManager = new OverlayManager(cloneOverlay, {
       closeOnBackdrop: false,
       onOpen: () => {
-        const currentName = this._getSuggestedFilename();
-        const nameParts = currentName.split(".");
-        nameParts.pop();
-        cloneTitle.value = "Nuova Pagina";
-        cloneFilename.value = nameParts.join(".") + "-nuova.html";
+        if (cloneFilename) {
+          cloneFilename.value = computeDefaultNewPagePath(location.pathname);
+        }
+        if (cloneRelUp) {
+          cloneRelUp.value = "sibling";
+        }
+        showCloneError("");
+        updateClonePreview();
+        requestAnimationFrame(() => {
+          cloneFilename?.focus();
+          cloneFilename?.select();
+        });
       },
       onApply: async () => {
-        await this._createDraftPage({
-          titleVal: cloneTitle.value.trim() || "Nuova Pagina",
-          rawName: cloneFilename.value.trim(),
-          selectedLoc:
-            this.shadowRoot.querySelector('input[name="clone-location"]:checked')?.value || "sister",
+        const resolved = resolveNewPageTargetPath(
+          cloneFilename?.value || "",
+          location.pathname
+        );
+        if (!resolved.ok) {
+          showCloneError(resolved.error || "Invalid page path.");
+          cloneFilename?.focus();
+          return false;
+        }
+        showCloneError("");
+        const ok = await this._createDraftPage({
+          targetPath: resolved.targetPath,
+          relUpMode: cloneRelUp?.value || "sibling",
+          onError: (msg) => showCloneError(msg),
         });
+        return ok;
       },
     });
 
@@ -432,94 +549,127 @@ export class PageActionsPlugin extends HTMLElement {
     }
   }
 
-  async _createDraftPage({ titleVal, rawName, selectedLoc }) {
-    if (!rawName) return;
-    if (!rawName.endsWith(".html") && !rawName.endsWith(".htm")) {
-      rawName += ".html";
+  async _canLoadTargetLocally(targetPath, targets = []) {
+    if (
+      targets.some((t) =>
+        ["opfs", "sw-cache", "sw-cache-fallback"].includes(t)
+      )
+    ) {
+      return true;
     }
-
-    const currentPath = location.pathname;
-    const currentDir = currentPath.substring(0, currentPath.lastIndexOf("/") + 1);
-    let targetPath = "";
-    let relUpHref = "";
-
-    if (selectedLoc === "sister") {
-      targetPath = currentDir + rawName;
-      const currentUp = document.head.querySelector('link[rel="up"]');
-      relUpHref = currentUp ? currentUp.getAttribute("href") : "index.html";
-    } else if (selectedLoc === "peer") {
-      const folderName = rawName.replace(/\.html$/, "");
-      const parentDir = currentDir.replace(/[^/]+\/$/, "");
-      targetPath = parentDir + folderName + "/index.html";
-      relUpHref = "../index.html";
-    } else if (selectedLoc === "child") {
-      const folderName = rawName.replace(/\.html$/, "");
-      targetPath = currentDir + folderName + "/index.html";
-      relUpHref = "../" + this._getSuggestedFilename();
-    }
-
-    const beforeCreate = await this._emitPhase(
-      WOOSH_EVENTS.BEFORE_CREATE_PAGE,
-      { targetPath, title: titleVal, locationType: selectedLoc, relUpHref },
-      { cancelable: true }
-    );
-    if (!beforeCreate.notCanceled) return;
-
-    const { html: templateHtml, notCanceled } = await this._requestCleanHtml("create-page", targetPath);
-    if (!notCanceled) return;
-
-    const doc = new DOMParser().parseFromString(templateHtml, "text/html");
-    doc.title = titleVal;
-
-    let statusMeta = doc.head.querySelector('meta[name="woosh-status"]');
-    if (!statusMeta) {
-      statusMeta = doc.createElement("meta");
-      statusMeta.setAttribute("name", "woosh-status");
-      doc.head.appendChild(statusMeta);
-    }
-    statusMeta.setAttribute("content", "draft");
-
-    if (relUpHref) {
-      let upLink = doc.head.querySelector('link[rel="up"]');
-      if (!upLink) {
-        upLink = doc.createElement("link");
-        upLink.setAttribute("rel", "up");
-        doc.head.appendChild(upLink);
+    if (typeof fetch === "function") {
+      try {
+        const res = await fetchWithTimeout(targetPath, { method: "HEAD", cache: "no-store", timeoutMs: 3000 });
+        if (res.ok) return true;
+      } catch {
+        // Ignore network check error
       }
-      upLink.setAttribute("href", relUpHref);
     }
+    return targets.includes("fsapi");
+  }
 
-    const finalHtml = "<!DOCTYPE html>\n" + doc.documentElement.outerHTML;
-    const types = [{ description: "HTML Files", accept: { "text/html": [".html", ".htm"] } }];
+  async _createDraftPage({ targetPath, relUpMode = "sibling", onError = null }) {
+    if (!targetPath) return false;
+
+    const upEl = document.head.querySelector('link[rel~="up"]');
+    const currentUpHref = upEl?.getAttribute("href")?.trim() || "";
+    const currentUpTitle = upEl?.getAttribute("title")?.trim() || "";
+    const currentTitle = document.title?.trim() || "";
+
+    const relUpInfo = resolveRelUpForNewPage({
+      relUpMode,
+      currentPathname: location.pathname,
+      currentUpHref,
+      currentUpTitle,
+      currentTitle,
+      targetPath,
+    });
 
     try {
-      const saveRes = await saveFileSmart(targetPath, finalHtml, targetPath.split("/").pop(), types, {
-        kind: "page",
+      const beforeCreate = await this._emitPhase(
+        WOOSH_EVENTS.BEFORE_CREATE_PAGE,
+        {
+          targetPath,
+          title: currentTitle,
+          relUpMode,
+          locationType: relUpMode,
+          relUpHref: relUpInfo.href,
+          relUpTitle: relUpInfo.title,
+        },
+        { cancelable: true }
+      );
+      if (!beforeCreate.notCanceled) return false;
+
+      const { html: templateHtml, notCanceled } = await this._requestCleanHtml(
+        "create-page",
+        targetPath
+      );
+      if (!notCanceled) return false;
+
+      const doc = new DOMParser().parseFromString(templateHtml, "text/html");
+      applyNewPageMetadataToDoc(doc, {
+        targetPath,
+        relUpHref: relUpInfo.href,
+        relUpTitle: relUpInfo.title,
       });
+
+      const finalTitle = doc.title?.trim() || currentTitle;
+      const finalHtml = "<!DOCTYPE html>\n" + doc.documentElement.outerHTML;
+      const types = [{ description: "HTML Files", accept: { "text/html": [".html", ".htm"] } }];
+
+      const saveRes = await saveFileSmart(
+        targetPath,
+        finalHtml,
+        targetPath.split("/").pop(),
+        types,
+        { kind: "page" }
+      );
       emitWooshEvent(WOOSH_EVENTS.PENDING_UPDATED, { path: targetPath });
+
       await this._emitPhase(WOOSH_EVENTS.AFTER_CREATE_PAGE, {
         targetPath,
-        title: titleVal,
-        locationType: selectedLoc,
-        relUpHref,
+        title: finalTitle,
+        relUpMode,
+        locationType: relUpMode,
+        relUpHref: relUpInfo.href,
+        relUpTitle: relUpInfo.title,
         savedDirectly: Boolean(saveRes?.savedDirectly),
+        targets: saveRes?.targets || [],
         html: finalHtml,
       });
-      this._flashOfferLoad(targetPath, `🚀 Draft page created: ${targetPath}`);
+
+      const manualUpReminder =
+        relUpMode === "none"
+          ? " — ⚠️ Remember to set link[rel=\"up\"] manually!"
+          : relUpInfo.warning
+            ? " — ⚠️ No link[rel=\"up\"] set."
+            : "";
+
+      const canLoad = await this._canLoadTargetLocally(targetPath, saveRes?.targets || []);
+      if (canLoad) {
+        this._flashOfferLoad(
+          targetPath,
+          `🚀 Draft page created: ${targetPath}${manualUpReminder}`
+        );
+      } else {
+        const targetsLabel = (saveRes?.targets || []).join(", ") || "local store";
+        emitWooshEvent(WOOSH_EVENTS.FLASH, {
+          message: `📥 Draft page saved (${targetsLabel}) & staged for Publish: ${targetPath}${manualUpReminder}`,
+        });
+      }
+      return true;
     } catch (err) {
-      if (err?.name === "AbortError") return;
-      downloadAsBlob(finalHtml, targetPath.split("/").pop());
-      await this._emitPhase(WOOSH_EVENTS.AFTER_CREATE_PAGE, {
-        targetPath,
-        title: titleVal,
-        locationType: selectedLoc,
-        relUpHref,
-        savedDirectly: false,
-        html: finalHtml,
-      });
+      if (err?.name === "AbortError") {
+        return false;
+      }
+      console.error("Create page error:", err);
+      const errMsg = "Failed to create page: " + (err?.message || err);
+      if (typeof onError === "function") onError(errMsg);
       emitWooshEvent(WOOSH_EVENTS.FLASH, {
-        message: `📥 Downloaded draft page: ${targetPath}`,
+        message: errMsg,
+        isError: true,
       });
+      return false;
     }
   }
 

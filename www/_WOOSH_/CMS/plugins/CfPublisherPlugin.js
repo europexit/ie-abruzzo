@@ -35,7 +35,9 @@ import {
   saveLocalPayload,
   normalizeSiteRelativePath,
   loadPersistPrefs,
+  guessContentTypeForPath,
 } from "../../lib/persistStore.js";
+import { loadGitWorkerPrefs } from "../lib/gitWorkerClient.js";
 import {
   loadCfWorkerPrefs,
   getStoredKeypairInfo,
@@ -538,109 +540,131 @@ export class CfPublisherPlugin extends HTMLElement {
         btn.textContent = `Publishing ${queue.length} file(s)...`;
       }
 
-      let activeKeypair;
       try {
-        activeKeypair = await ensureUnlockedKeypair({
-          promptTitle: "Unlock Publisher Keypair to Publish",
-        });
-      } catch (err) {
-        if (err.code !== "KEYPAIR_UNLOCK_CANCELED") {
-          showResult("Unlock failed: " + err.message, true);
-        }
-        updatePublishSelectedLabel();
-        return;
-      }
-
-      const filePayloads = [];
-      for (const item of queue) {
-        const content = await getPendingFileContent(item.path);
-        filePayloads.push({ item, content });
-      }
-
-      const cfSucceeded = new Set();
-      const failed = [];
-      const summaries = [];
-
-      if (useCf) {
-        for (const { item, content } of filePayloads) {
-          try {
-            const res = await publishToCfWorker({
-              path: item.path,
-              content,
-              contentType: item.contentType || "text/html; charset=utf-8",
-              keypair: activeKeypair,
-            });
-            cfSucceeded.add(item.path);
-            summaries.push(`${res.path} (${res.tier})`);
-          } catch (err) {
-            failed.push(`CF ${item.path}: ${err.message}`);
-          }
-        }
-      }
-
-      let gitResult = null;
-      if (useGit) {
+        let activeKeypair;
         try {
-          const customMsg = (id("woosh-pub-git-message")?.value || "").trim();
-          let targetPromise = null;
-          emitWooshEvent(WOOSH_EVENTS.PUBLISH_BATCH_TARGET, {
-            targetId: "git",
-            files: filePayloads.map(({ item, content }) => ({ path: item.path, content })),
-            message:
-              customMsg ||
-              `WOOSH CMS batch publish (${filePayloads.length} file${filePayloads.length === 1 ? "" : "s"})`,
-            keypair: activeKeypair,
-            setPromise: (p) => {
-              targetPromise = p;
-            },
+          activeKeypair = await ensureUnlockedKeypair({
+            promptTitle: "Unlock Publisher Keypair to Publish",
           });
-          if (!targetPromise) {
-            throw new Error("Git Persister plugin did not respond.");
-          }
-          gitResult = await targetPromise;
         } catch (err) {
-          failed.push(`Git commit: ${err.message}`);
+          if (err.code !== "KEYPAIR_UNLOCK_CANCELED") {
+            showResult("Unlock failed: " + err.message, true);
+          }
+          return;
         }
-      }
 
-      const settledPaths = filePayloads
-        .map(({ item }) => item.path)
-        .filter((p) => (!useCf || cfSucceeded.has(p)) && (!useGit || Boolean(gitResult)));
+        const filePayloads = [];
+        const failed = [];
+        for (const item of queue) {
+          try {
+            const content = await getPendingFileContent(item.path);
+            filePayloads.push({ item, content });
+          } catch (loadErr) {
+            failed.push(`Load ${item.path}: ${loadErr?.message || loadErr}`);
+          }
+        }
 
-      if (settledPaths.length > 0) {
-        await removePendingChanges(settledPaths);
-        emitWooshEvent(WOOSH_EVENTS.CONTENT_CLEAN, {});
-      }
-      emitWooshEvent(WOOSH_EVENTS.PENDING_UPDATED, {});
-      renderPendingChecklist();
-      renderSummary();
+        if (filePayloads.length === 0) {
+          showResult(`Publish aborted: ${failed.join("; ")}`, true);
+          emitWooshEvent(WOOSH_EVENTS.FLASH, {
+            message: "⚠️ Could not load any selected files to publish.",
+            isError: true,
+          });
+          return;
+        }
 
-      const parts = [];
-      if (useCf && cfSucceeded.size > 0) {
-        parts.push(`CF Worker: ${cfSucceeded.size} file(s) [${summaries.join(", ")}]`);
-      }
-      if (gitResult) {
-        parts.push(
-          `Git: 1 atomic commit (${gitResult.commitSha ? gitResult.commitSha.slice(0, 8) : "ok"}, ${gitResult.filesCommitted} file(s))`
-        );
-      }
+        const cfSucceeded = new Set();
+        const summaries = [];
 
-      if (failed.length === 0) {
-        const msgInput = id("woosh-pub-git-message");
-        if (msgInput) msgInput.value = "";
-        showResult(parts.join(" · "));
+        if (useCf) {
+          for (const { item, content } of filePayloads) {
+            try {
+              const res = await publishToCfWorker({
+                path: item.path,
+                content,
+                contentType: item.contentType || guessContentTypeForPath(item.path),
+                keypair: activeKeypair,
+              });
+              cfSucceeded.add(item.path);
+              summaries.push(`${res.path} (${res.tier})`);
+            } catch (err) {
+              failed.push(`CF ${item.path}: ${err.message}`);
+            }
+          }
+        }
+
+        let gitResult = null;
+        if (useGit) {
+          try {
+            const customMsg = (id("woosh-pub-git-message")?.value || "").trim();
+            let targetPromise = null;
+            emitWooshEvent(WOOSH_EVENTS.PUBLISH_BATCH_TARGET, {
+              targetId: "git",
+              files: filePayloads.map(({ item, content }) => ({ path: item.path, content })),
+              message:
+                customMsg ||
+                `WOOSH CMS batch publish (${filePayloads.length} file${filePayloads.length === 1 ? "" : "s"})`,
+              keypair: activeKeypair,
+              setPromise: (p) => {
+                targetPromise = p;
+              },
+            });
+            if (!targetPromise) {
+              throw new Error("Git Persister plugin did not respond.");
+            }
+            gitResult = await targetPromise;
+          } catch (err) {
+            failed.push(`Git commit: ${err.message}`);
+          }
+        }
+
+        const settledPaths = filePayloads
+          .map(({ item }) => item.path)
+          .filter((p) => (!useCf || cfSucceeded.has(p)) && (!useGit || Boolean(gitResult)));
+
+        if (settledPaths.length > 0) {
+          await removePendingChanges(settledPaths);
+          emitWooshEvent(WOOSH_EVENTS.CONTENT_CLEAN, {});
+        }
+
+        const parts = [];
+        if (useCf && cfSucceeded.size > 0) {
+          parts.push(`CF Worker: ${cfSucceeded.size} file(s) [${summaries.join(", ")}]`);
+        }
+        if (gitResult) {
+          parts.push(
+            `Git: 1 atomic commit (${gitResult.commitSha ? gitResult.commitSha.slice(0, 8) : "ok"}, ${gitResult.filesCommitted} file(s))`
+          );
+        }
+
+        if (failed.length === 0) {
+          const msgInput = id("woosh-pub-git-message");
+          if (msgInput) msgInput.value = "";
+          showResult(parts.join(" · "));
+          emitWooshEvent(WOOSH_EVENTS.FLASH, {
+            message: `🚀 Published batch (${parts.length} target${parts.length === 1 ? "" : "s"})!`,
+          });
+        } else {
+          showResult(
+            `${parts.length ? parts.join(" · ") + " · " : ""}Failed: ${failed.join("; ")}. Unsettled files remain in the checklist.`,
+            true
+          );
+          emitWooshEvent(WOOSH_EVENTS.FLASH, {
+            message: "⚠️ Publish completed with errors (see modal).",
+            isError: true,
+          });
+        }
+      } catch (err) {
+        showResult("Batch publish failed: " + (err?.message || err), true);
         emitWooshEvent(WOOSH_EVENTS.FLASH, {
-          message: `🚀 Published batch (${parts.length} target${parts.length === 1 ? "" : "s"})!`,
-        });
-      } else {
-        showResult(
-          `${parts.length ? parts.join(" · ") + " · " : ""}Failed: ${failed.join("; ")}. Unsettled files remain in the checklist.`,
-          true
-        );
-        emitWooshEvent(WOOSH_EVENTS.FLASH, {
-          message: "⚠️ Publish completed with errors (see modal).",
+          message: "Publish failed: " + (err?.message || err),
           isError: true,
         });
+      } finally {
+        emitWooshEvent(WOOSH_EVENTS.PENDING_UPDATED, {});
+        renderPendingChecklist();
+        renderSummary();
+        updatePublishSelectedLabel();
       }
     });
 
@@ -653,6 +677,8 @@ export class CfPublisherPlugin extends HTMLElement {
     });
 
     id("woosh-cfw-publish-page")?.addEventListener("click", async () => {
+      const btn = id("woosh-cfw-publish-page");
+      if (btn) btn.disabled = true;
       try {
         const targetPath = normalizeSiteRelativePath(
           id("woosh-cfw-page-path")?.value?.trim() || "index.html"
@@ -678,10 +704,14 @@ export class CfPublisherPlugin extends HTMLElement {
           message: "CF Worker publish failed: " + err.message,
           isError: true,
         });
+      } finally {
+        if (btn) btn.disabled = false;
       }
     });
 
     id("woosh-cfw-upload-asset")?.addEventListener("click", async () => {
+      const btn = id("woosh-cfw-upload-asset");
+      if (btn) btn.disabled = true;
       try {
         const file = id("woosh-cfw-asset-file")?.files?.[0];
         if (!file) throw new Error("Choose a file to upload first.");
@@ -702,6 +732,8 @@ export class CfPublisherPlugin extends HTMLElement {
           message: "Asset upload failed: " + err.message,
           isError: true,
         });
+      } finally {
+        if (btn) btn.disabled = false;
       }
     });
 
@@ -774,27 +806,70 @@ export class CfPublisherPlugin extends HTMLElement {
       }),
       onWooshEvent(WOOSH_EVENTS.PERSIST_COMMIT, (e) => {
         const d = e.detail || {};
-        if (d.action !== "save") return;
+        if (d.action !== "save" && d.action !== "promote-draft") return;
         const cfPrefs = loadCfWorkerPrefs();
         const kpInfo = getStoredKeypairInfo();
         if (!cfPrefs.useAsDefaultSave || !cfPrefs.endpoint || !kpInfo) return;
 
         d.waitUntil?.(
           (async () => {
+            const pageCfPath = normalizeSiteRelativePath(d.path || location.pathname);
+            const batchList =
+              Array.isArray(d.batchFiles) && d.batchFiles.length > 0
+                ? d.batchFiles
+                : [{ path: pageCfPath, content: d.html }];
+
+            // Deduplicate preserving last content per normalized path
+            const dedup = new Map();
+            for (const f of batchList) {
+              if (!f?.path) continue;
+              const norm = normalizeSiteRelativePath(f.path);
+              dedup.set(norm, { path: norm, content: f.content });
+            }
+            const filesToPush = Array.from(dedup.values());
+            const succeededPaths = [];
+            let primaryInfo = null;
+            const failedMsgs = [];
+
             try {
               const kp = await ensureUnlockedKeypair({
                 promptTitle: "Unlock Keypair for Persist Publish",
               });
-              const pageCfPath = normalizeSiteRelativePath(d.path || location.pathname);
-              const info = await publishToCfWorker({
-                path: pageCfPath,
-                content: d.html,
-                contentType: "text/html; charset=utf-8",
-                keypair: kp,
+              for (const file of filesToPush) {
+                try {
+                  const info = await publishToCfWorker({
+                    path: file.path,
+                    content: file.content,
+                    contentType: guessContentTypeForPath(file.path),
+                    keypair: kp,
+                  });
+                  succeededPaths.push(file.path);
+                  if (file.path === pageCfPath || !primaryInfo) {
+                    primaryInfo = info;
+                  }
+                } catch (fileErr) {
+                  failedMsgs.push(`${file.path}: ${fileErr.message}`);
+                }
+              }
+
+              const gitPrefs = loadGitWorkerPrefs();
+              const gitWillRun = Boolean(gitPrefs.enabled && gitPrefs.useOnPersist && gitPrefs.endpoint);
+              if (!gitWillRun && succeededPaths.length > 0) {
+                await removePendingChanges(succeededPaths);
+              }
+
+              d.results?.push({
+                target: "cf",
+                ok: failedMsgs.length === 0,
+                info: primaryInfo,
+                succeededPaths,
               });
-              await removePendingChanges([pageCfPath]);
-              d.results?.push({ target: "cf", info });
+
+              if (failedMsgs.length > 0) {
+                d.reportWarning?.("cf-worker", failedMsgs.join("; "));
+              }
             } catch (cfErr) {
+              d.results?.push({ target: "cf", ok: false, succeededPaths: [] });
               d.reportWarning?.("cf-worker", cfErr.message);
             }
           })()

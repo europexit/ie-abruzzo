@@ -8,7 +8,12 @@
  * @license AGPL-3.0-only
  */
 
-import { bytesToBase64, validateBranchName, validateRemoteUrl } from "../core.js";
+import {
+  bytesToBase64,
+  fetchWithTimeoutAndRetry,
+  validateBranchName,
+  validateRemoteUrl,
+} from "../core.js";
 
 const ZERO_SHA = "0000000000000000000000000000000000000000";
 const OBJ_COMMIT = 1;
@@ -491,16 +496,22 @@ function resolvePlainGitUrl(repo, apiBaseUrl, allowLocal) {
 }
 
 async function discoverReceivePackRefs(repoUrl, authHeaders, fetchImpl) {
-  const res = await fetchImpl(`${repoUrl}/info/refs?service=git-receive-pack`, {
-    method: "GET",
-    headers: {
-      ...authHeaders,
-      "User-Agent": "git/woosh-git-worker",
-    },
-  });
+  const res = await fetchWithTimeoutAndRetry(
+    fetchImpl,
+    `${repoUrl}/info/refs?service=git-receive-pack`,
+    {
+      method: "GET",
+      headers: {
+        ...authHeaders,
+        "User-Agent": "git/woosh-git-worker",
+      },
+    }
+  );
   if (!res.ok) {
     const text = await res.text().catch(() => "");
-    throw new Error(`Git Smart HTTP ref discovery failed (${res.status}): ${text || res.statusText}`);
+    const err = new Error(`Git Smart HTTP ref discovery failed (${res.status}): ${text || res.statusText}`);
+    err.status = res.status;
+    throw err;
   }
   const bytes = new Uint8Array(await res.arrayBuffer());
   const packets = parsePktLines(bytes);
@@ -585,19 +596,26 @@ export async function commitToPlainGit({
       encoder.encode("0000"),
       encodePktLine("done\n"),
     ]);
-    const uploadRes = await fetchImpl(`${repoUrl}/git-upload-pack`, {
-      method: "POST",
-      headers: {
-        ...authHeaders,
-        "Content-Type": "application/x-git-upload-pack-request",
-        Accept: "application/x-git-upload-pack-result",
-        "User-Agent": "git/woosh-git-worker",
+    const uploadRes = await fetchWithTimeoutAndRetry(
+      fetchImpl,
+      `${repoUrl}/git-upload-pack`,
+      {
+        method: "POST",
+        headers: {
+          ...authHeaders,
+          "Content-Type": "application/x-git-upload-pack-request",
+          Accept: "application/x-git-upload-pack-result",
+          "User-Agent": "git/woosh-git-worker",
+        },
+        body: uploadReq,
       },
-      body: uploadReq,
-    });
+      { timeoutMs: 20000, retryUnsafe: true }
+    );
     if (!uploadRes.ok) {
       const txt = await uploadRes.text().catch(() => "");
-      throw new Error(`git-upload-pack failed (${uploadRes.status}): ${txt || uploadRes.statusText}`);
+      const err = new Error(`git-upload-pack failed (${uploadRes.status}): ${txt || uploadRes.statusText}`);
+      err.status = uploadRes.status;
+      throw err;
     }
     const uploadBytes = new Uint8Array(await uploadRes.arrayBuffer());
     const packBytes = extractPackFromSideband(uploadBytes);
@@ -678,20 +696,27 @@ export async function commitToPlainGit({
   const refCmd = `${oldSha} ${commitObj.sha} ${targetRef}\0report-status\n`;
   const receiveBody = concatBytes([encodePktLine(refCmd), encoder.encode("0000"), packBytes]);
 
-  const receiveRes = await fetchImpl(`${repoUrl}/git-receive-pack`, {
-    method: "POST",
-    headers: {
-      ...authHeaders,
-      "Content-Type": "application/x-git-receive-pack-request",
-      Accept: "application/x-git-receive-pack-result",
-      "User-Agent": "git/woosh-git-worker",
+  const receiveRes = await fetchWithTimeoutAndRetry(
+    fetchImpl,
+    `${repoUrl}/git-receive-pack`,
+    {
+      method: "POST",
+      headers: {
+        ...authHeaders,
+        "Content-Type": "application/x-git-receive-pack-request",
+        Accept: "application/x-git-receive-pack-result",
+        "User-Agent": "git/woosh-git-worker",
+      },
+      body: receiveBody,
     },
-    body: receiveBody,
-  });
+    { timeoutMs: 25000, retries: 0 }
+  );
 
   if (!receiveRes.ok) {
     const txt = await receiveRes.text().catch(() => "");
-    throw new Error(`git-receive-pack failed (${receiveRes.status}): ${txt || receiveRes.statusText}`);
+    const err = new Error(`git-receive-pack failed (${receiveRes.status}): ${txt || receiveRes.statusText}`);
+    err.status = receiveRes.status;
+    throw err;
   }
 
   const statusText = decoder.decode(new Uint8Array(await receiveRes.arrayBuffer()));
