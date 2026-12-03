@@ -98,14 +98,15 @@ export function normalizeAmount(rawAmount, currency = "USD") {
  * Formats an amount + currency for human display.
  * @param {string|number|null} amount
  * @param {string} [currency="USD"]
+ * @param {string} [locale]
  * @returns {string}
  */
-export function formatPayPalAmount(amount, currency = "USD") {
+export function formatPayPalAmount(amount, currency = "USD", locale = undefined) {
   const code = normalizeCurrency(currency);
   const normalized = normalizeAmount(amount, code);
   if (!normalized) return "";
   try {
-    return new Intl.NumberFormat(undefined, {
+    return new Intl.NumberFormat(locale, {
       style: "currency",
       currency: code,
       minimumFractionDigits: code === "JPY" ? 0 : 2,

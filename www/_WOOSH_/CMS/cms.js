@@ -23,6 +23,7 @@ import "./plugins/SourceStudio.js";
 import "./plugins/PageActionsPlugin.js";
 import "./plugins/CfPublisherPlugin.js";
 import "./plugins/GitPersisterPlugin.js";
+import "./plugins/AssetUploaderPlugin.js";
 
 /**
  * Ensures the CMS Engine host (`<woosh-ui>`) and decoupled CMS plugin host elements
@@ -49,6 +50,7 @@ export async function initWooshCms() {
   ensureElement("woosh-page-actions");
   ensureElement("woosh-cf-publisher");
   ensureElement("woosh-git-persister");
+  ensureElement("woosh-asset-uploader");
 
   return { mounted: true };
 }

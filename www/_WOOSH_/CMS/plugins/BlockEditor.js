@@ -17,6 +17,7 @@ import { createNSStore } from '../../lib/nsstore.js';
 import { markdownToHtml, htmlToMarkdown } from '../lib/markdown.js';
 import { escapeHtml } from '../../lib/utils.js';
 import { emitWooshEvent, onWooshEvent, registerWooshPlugin, WOOSH_EVENTS } from '../../lib/engine.js';
+import { detectActiveAssetTargets, getDefaultAssetDir } from '../lib/assetUploaderCore.js';
 
 const undoStore = createNSStore({ storage: localStorage, namespace: 'woosh-undo' });
 const versionStore = createNSStore({ storage: localStorage, namespace: 'woosh-versions' });
@@ -300,6 +301,23 @@ export class BlockEditor extends HTMLElement {
         };
         this.addEventListener('input', notifyDirty);
         this._unsubInputDirty = () => this.removeEventListener('input', notifyDirty);
+
+        this._unsubUploadKeypair?.();
+        this._unsubUploadKeypair = onWooshEvent(WOOSH_EVENTS.KEYPAIR_STATE_CHANGED, () => {
+            this.refreshUploadButtonState();
+        });
+        this._unsubUploadCmsReady?.();
+        this._unsubUploadCmsReady = onWooshEvent(WOOSH_EVENTS.CMS_READY, () => {
+            this.refreshUploadButtonState();
+        });
+        if (!this._onUploadRefresh) {
+            this._onUploadRefresh = () => this.refreshUploadButtonState();
+        }
+        window.removeEventListener('focus', this._onUploadRefresh);
+        window.removeEventListener('storage', this._onUploadRefresh);
+        window.addEventListener('focus', this._onUploadRefresh);
+        window.addEventListener('storage', this._onUploadRefresh);
+        this.refreshUploadButtonState();
     }
 
     injectGlobalStyles() {
@@ -375,6 +393,14 @@ export class BlockEditor extends HTMLElement {
             window.removeEventListener('keydown', this._onWindowKeydown);
             this._onWindowKeydown = null;
         }
+        if (this._onUploadRefresh) {
+            window.removeEventListener('focus', this._onUploadRefresh);
+            window.removeEventListener('storage', this._onUploadRefresh);
+        }
+        this._unsubEditMode?.();
+        this._unsubInputDirty?.();
+        this._unsubUploadKeypair?.();
+        this._unsubUploadCmsReady?.();
         this.removeGlobalStyles();
         this.removeEditStyles();
     }
@@ -682,6 +708,20 @@ export class BlockEditor extends HTMLElement {
                 border-color: #cbd5e1;
                 transform: translateY(-1px);
                 color: #1e293b;
+            }
+            .textarea-container button:disabled {
+                opacity: 0.48;
+                cursor: not-allowed;
+                background: #f8fafc;
+                color: #94a3b8;
+                border-color: #e2e8f0;
+                transform: none;
+            }
+            .textarea-container button:disabled:hover {
+                background: #f8fafc;
+                color: #94a3b8;
+                border-color: #e2e8f0;
+                transform: none;
             }
             .textarea-container button.btn-danger {
                 color: #dc2626;
@@ -1000,6 +1040,7 @@ export class BlockEditor extends HTMLElement {
                         <div class="ui-group">
                             <button type="button" id="btn-link" title="Insert Link">Link</button>
                             <button type="button" id="btn-img" title="Insert Image">Img</button>
+                            <button type="button" id="btn-upload-asset" title="Upload Asset" disabled>Upload</button>
                             <button type="button" data-cmd="br" title="Insert BR">&lt;br&gt;</button>
                         </div>
                         <div class="ui-group">
@@ -1052,6 +1093,7 @@ export class BlockEditor extends HTMLElement {
         this.addBlockBtn = this.shadowRoot.getElementById('btn-add-block-bottom');
         this.btnModeToggle = this.shadowRoot.getElementById('btn-mode-toggle');
         this.btnFormEditor = this.shadowRoot.getElementById('btn-form-editor');
+        this.btnUploadAsset = this.shadowRoot.getElementById('btn-upload-asset');
         this.editorHint = this.shadowRoot.getElementById('editor-hint');
     }
 
@@ -1098,6 +1140,12 @@ export class BlockEditor extends HTMLElement {
             e.preventDefault();
             e.stopPropagation();
             this.handleImageAction();
+        });
+
+        this.btnUploadAsset?.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            this.openAssetUploader();
         });
 
         this.container.querySelector('#btn-copy').addEventListener('click', (e) => {
@@ -2513,6 +2561,38 @@ export class BlockEditor extends HTMLElement {
                     }
                 }
             }
+        });
+    }
+
+    async refreshUploadButtonState() {
+        const btn = this.btnUploadAsset;
+        if (!btn) return;
+        try {
+            const avail = await detectActiveAssetTargets();
+            btn.disabled = !avail.hasAnyActive;
+            if (avail.hasAnyActive) {
+                const defaultDir = getDefaultAssetDir('block-editor', window.location.pathname);
+                btn.title = `Upload Asset to ${defaultDir}`;
+            } else {
+                btn.title = 'Upload disabled: connect File System API directory, enable Git Worker, or configure Cloudflare Worker API (OPFS is disabled)';
+            }
+        } catch {
+            btn.disabled = true;
+        }
+    }
+
+    async openAssetUploader() {
+        const avail = await detectActiveAssetTargets();
+        if (!avail.hasAnyActive) {
+            await this.refreshUploadButtonState();
+            return;
+        }
+        const defaultDir = getDefaultAssetDir('block-editor', window.location.pathname);
+        emitWooshEvent(WOOSH_EVENTS.OPEN_ASSET_UPLOADER, {
+            source: 'block-editor',
+            defaultDir,
+            currentPath: window.location.pathname,
+            blockEditor: this,
         });
     }
 }

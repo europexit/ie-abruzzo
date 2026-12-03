@@ -8,7 +8,7 @@
     "dev": "node server.js",
     "start": "node server.js",
     "lint": "for f in server.js www/_WOOSH_/server.js www/_WOOSH_/woosh.js www/_WOOSH_/lib/*.js www/_WOOSH_/plugins/register.js www/_WOOSH_/plugins/site/*.js www/_WOOSH_/plugins/woosh/*.js www/_WOOSH_/CMS/cms.js www/_WOOSH_/CMS/engine/*.js www/_WOOSH_/CMS/plugins/*.js www/_WOOSH_/CMS/lib/*.js; do node -c \"$f\" || exit 1; done",
-    "test": "node --test www/_WOOSH_/lib/dirStore.test.js www/_WOOSH_/lib/persistStore.test.js www/_WOOSH_/plugins/site/paymentButtons.test.js www/_WOOSH_/CMS/lib/headEditorCore.test.js www/_WOOSH_/CMS/lib/sourceStudioCore.test.js www/_WOOSH_/CMS/lib/staticExporter.test.js www/_WOOSH_/CMS/lib/storageExplorer.test.js www/_WOOSH_/CMS/cf-worker/publisher.test.js www/_WOOSH_/CMS/git-worker/git-worker.test.js",
+    "test": "node --test www/_WOOSH_/lib/dirStore.test.js www/_WOOSH_/lib/persistStore.test.js www/_WOOSH_/plugins/site/paymentButtons.test.js www/_WOOSH_/CMS/lib/assetUploaderCore.test.js www/_WOOSH_/CMS/lib/headEditorCore.test.js www/_WOOSH_/CMS/lib/sourceStudioCore.test.js www/_WOOSH_/CMS/lib/staticExporter.test.js www/_WOOSH_/CMS/lib/storageExplorer.test.js www/_WOOSH_/CMS/cf-worker/publisher.test.js www/_WOOSH_/CMS/git-worker/git-worker.test.js",
     "build": "echo 'Static build ready'"
   }
 }

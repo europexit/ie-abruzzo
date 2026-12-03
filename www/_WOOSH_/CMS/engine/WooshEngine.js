@@ -72,6 +72,7 @@ import {
   getOrigSetting,
   isAdminMode,
 } from "../../lib/engine.js";
+import { detectActiveAssetTargets, getDefaultAssetDir } from "../lib/assetUploaderCore.js";
 
 const wooshStore = createNSStore({ storage: localStorage, namespace: "woosh" });
 
@@ -121,9 +122,25 @@ export class WooshEngine extends HTMLElement {
       window.removeEventListener("storage", this._storageHandler);
       this._storageHandler = null;
     }
+    if (this._uploadFocusHandler) {
+      window.removeEventListener("focus", this._uploadFocusHandler);
+      this._uploadFocusHandler = null;
+    }
+    if (this._uploadVisibilityHandler) {
+      document.removeEventListener("visibilitychange", this._uploadVisibilityHandler);
+      this._uploadVisibilityHandler = null;
+    }
     this._unsubs.forEach((fn) => fn());
     this._unsubs = [];
     this._cleanupDragListeners();
+    if (this._holdTimer) {
+      clearTimeout(this._holdTimer);
+      this._holdTimer = null;
+    }
+    if (this._suppressClickTimer) {
+      clearTimeout(this._suppressClickTimer);
+      this._suppressClickTimer = null;
+    }
     if (typeof document !== "undefined") {
       document.documentElement?.removeAttribute("data-woosh-orig");
     }
@@ -327,6 +344,11 @@ export class WooshEngine extends HTMLElement {
           <span class="woosh-pending-badge" id="woosh-pending-badge" hidden>0</span>
         </button>
 
+        <button class="woosh-btn" id="woosh-upload-btn" title="Upload Asset (checking persistence targets...)" disabled>
+          <svg-icon src="/_WOOSH_/ionicons/svg/push.svg" class="icon"></svg-icon>
+          <span class="woosh-btn-label">Upload</span>
+        </button>
+
         <button class="woosh-btn woosh-save-btn" id="woosh-download-btn" title="Download HTML file">
           <svg-icon src="/_WOOSH_/ionicons/svg/download.svg" class="icon"></svg-icon> <span class="woosh-btn-label">Download</span>
         </button>
@@ -342,17 +364,15 @@ export class WooshEngine extends HTMLElement {
         </button>
 
         <div class="woosh-spacer"></div>
-        <button type="button" class="woosh-btn" id="woosh-hide-btn" title="Hide toolbar" aria-label="Hide toolbar">
-          <svg-icon src="/_WOOSH_/ionicons/svg/eye-off.svg" class="icon"></svg-icon>
-          <span class="woosh-btn-label">Hide</span>
-        </button>
-        <button type="button" class="woosh-btn" id="woosh-drag-handle" title="Drag to move toolbar" aria-label="Drag to move toolbar">
-          <svg-icon src="/_WOOSH_/ionicons/svg/move.svg" class="icon"></svg-icon>
-          <span class="woosh-btn-label">Move</span>
-        </button>
-        <button type="button" class="woosh-btn active" id="woosh-show-btn" title="Show toolbar" aria-label="Show toolbar" style="display: none;">
-          <svg-icon src="/_WOOSH_/ionicons/svg/eye.svg" class="icon"></svg-icon>
-          <span class="woosh-btn-label">Show</span>
+        <button
+          type="button"
+          class="woosh-btn"
+          id="woosh-toggle-btn"
+          title="Click to hide toolbar · Hold to move"
+          aria-label="Hide toolbar (click) or move toolbar (hold)"
+        >
+          <svg-icon src="/_WOOSH_/ionicons/svg/eye-off.svg" class="icon" id="woosh-toggle-icon"></svg-icon>
+          <span class="woosh-btn-label" id="woosh-toggle-label">Hide</span>
         </button>
       </div>
 
@@ -376,6 +396,7 @@ export class WooshEngine extends HTMLElement {
     this.$ui.editBtn = id("woosh-edit-btn");
     this.$ui.saveBtn = id("woosh-save-btn");
     this.$ui.publishBtn = id("woosh-publish-btn");
+    this.$ui.uploadBtn = id("woosh-upload-btn");
     this.$ui.downloadBtn = id("woosh-download-btn");
     this.$ui.importBtn = id("woosh-import-btn");
     this.$ui.metaBtn = id("woosh-meta-btn");
@@ -392,8 +413,9 @@ export class WooshEngine extends HTMLElement {
     this.$ui.pendingBadge = id("woosh-pending-badge");
     this.$ui.flash = id("woosh-flash");
     this.$ui.toolbar = id("woosh-toolbar");
-    this.$ui.hideBtn = id("woosh-hide-btn");
-    this.$ui.showBtn = id("woosh-show-btn");
+    this.$ui.toggleBtn = id("woosh-toggle-btn");
+    this.$ui.toggleIcon = id("woosh-toggle-icon");
+    this.$ui.toggleLabel = id("woosh-toggle-label");
   }
 
   _wireListeners() {
@@ -404,6 +426,7 @@ export class WooshEngine extends HTMLElement {
       editBtn,
       saveBtn,
       publishBtn,
+      uploadBtn,
       downloadBtn,
       importBtn,
       metaBtn,
@@ -417,8 +440,7 @@ export class WooshEngine extends HTMLElement {
       cloneBtn,
       deleteBtn,
       toolbar,
-      hideBtn,
-      showBtn,
+      toggleBtn,
     } = this.$ui;
 
     if (this._storageHandler) {
@@ -428,64 +450,87 @@ export class WooshEngine extends HTMLElement {
       if (e.key === "woosh.renderOriginal") {
         setOrigMode(getOrigSetting());
       }
+      this._refreshUploadButtonState();
     };
     window.addEventListener("storage", this._storageHandler);
 
-    // ── Hide / Show Toolbar reduction ──
-    if (hideBtn && toolbar) {
-      hideBtn.addEventListener("click", () => {
-        const rect = toolbar.getBoundingClientRect();
-        toolbar.style.bottom = "auto";
-        toolbar.style.left = `${Math.round(rect.left)}px`;
-        toolbar.style.top = `${Math.round(rect.top)}px`;
-        toolbar.style.transform = "none";
-        toolbar.style.margin = "0";
-
-        try {
-          wooshStore.setItem("toolbarPos", {
-            x: Math.round(rect.left),
-            y: Math.round(rect.top),
-          });
-          wooshStore.setItem("toolbarReduced", true);
-        } catch {}
-
-        toolbar.classList.add("reduced");
-      });
+    if (this._uploadFocusHandler) {
+      window.removeEventListener("focus", this._uploadFocusHandler);
     }
+    this._uploadFocusHandler = () => this._refreshUploadButtonState();
+    window.addEventListener("focus", this._uploadFocusHandler);
 
-    if (showBtn && toolbar) {
-      showBtn.addEventListener("click", () => {
-        if (this._hasDraggedShowBtn) {
-          this._hasDraggedShowBtn = false;
+    if (this._uploadVisibilityHandler) {
+      document.removeEventListener("visibilitychange", this._uploadVisibilityHandler);
+    }
+    this._uploadVisibilityHandler = () => {
+      if (!document.hidden) this._refreshUploadButtonState();
+    };
+    document.addEventListener("visibilitychange", this._uploadVisibilityHandler);
+
+    // ── Unified Show / Hide (Click) & Move (Hold) Toggle ──
+    if (toggleBtn && toolbar) {
+      toggleBtn.addEventListener("click", (e) => {
+        if (this._suppressNextClick || this._hasMoved) {
+          this._suppressNextClick = false;
+          this._hasMoved = false;
+          if (this._suppressClickTimer) {
+            clearTimeout(this._suppressClickTimer);
+            this._suppressClickTimer = null;
+          }
+          e.preventDefault();
+          e.stopPropagation();
           return;
         }
 
-        toolbar.classList.remove("reduced");
-        try {
-          wooshStore.removeItem("toolbarReduced");
-        } catch {}
-
-        requestAnimationFrame(() => {
+        const isCurrentlyReduced = toolbar.classList.contains("reduced");
+        if (!isCurrentlyReduced) {
           const rect = toolbar.getBoundingClientRect();
-          const maxX = Math.max(10, window.innerWidth - rect.width - 10);
-          const maxY = Math.max(10, window.innerHeight - rect.height - 10);
-          let x = rect.left;
-          let y = rect.top;
-          let adjusted = false;
+          toolbar.style.bottom = "auto";
+          toolbar.style.left = `${Math.round(rect.left)}px`;
+          toolbar.style.top = `${Math.round(rect.top)}px`;
+          toolbar.style.transform = "none";
+          toolbar.style.margin = "0";
 
-          if (x > maxX) { x = maxX; adjusted = true; }
-          if (y > maxY) { y = maxY; adjusted = true; }
-          if (x < 10) { x = 10; adjusted = true; }
-          if (y < 10) { y = 10; adjusted = true; }
+          try {
+            wooshStore.setItem("toolbarPos", {
+              x: Math.round(rect.left),
+              y: Math.round(rect.top),
+            });
+            wooshStore.setItem("toolbarReduced", true);
+          } catch {}
 
-          if (adjusted) {
-            toolbar.style.left = `${Math.round(x)}px`;
-            toolbar.style.top = `${Math.round(y)}px`;
-            try {
-              wooshStore.setItem("toolbarPos", { x: Math.round(x), y: Math.round(y) });
-            } catch {}
-          }
-        });
+          toolbar.classList.add("reduced");
+          this._syncToggleButtonUi();
+        } else {
+          toolbar.classList.remove("reduced");
+          try {
+            wooshStore.removeItem("toolbarReduced");
+          } catch {}
+          this._syncToggleButtonUi();
+
+          requestAnimationFrame(() => {
+            const rect = toolbar.getBoundingClientRect();
+            const maxX = Math.max(10, window.innerWidth - rect.width - 10);
+            const maxY = Math.max(10, window.innerHeight - rect.height - 10);
+            let x = rect.left;
+            let y = rect.top;
+            let adjusted = false;
+
+            if (x > maxX) { x = maxX; adjusted = true; }
+            if (y > maxY) { y = maxY; adjusted = true; }
+            if (x < 10) { x = 10; adjusted = true; }
+            if (y < 10) { y = 10; adjusted = true; }
+
+            if (adjusted) {
+              toolbar.style.left = `${Math.round(x)}px`;
+              toolbar.style.top = `${Math.round(y)}px`;
+              try {
+                wooshStore.setItem("toolbarPos", { x: Math.round(x), y: Math.round(y) });
+              } catch {}
+            }
+          });
+        }
       });
     }
 
@@ -495,6 +540,7 @@ export class WooshEngine extends HTMLElement {
         toolbar?.classList.add("reduced");
       }
     } catch {}
+    this._syncToggleButtonUi();
 
     this._updatePendingBadge();
     this.isCurrentDraft().then((isDraft) => {
@@ -611,6 +657,16 @@ export class WooshEngine extends HTMLElement {
       });
     });
 
+    uploadBtn?.addEventListener("click", () => {
+      if (uploadBtn.disabled) return;
+      emitWooshEvent(WOOSH_EVENTS.OPEN_ASSET_UPLOADER, {
+        wooshUi: this,
+        source: "toolbar",
+        defaultDir: getDefaultAssetDir("toolbar"),
+        currentPath: location.pathname,
+      });
+    });
+
     // ── Persist Action (Core Engine + Pluggable Remote Commits) ──
     saveBtn?.addEventListener("click", () => this.savePage());
 
@@ -655,6 +711,7 @@ export class WooshEngine extends HTMLElement {
         }
       }),
       onWooshEvent(WOOSH_EVENTS.EDIT_ROLE_CHANGE, () => this._syncRoleUi()),
+      onWooshEvent(WOOSH_EVENTS.KEYPAIR_STATE_CHANGED, () => this._refreshUploadButtonState()),
       onWooshEvent(WOOSH_EVENTS.PROMOTE_DRAFT, (e) => {
         const promise = this.promoteCurrentDraft();
         if (typeof e.detail?.setPromise === "function") {
@@ -664,6 +721,7 @@ export class WooshEngine extends HTMLElement {
     );
 
     this._syncRoleUi();
+    this._refreshUploadButtonState();
 
     // ── Keyboard Shortcuts & Dirty Guard ──
     this._keydownHandler = (e) => {
@@ -1040,9 +1098,11 @@ export class WooshEngine extends HTMLElement {
    */
   initDragging() {
     const toolbar = this._id("woosh-toolbar");
-    const dragHandle = this._id("woosh-drag-handle");
-    const showBtn = this._id("woosh-show-btn");
-    if (!toolbar) return;
+    const toggleBtn = this._id("woosh-toggle-btn");
+    if (!toolbar || !toggleBtn) return;
+
+    const HOLD_MOVE_DELAY_MS = 180;
+    const DRAG_THRESHOLD_PX = 6;
 
     const applySavedPosition = () => {
       try {
@@ -1069,29 +1129,13 @@ export class WooshEngine extends HTMLElement {
     window.addEventListener("resize", this._resizeHandler);
 
     let activePointerId = null;
-    const dragTargets = [dragHandle, showBtn].filter(Boolean);
 
-    const onStart = (e) => {
-      if (e.button !== undefined && e.button !== 0) return;
-      e.stopPropagation();
+    const activateHoldDrag = () => {
+      if (!this._isDragging || this._holdActivated) return;
+      this._holdActivated = true;
+      toggleBtn.classList.add("dragging");
 
-      this._isDragging = true;
-      this._hasMoved = false;
-      this._activeDragTarget = e.currentTarget;
-      dragHandle?.classList.add("dragging");
-
-      if (e.pointerId !== undefined && e.currentTarget.setPointerCapture) {
-        activePointerId = e.pointerId;
-        try {
-          e.currentTarget.setPointerCapture(e.pointerId);
-        } catch {}
-      }
-
-      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
       const rect = toolbar.getBoundingClientRect();
-      this._startX = clientX;
-      this._startY = clientY;
       this._initialX = rect.left;
       this._initialY = rect.top;
 
@@ -1102,6 +1146,42 @@ export class WooshEngine extends HTMLElement {
       toolbar.style.transform = "none";
       toolbar.style.margin = "0";
       document.body.style.userSelect = "none";
+
+      if (activePointerId !== null && toggleBtn.setPointerCapture) {
+        try {
+          toggleBtn.setPointerCapture(activePointerId);
+        } catch {}
+      }
+    };
+
+    const onStart = (e) => {
+      if (e.button !== undefined && e.button !== 0) return;
+      e.stopPropagation();
+
+      if (this._holdTimer) {
+        clearTimeout(this._holdTimer);
+        this._holdTimer = null;
+      }
+      if (this._suppressClickTimer) {
+        clearTimeout(this._suppressClickTimer);
+        this._suppressClickTimer = null;
+      }
+
+      this._isDragging = true;
+      this._hasMoved = false;
+      this._holdActivated = false;
+      this._suppressNextClick = false;
+      activePointerId = e.pointerId !== undefined ? e.pointerId : null;
+
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      this._startX = clientX;
+      this._startY = clientY;
+
+      this._holdTimer = setTimeout(() => {
+        this._holdTimer = null;
+        activateHoldDrag();
+      }, HOLD_MOVE_DELAY_MS);
     };
 
     const onMove = (e) => {
@@ -1112,11 +1192,21 @@ export class WooshEngine extends HTMLElement {
       const clientY = e.touches ? e.touches[0].clientY : e.clientY;
 
       const dist = Math.hypot(clientX - this._startX, clientY - this._startY);
-      if (dist > 4) {
-        this._hasMoved = true;
-        if (this._activeDragTarget === showBtn) {
-          this._hasDraggedShowBtn = true;
+      if (!this._holdActivated) {
+        if (dist <= DRAG_THRESHOLD_PX) return;
+        if (this._holdTimer) {
+          clearTimeout(this._holdTimer);
+          this._holdTimer = null;
         }
+        activateHoldDrag();
+      }
+
+      if (e.cancelable && e.type === "touchmove") {
+        e.preventDefault();
+      }
+
+      if (dist > 2) {
+        this._hasMoved = true;
       }
 
       const maxX = Math.max(0, window.innerWidth - toolbar.offsetWidth);
@@ -1129,14 +1219,21 @@ export class WooshEngine extends HTMLElement {
     };
 
     const onEnd = (e) => {
+      if (this._holdTimer) {
+        clearTimeout(this._holdTimer);
+        this._holdTimer = null;
+      }
       if (!this._isDragging) return;
+
+      const didHoldOrMove = this._holdActivated || this._hasMoved;
       this._isDragging = false;
-      dragHandle?.classList.remove("dragging");
+      this._holdActivated = false;
+      toggleBtn.classList.remove("dragging");
 
       const pointerIdToRelease = e && e.pointerId !== undefined ? e.pointerId : activePointerId;
-      if (pointerIdToRelease !== null && this._activeDragTarget?.releasePointerCapture) {
+      if (pointerIdToRelease !== null && toggleBtn.releasePointerCapture) {
         try {
-          this._activeDragTarget.releasePointerCapture(pointerIdToRelease);
+          toggleBtn.releasePointerCapture(pointerIdToRelease);
         } catch {}
       }
       activePointerId = null;
@@ -1153,27 +1250,23 @@ export class WooshEngine extends HTMLElement {
           }
         } catch {}
       }
+
+      if (didHoldOrMove) {
+        this._suppressNextClick = true;
+        this._suppressClickTimer = setTimeout(() => {
+          this._suppressNextClick = false;
+          this._hasMoved = false;
+          this._suppressClickTimer = null;
+        }, 300);
+      }
     };
 
-    dragTargets.forEach((target) => {
-      if (window.PointerEvent) {
-        target.addEventListener("pointerdown", onStart);
-        target.addEventListener("pointerup", onEnd);
-        target.addEventListener("pointercancel", onEnd);
-      }
-      target.addEventListener("mousedown", onStart);
-      target.addEventListener("touchstart", onStart, { passive: false });
-      target.addEventListener("mouseup", onEnd);
-      target.addEventListener("touchend", onEnd);
-      target.addEventListener("touchcancel", onEnd);
-
-      target.addEventListener("click", (e) => {
-        if (this._hasMoved) {
-          e.preventDefault();
-          e.stopPropagation();
-        }
-      });
-    });
+    if (window.PointerEvent) {
+      toggleBtn.addEventListener("pointerdown", onStart);
+    } else {
+      toggleBtn.addEventListener("mousedown", onStart);
+      toggleBtn.addEventListener("touchstart", onStart, { passive: true });
+    }
 
     const addWindowDragListener = (eventName, handler, opts) => {
       window.addEventListener(eventName, handler, opts);
@@ -1184,12 +1277,13 @@ export class WooshEngine extends HTMLElement {
       addWindowDragListener("pointermove", onMove);
       addWindowDragListener("pointerup", onEnd);
       addWindowDragListener("pointercancel", onEnd);
+    } else {
+      addWindowDragListener("mousemove", onMove);
+      addWindowDragListener("touchmove", onMove, { passive: false });
+      addWindowDragListener("mouseup", onEnd);
+      addWindowDragListener("touchend", onEnd);
+      addWindowDragListener("touchcancel", onEnd);
     }
-    addWindowDragListener("mousemove", onMove);
-    addWindowDragListener("touchmove", onMove, { passive: false });
-    addWindowDragListener("mouseup", onEnd);
-    addWindowDragListener("touchend", onEnd);
-    addWindowDragListener("touchcancel", onEnd);
   }
 
   /**
@@ -1305,6 +1399,49 @@ export class WooshEngine extends HTMLElement {
     } else {
       badge.setAttribute("hidden", "");
     }
+  }
+
+  async _refreshUploadButtonState() {
+    const uploadBtn = this.$ui.uploadBtn;
+    if (!uploadBtn) return;
+    try {
+      const avail = await detectActiveAssetTargets();
+      uploadBtn.disabled = !avail.hasAnyActive;
+      if (avail.hasAnyActive) {
+        const names = avail.activeIds.map((id) => avail.targets[id]?.label || id).join(", ");
+        uploadBtn.title = `Upload Asset to ${getDefaultAssetDir("toolbar")} (${names})`;
+      } else {
+        uploadBtn.title =
+          "Upload disabled: connect File System API directory, enable Git Worker, or configure Cloudflare Worker API (OPFS is disabled)";
+      }
+    } catch {
+      uploadBtn.disabled = true;
+    }
+  }
+
+  _syncToggleButtonUi() {
+    const { toolbar, toggleBtn, toggleIcon, toggleLabel } = this.$ui;
+    if (!toolbar || !toggleBtn) return;
+    const isReduced = toolbar.classList.contains("reduced");
+    toggleBtn.classList.toggle("active", isReduced);
+    if (toggleIcon) {
+      toggleIcon.setAttribute(
+        "src",
+        isReduced ? "/_WOOSH_/ionicons/svg/eye.svg" : "/_WOOSH_/ionicons/svg/eye-off.svg"
+      );
+    }
+    if (toggleLabel) {
+      toggleLabel.textContent = isReduced ? "Show" : "Hide";
+    }
+    toggleBtn.title = isReduced
+      ? "Click to show toolbar · Hold to move"
+      : "Click to hide toolbar · Hold to move";
+    toggleBtn.setAttribute(
+      "aria-label",
+      isReduced
+        ? "Show toolbar (click) or move toolbar (hold)"
+        : "Hide toolbar (click) or move toolbar (hold)"
+    );
   }
 }
 

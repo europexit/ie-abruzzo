@@ -104,7 +104,7 @@
       user-select: none;
   }
 
-  /* Reduced state: compact toolbar showing only the Show button */
+  /* Reduced state: compact toolbar showing only the unified Show/Hide button */
   #woosh-toolbar.reduced {
       min-height: auto;
       padding: 6px;
@@ -113,71 +113,29 @@
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
   }
 
-  #woosh-toolbar.reduced > *:not(#woosh-show-btn) {
+  #woosh-toolbar.reduced > *:not(#woosh-toggle-btn) {
       display: none !important;
   }
 
-  #woosh-toolbar.reduced #woosh-show-btn {
+  #woosh-toolbar.reduced #woosh-toggle-btn {
       display: inline-flex !important;
+      border-radius: 20px;
   }
 
-  #woosh-show-btn {
-      display: none;
-      border-radius: 20px;
-      cursor: grab;
-      cursor: -webkit-grab;
+  #woosh-toggle-btn {
       touch-action: none;
       user-select: none;
-      gap: 8px;
   }
 
-  #woosh-show-btn:hover {
-      background: var(--background-main);
-      border-color: var(--accent);
-      color: var(--accent);
-      box-shadow: 0 4px 12px var(--accent-glow);
-  }
-
-  #woosh-show-btn:active,
-  #woosh-show-btn.dragging {
+  #woosh-toggle-btn.dragging,
+  #woosh-toggle-btn.dragging:hover {
       cursor: grabbing;
       cursor: -webkit-grabbing;
       background: var(--accent);
       color: #fff;
       border-color: var(--accent);
       box-shadow: 0 0 0 3px var(--accent-glow);
-  }
-
-  #woosh-show-btn .woosh-show-move-icon {
-      cursor: grab;
-      cursor: -webkit-grab;
-      margin-left: 2px;
-      opacity: 0.85;
-      display: inline-flex;
-      align-items: center;
-  }
-
-  #woosh-drag-handle {
-      cursor: grab;
-      cursor: -webkit-grab;
-      touch-action: none;
-  }
-
-  #woosh-drag-handle:hover {
-      background: var(--background-main);
-      border-color: var(--accent);
-      color: var(--accent);
-      box-shadow: 0 4px 12px var(--accent-glow);
-  }
-
-  #woosh-drag-handle:active,
-  #woosh-drag-handle.dragging {
-      cursor: grabbing;
-      cursor: -webkit-grabbing;
-      background: var(--accent);
-      color: #fff;
-      border-color: var(--accent);
-      box-shadow: 0 0 0 3px var(--accent-glow);
+      transform: none;
   }
 
   .woosh-btn {
@@ -209,6 +167,21 @@
       border-color: var(--accent);
       transform: translateY(-1px);
       box-shadow: 0 4px 12px var(--accent-glow);
+  }
+
+  .woosh-btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: none;
+  }
+
+  .woosh-btn:disabled:hover {
+      background: var(--background-alt);
+      color: var(--text-main);
+      border-color: var(--border);
+      transform: none;
+      box-shadow: none;
   }
 
   .woosh-btn.active {

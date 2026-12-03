@@ -72,6 +72,8 @@ export const WOOSH_EVENTS = Object.freeze({
   OPEN_SITEMAP_EDITOR: "woosh:open-sitemap-editor",
   OPEN_BASE_EDITOR: "woosh:open-base-editor",
   OPEN_PUBLISH: "woosh:open-publish",
+  OPEN_ASSET_UPLOADER: "woosh:open-asset-uploader",
+  ASSET_UPLOADED: "woosh:asset-uploaded",
   TRIGGER_IMPORT: "woosh:trigger-import",
   TRIGGER_DOWNLOAD: "woosh:trigger-download",
   TRIGGER_DELETE: "woosh:trigger-delete",

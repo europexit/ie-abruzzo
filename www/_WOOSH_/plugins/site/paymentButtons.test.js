@@ -31,7 +31,9 @@ test("PayPal helpers normalize currency, amounts, and preset lists", () => {
   assert.equal(normalizeAmount("abc"), null);
 
   assert.deepEqual(parsePresetAmounts("5, 15.5, 5, invalid, 30", "USD"), ["5.00", "15.50", "30.00"]);
-  assert.ok(formatPayPalAmount("25", "USD").includes("25.00"));
+  assert.match(formatPayPalAmount("25", "USD"), /25[.,]00/);
+  assert.ok(formatPayPalAmount("25", "USD", "en-US").includes("25.00"));
+  assert.ok(formatPayPalAmount("25", "USD", "it-IT").includes("25,00"));
 });
 
 test("PayPal URL & PayPal.Me builders enforce HTTPS and safe handles", () => {
