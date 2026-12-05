@@ -319,10 +319,10 @@ export class PeerPageIndexer extends HTMLElement {
             } else {
                 li.className = "peer-card";
                 li.style.cssText = `
-                    background: var(--block-bg, #f8fafc);
+                    background: var(--surface-color, #ffffff);
                     border-radius: 8px;
-                    border: 1px solid ${isCurrent ? "var(--primary, #2563eb)" : "rgba(0,0,0,0.08)"};
-                    box-shadow: ${isCurrent ? "0 0 0 1px var(--primary, #2563eb)" : "none"};
+                    border: 1px solid ${isCurrent ? "var(--link-color, #1b7a43)" : "var(--border-color, #cde2d3)"};
+                    box-shadow: ${isCurrent ? "0 0 0 1px var(--link-color, #1b7a43)" : "none"};
                     transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
                     display: flex;
                     flex-direction: column;
@@ -334,11 +334,11 @@ export class PeerPageIndexer extends HTMLElement {
 
                 li.onmouseenter = () => {
                     li.style.transform = "translateY(-2px)";
-                    li.style.boxShadow = "0 4px 12px rgba(0,0,0,0.08)";
+                    li.style.boxShadow = "0 4px 12px rgba(11, 20, 16, 0.12)";
                 };
                 li.onmouseleave = () => {
                     li.style.transform = "translateY(0)";
-                    li.style.boxShadow = isCurrent ? "0 0 0 1px var(--primary, #2563eb)" : "none";
+                    li.style.boxShadow = isCurrent ? "0 0 0 1px var(--link-color, #1b7a43)" : "none";
                 };
 
                 const a = document.createElement("a");
@@ -347,7 +347,7 @@ export class PeerPageIndexer extends HTMLElement {
                     display: block;
                     padding: 1.1rem;
                     text-decoration: none;
-                    color: var(--text-color, #1e293b);
+                    color: var(--text-color, #23382b);
                     height: 100%;
                     box-sizing: border-box;
                 `;
@@ -359,7 +359,7 @@ export class PeerPageIndexer extends HTMLElement {
                 titleHeading.style.cssText = `
                     font-weight: 600;
                     font-size: 1.05rem;
-                    color: ${isCurrent ? "var(--primary, #2563eb)" : "inherit"};
+                    color: ${isCurrent ? "var(--link-color, #1b7a43)" : "inherit"};
                     margin-bottom: 0.35rem;
                     display: flex;
                     align-items: center;
@@ -372,8 +372,8 @@ export class PeerPageIndexer extends HTMLElement {
                     currentBadge.textContent = "Current";
                     currentBadge.style.cssText = `
                         font-size: 0.7rem;
-                        background: var(--primary, #2563eb);
-                        color: #ffffff;
+                        background: var(--link-color, #1b7a43);
+                        color: var(--bg-color, #ffffff);
                         padding: 2px 6px;
                         border-radius: 4px;
                         text-transform: uppercase;
@@ -389,7 +389,7 @@ export class PeerPageIndexer extends HTMLElement {
                     desc.textContent = peer.description;
                     desc.style.cssText = `
                         font-size: 0.85rem;
-                        color: var(--text-muted, #64748b);
+                        color: var(--text-muted, #3b5946);
                         line-height: 1.4;
                     `;
                     a.appendChild(desc);

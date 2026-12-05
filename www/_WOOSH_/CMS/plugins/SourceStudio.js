@@ -183,7 +183,7 @@ export class SourceStudio extends HTMLElement {
           border-radius: 6px;
           border: 1px solid var(--warning, #b45309);
           background: var(--background-alt, #fff);
-          color: var(--text-main, #0f172a);
+          color: var(--text-main, #23382b);
           font-family: var(--font-ui, monospace);
           font-size: 11px;
           font-weight: 700;
@@ -246,7 +246,7 @@ export class SourceStudio extends HTMLElement {
         #wss-overlay {
           position: fixed;
           inset: 0;
-          background: rgba(13, 17, 23, 0.84);
+          background: rgba(11, 20, 16, 0.82);
           backdrop-filter: blur(10px) saturate(160%);
           z-index: 10025;
           display: none;
@@ -331,7 +331,7 @@ export class SourceStudio extends HTMLElement {
         .wss-tab-btn.active {
           background: var(--accent);
           border-color: var(--accent);
-          color: #fff;
+          color: var(--accent-contrast, #ffffff);
         }
         .wss-workspace {
           flex: 1 1 auto;

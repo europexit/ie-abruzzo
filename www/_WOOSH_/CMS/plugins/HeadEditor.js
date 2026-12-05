@@ -287,7 +287,7 @@ export class HeadEditor extends HTMLElement {
         :host {
           display: block;
           font-family: var(--font-ui, 'Iosevka Custom', monospace);
-          color: var(--text-main, #0f172a);
+          color: var(--text-main, #23382b);
         }
 
         [hidden] {
@@ -323,8 +323,8 @@ export class HeadEditor extends HTMLElement {
           justify-content: space-between;
           gap: 10px;
           padding: 10px 12px;
-          background: var(--background-main, #f1f5f9);
-          border: 1px solid var(--border, #64748b);
+          background: var(--background-main, #f4f8f5);
+          border: 1px solid var(--border, #cde2d3);
           border-radius: 10px;
         }
 
@@ -384,14 +384,14 @@ export class HeadEditor extends HTMLElement {
         }
 
         .he-btn-autofill {
-          border-color: var(--accent, #4338ca);
-          color: var(--accent, #4338ca);
-          background: var(--accent-glow, rgba(67, 56, 202, 0.1));
+          border-color: var(--accent, #1b7a43);
+          color: var(--accent, #1b7a43);
+          background: var(--accent-glow, rgba(27, 122, 67, 0.14));
         }
 
         .he-btn-autofill:hover {
-          background: var(--accent, #4338ca);
-          color: #ffffff;
+          background: var(--accent, #1b7a43);
+          color: var(--accent-contrast, #ffffff);
         }
 
         .woosh-btn:disabled {
@@ -406,7 +406,7 @@ export class HeadEditor extends HTMLElement {
         textarea:focus-visible,
         select:focus-visible,
         .he-outline-item:focus-visible {
-          outline: 2px solid var(--accent, #4338ca);
+          outline: 2px solid var(--accent, #1b7a43);
           outline-offset: 2px;
         }
 
@@ -425,8 +425,8 @@ export class HeadEditor extends HTMLElement {
         .he-outline-pane {
           display: flex;
           flex-direction: column;
-          background: var(--background-main, #f1f5f9);
-          border: 1px solid var(--border, #64748b);
+          background: var(--background-main, #f4f8f5);
+          border: 1px solid var(--border, #cde2d3);
           border-radius: 10px;
           overflow: hidden;
           min-height: 0;
@@ -434,7 +434,7 @@ export class HeadEditor extends HTMLElement {
 
         .he-outline-head {
           padding: 10px;
-          border-bottom: 1px solid var(--border, #64748b);
+          border-bottom: 1px solid var(--border, #cde2d3);
           display: flex;
           flex-direction: column;
           gap: 8px;
@@ -449,15 +449,15 @@ export class HeadEditor extends HTMLElement {
           font-weight: 700;
           text-transform: uppercase;
           letter-spacing: 0.04em;
-          color: var(--text-alt, #334155);
+          color: var(--text-alt, #3b5946);
         }
 
         .he-outline-count {
           font-size: 11px;
           padding: 2px 6px;
-          border: 1px solid var(--border, #64748b);
+          border: 1px solid var(--border, #cde2d3);
           border-radius: 4px;
-          background: var(--background-main, #f1f5f9);
+          background: var(--background-main, #f4f8f5);
         }
 
         .he-filter-input {
@@ -479,7 +479,7 @@ export class HeadEditor extends HTMLElement {
           width: 100%;
           text-align: left;
           background: var(--background-alt, #ffffff);
-          color: var(--text-main, #0f172a);
+          color: var(--text-main, #23382b);
           border: 1px solid transparent;
           border-radius: 8px;
           padding: 8px 10px;
@@ -492,12 +492,12 @@ export class HeadEditor extends HTMLElement {
         }
 
         .he-outline-item:hover {
-          border-color: var(--border, #64748b);
+          border-color: var(--border, #cde2d3);
         }
 
         .he-outline-item.active {
-          border-color: var(--accent, #4338ca);
-          box-shadow: 0 0 0 2px var(--accent-glow, rgba(67, 56, 202, 0.25));
+          border-color: var(--accent, #1b7a43);
+          box-shadow: 0 0 0 2px var(--accent-glow, rgba(27, 122, 67, 0.2));
           background: var(--background-alt, #ffffff);
         }
 
@@ -513,16 +513,16 @@ export class HeadEditor extends HTMLElement {
           font-weight: 700;
           padding: 2px 5px;
           border-radius: 4px;
-          background: var(--background-main, #f1f5f9);
-          border: 1px solid var(--border, #64748b);
-          color: var(--text-alt, #334155);
+          background: var(--background-main, #f4f8f5);
+          border: 1px solid var(--border, #cde2d3);
+          color: var(--text-alt, #3b5946);
           flex-shrink: 0;
           letter-spacing: 0.03em;
         }
 
         .he-badge.jsonld {
-          border-color: var(--accent, #4338ca);
-          color: var(--accent, #4338ca);
+          border-color: var(--accent, #1b7a43);
+          color: var(--accent, #1b7a43);
         }
 
         .he-item-title {
@@ -535,7 +535,7 @@ export class HeadEditor extends HTMLElement {
 
         .he-item-sub {
           font-size: 11px;
-          color: var(--text-alt, #334155);
+          color: var(--text-alt, #3b5946);
           overflow: hidden;
           text-overflow: ellipsis;
           white-space: nowrap;
@@ -550,8 +550,8 @@ export class HeadEditor extends HTMLElement {
         .he-editor-pane {
           display: flex;
           flex-direction: column;
-          background: var(--background-main, #f1f5f9);
-          border: 1px solid var(--border, #64748b);
+          background: var(--background-main, #f4f8f5);
+          border: 1px solid var(--border, #cde2d3);
           border-radius: 10px;
           padding: 14px;
           overflow-y: auto;
@@ -565,7 +565,7 @@ export class HeadEditor extends HTMLElement {
           flex-wrap: wrap;
           gap: 6px;
           padding-bottom: 10px;
-          border-bottom: 1px solid var(--border, #64748b);
+          border-bottom: 1px solid var(--border, #cde2d3);
           font-size: 13px;
         }
 
@@ -574,13 +574,13 @@ export class HeadEditor extends HTMLElement {
           font-weight: 700;
           text-transform: uppercase;
           letter-spacing: 0.05em;
-          color: var(--text-alt, #334155);
+          color: var(--text-alt, #3b5946);
         }
 
         .he-crumb-btn {
           background: var(--background-alt, #ffffff);
-          color: var(--text-main, #0f172a);
-          border: 1px solid var(--border, #64748b);
+          color: var(--text-main, #23382b);
+          border: 1px solid var(--border, #cde2d3);
           border-radius: 6px;
           padding: 4px 10px;
           font-family: inherit;
@@ -590,22 +590,18 @@ export class HeadEditor extends HTMLElement {
         }
 
         .he-crumb-btn:hover {
-          border-color: var(--accent, #4338ca);
-          color: var(--accent, #4338ca);
+          border-color: var(--accent, #1b7a43);
+          color: var(--accent, #1b7a43);
         }
 
         .he-crumb-current {
-          background: var(--accent, #4338ca);
-          color: #ffffff;
-          border: 1px solid var(--accent, #4338ca);
+          background: var(--accent, #1b7a43);
+          color: var(--accent-contrast, #ffffff);
+          border: 1px solid var(--accent, #1b7a43);
           border-radius: 6px;
           padding: 4px 10px;
           font-size: 12px;
           font-weight: 700;
-        }
-
-        :host-context([data-theme="dark"]) .he-crumb-current {
-          color: #0d1117;
         }
 
         /* Block Toolbar */
@@ -616,7 +612,7 @@ export class HeadEditor extends HTMLElement {
           gap: 8px;
           padding: 10px;
           background: var(--background-alt, #ffffff);
-          border: 1px solid var(--border, #64748b);
+          border: 1px solid var(--border, #cde2d3);
           border-radius: 8px;
         }
 
@@ -641,14 +637,14 @@ export class HeadEditor extends HTMLElement {
         .he-toolbar-sep {
           width: 1px;
           height: 24px;
-          background: var(--border, #64748b);
+          background: var(--border, #cde2d3);
           opacity: 0.45;
         }
 
         /* Attributes Editor */
         .he-section-card {
           background: var(--background-alt, #ffffff);
-          border: 1px solid var(--border, #64748b);
+          border: 1px solid var(--border, #cde2d3);
           border-radius: 8px;
           padding: 12px;
           display: flex;
@@ -669,7 +665,7 @@ export class HeadEditor extends HTMLElement {
           font-weight: 700;
           text-transform: uppercase;
           letter-spacing: 0.04em;
-          color: var(--text-alt, #334155);
+          color: var(--text-alt, #3b5946);
           margin: 0;
         }
 
@@ -694,7 +690,7 @@ export class HeadEditor extends HTMLElement {
         .he-empty-note {
           margin: 0;
           font-size: 12px;
-          color: var(--text-alt, #334155);
+          color: var(--text-alt, #3b5946);
           font-style: italic;
         }
 
@@ -706,8 +702,8 @@ export class HeadEditor extends HTMLElement {
           justify-content: space-between;
           gap: 8px;
           padding: 8px 10px;
-          background: var(--background-main, #f1f5f9);
-          border: 1px solid var(--border, #64748b);
+          background: var(--background-main, #f4f8f5);
+          border: 1px solid var(--border, #cde2d3);
           border-radius: 6px;
         }
 
@@ -717,7 +713,7 @@ export class HeadEditor extends HTMLElement {
         }
 
         .he-jsonld-status.valid {
-          color: var(--success, #065f46);
+          color: var(--success, #1b7a43);
         }
 
         .he-jsonld-status.invalid {
@@ -749,10 +745,10 @@ export class HeadEditor extends HTMLElement {
         .he-void-notice {
           padding: 10px 12px;
           border-radius: 6px;
-          background: var(--background-main, #f1f5f9);
-          border: 1px dashed var(--border, #64748b);
+          background: var(--background-main, #f4f8f5);
+          border: 1px dashed var(--border, #cde2d3);
           font-size: 12.5px;
-          color: var(--text-alt, #334155);
+          color: var(--text-alt, #3b5946);
         }
 
         /* Root <head> Pane */
@@ -770,7 +766,7 @@ export class HeadEditor extends HTMLElement {
 
         .he-status-line {
           font-size: 12px;
-          color: var(--text-alt, #334155);
+          color: var(--text-alt, #3b5946);
           min-height: 18px;
         }
 
@@ -783,7 +779,7 @@ export class HeadEditor extends HTMLElement {
         .he-autofill-backdrop {
           position: fixed;
           inset: 0;
-          background: rgba(15, 23, 42, 0.55);
+          background: rgba(11, 20, 16, 0.72);
           backdrop-filter: blur(4px);
           z-index: 10050;
           display: none;
@@ -798,8 +794,8 @@ export class HeadEditor extends HTMLElement {
 
         .he-autofill-dialog {
           background: var(--background-alt, #ffffff);
-          color: var(--text-main, #0f172a);
-          border: 1px solid var(--border, #64748b);
+          color: var(--text-main, #23382b);
+          border: 1px solid var(--border, #cde2d3);
           border-radius: 14px;
           box-shadow: 0 24px 48px rgba(0, 0, 0, 0.35);
           width: 100%;
@@ -812,7 +808,7 @@ export class HeadEditor extends HTMLElement {
 
         .he-autofill-header {
           padding: 14px 16px;
-          border-bottom: 1px solid var(--border, #64748b);
+          border-bottom: 1px solid var(--border, #cde2d3);
           display: flex;
           align-items: center;
           justify-content: space-between;
@@ -829,8 +825,8 @@ export class HeadEditor extends HTMLElement {
 
         .he-autofill-meta {
           padding: 10px 16px;
-          background: var(--background-main, #f1f5f9);
-          border-bottom: 1px solid var(--border, #64748b);
+          background: var(--background-main, #f4f8f5);
+          border-bottom: 1px solid var(--border, #cde2d3);
           display: flex;
           flex-wrap: wrap;
           align-items: center;
@@ -841,7 +837,7 @@ export class HeadEditor extends HTMLElement {
 
         .he-autofill-search-row {
           padding: 10px 16px;
-          border-bottom: 1px solid var(--border, #64748b);
+          border-bottom: 1px solid var(--border, #cde2d3);
           display: flex;
           gap: 8px;
           align-items: center;
@@ -858,10 +854,10 @@ export class HeadEditor extends HTMLElement {
         }
 
         .he-candidate-card {
-          border: 1px solid var(--border, #64748b);
+          border: 1px solid var(--border, #cde2d3);
           border-radius: 8px;
           padding: 10px 12px;
-          background: var(--background-main, #f1f5f9);
+          background: var(--background-main, #f4f8f5);
           display: flex;
           flex-direction: column;
           gap: 6px;
@@ -888,13 +884,13 @@ export class HeadEditor extends HTMLElement {
           padding: 2px 7px;
           border-radius: 4px;
           background: var(--background-alt, #ffffff);
-          border: 1px solid var(--border, #64748b);
-          color: var(--accent, #4338ca);
+          border: 1px solid var(--border, #cde2d3);
+          color: var(--accent, #1b7a43);
         }
 
         .he-match-label {
           font-size: 12px;
-          color: var(--text-alt, #334155);
+          color: var(--text-alt, #3b5946);
           font-weight: 600;
         }
 
@@ -902,7 +898,7 @@ export class HeadEditor extends HTMLElement {
           margin: 0;
           padding: 8px 10px;
           background: var(--background-alt, #ffffff);
-          border: 1px solid var(--border, #64748b);
+          border: 1px solid var(--border, #cde2d3);
           border-radius: 6px;
           font-size: 12px;
           white-space: pre-wrap;

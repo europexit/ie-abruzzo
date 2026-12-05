@@ -43,6 +43,7 @@ import {
   emitWooshEvent,
   onWooshEvent,
   registerWooshPlugin,
+  isSocialMode,
 } from "../../lib/engine.js";
 import { fetchWithTimeout } from "../../lib/net.js";
 import {
@@ -153,7 +154,7 @@ export class PageActionsPlugin extends HTMLElement {
           margin-top: 6px;
           font-size: 0.82rem;
           line-height: 1.45;
-          color: var(--text-alt, #475569);
+          color: var(--text-alt, #3b5946);
           word-break: break-word;
         }
         .woosh-clone-warning {
@@ -162,7 +163,7 @@ export class PageActionsPlugin extends HTMLElement {
           border-radius: 8px;
           border: 1px solid var(--warning, #b45309);
           background: rgba(245, 158, 11, 0.12);
-          color: var(--text-main, #0f172a);
+          color: var(--text-main, #23382b);
           font-size: 0.84rem;
           line-height: 1.45;
         }
@@ -213,8 +214,8 @@ export class PageActionsPlugin extends HTMLElement {
       </div>
 
       <!-- SNAPSHOT LABEL MODAL -->
-      <div id="woosh-snap-overlay" class="woosh-modal-backdrop" hidden style="position:fixed;inset:0;background:rgba(15,23,42,0.55);display:none;align-items:center;justify-content:center;z-index:10050;padding:16px;">
-        <div id="woosh-snap-modal" style="background:var(--background-alt,#fff);color:var(--text-main,#0f172a);border:1px solid var(--border,#cbd5e1);border-radius:14px;padding:22px;width:min(440px,94vw);box-shadow:var(--shadow);">
+      <div id="woosh-snap-overlay" class="woosh-modal-backdrop" hidden style="position:fixed;inset:0;background:rgba(11,20,16,0.72);display:none;align-items:center;justify-content:center;z-index:10050;padding:16px;">
+        <div id="woosh-snap-modal" style="background:var(--background-alt,#fff);color:var(--text-main,#23382b);border:1px solid var(--border,#cde2d3);border-radius:14px;padding:22px;width:min(440px,94vw);box-shadow:var(--shadow);">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
             <h2 style="margin:0;font-size:1.15rem;"><svg-icon src="/_WOOSH_/ionicons/svg/camera.svg" class="icon"></svg-icon> Save Version Snapshot</h2>
             <button type="button" class="woosh-btn" id="woosh-snap-close-btn" aria-label="Close" style="min-height:32px;min-width:32px;padding:4px 8px;">✕</button>
@@ -231,8 +232,8 @@ export class PageActionsPlugin extends HTMLElement {
       </div>
 
       <!-- DELETE PAGE CONFIRMATION MODAL -->
-      <div id="woosh-delete-overlay" hidden style="position:fixed;inset:0;background:rgba(15,23,42,0.55);display:none;align-items:center;justify-content:center;z-index:10050;padding:16px;">
-        <div id="woosh-delete-modal" style="background:var(--background-alt,#fff);color:var(--text-main,#0f172a);border:1px solid var(--border,#cbd5e1);border-radius:14px;padding:22px;width:min(460px,94vw);box-shadow:var(--shadow);">
+      <div id="woosh-delete-overlay" hidden style="position:fixed;inset:0;background:rgba(11,20,16,0.72);display:none;align-items:center;justify-content:center;z-index:10050;padding:16px;">
+        <div id="woosh-delete-modal" style="background:var(--background-alt,#fff);color:var(--text-main,#23382b);border:1px solid var(--border,#cde2d3);border-radius:14px;padding:22px;width:min(460px,94vw);box-shadow:var(--shadow);">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
             <h2 style="margin:0;font-size:1.15rem;color:var(--danger,#b91c1c);"><svg-icon src="/_WOOSH_/ionicons/svg/trash.svg" class="icon"></svg-icon> Mark Page for Deletion</h2>
             <button type="button" class="woosh-btn" id="woosh-delete-close-btn" aria-label="Close" style="min-height:32px;min-width:32px;padding:4px 8px;">✕</button>
@@ -241,6 +242,21 @@ export class PageActionsPlugin extends HTMLElement {
           <div style="display:flex;gap:10px;justify-content:flex-end;">
             <button type="button" class="woosh-btn" id="woosh-delete-cancel">Cancel</button>
             <button type="button" class="woosh-btn woosh-delete-btn" id="woosh-delete-confirm">Mark for Deletion</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- SOCIAL IMPORT WARNING CONFIRMATION MODAL -->
+      <div id="woosh-social-import-overlay" hidden style="position:fixed;inset:0;background:rgba(11,20,16,0.72);display:none;align-items:center;justify-content:center;z-index:10050;padding:16px;">
+        <div id="woosh-social-import-modal" role="dialog" aria-modal="true" aria-labelledby="woosh-social-import-title" style="background:var(--background-alt,#fff);color:var(--text-main,#23382b);border:1px solid var(--border,#cde2d3);border-radius:14px;padding:22px;width:min(480px,94vw);box-shadow:var(--shadow);">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+            <h2 id="woosh-social-import-title" style="margin:0;font-size:1.15rem;color:var(--warning,#b45309);display:flex;align-items:center;gap:8px;"><svg-icon src="/_WOOSH_/ionicons/svg/warning.svg" class="icon"></svg-icon> Replace Content with Import</h2>
+            <button type="button" class="woosh-btn" id="woosh-social-import-close-btn" aria-label="Close" style="min-height:36px;min-width:36px;padding:4px 8px;">✕</button>
+          </div>
+          <p style="margin:0 0 18px 0;font-size:0.92rem;line-height:1.55;">Importing an HTML file will <strong>substitute the entire content</strong> of this post (body, top image, and attachments) with the imported document. You can undo immediately afterward if needed.</p>
+          <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;">
+            <button type="button" class="woosh-btn" id="woosh-social-import-cancel">Cancel</button>
+            <button type="button" class="woosh-btn active" id="woosh-social-import-confirm">Proceed &amp; Choose File</button>
           </div>
         </div>
       </div>
@@ -449,6 +465,31 @@ export class PageActionsPlugin extends HTMLElement {
       if (ctx) await this._executeDeleteMarker(ctx);
     });
 
+    // ── Social Import Warning Modal ──
+    const socialImportOverlay = id("woosh-social-import-overlay");
+    const closeSocialImport = () => {
+      if (socialImportOverlay) {
+        socialImportOverlay.style.display = "none";
+        socialImportOverlay.setAttribute("hidden", "");
+      }
+    };
+    const openSocialImportConfirm = () => {
+      if (socialImportOverlay) {
+        socialImportOverlay.removeAttribute("hidden");
+        socialImportOverlay.style.display = "flex";
+        requestAnimationFrame(() => id("woosh-social-import-cancel")?.focus());
+      }
+    };
+    id("woosh-social-import-close-btn")?.addEventListener("click", closeSocialImport);
+    id("woosh-social-import-cancel")?.addEventListener("click", closeSocialImport);
+    socialImportOverlay?.addEventListener("click", (e) => {
+      if (e.target === socialImportOverlay) closeSocialImport();
+    });
+    id("woosh-social-import-confirm")?.addEventListener("click", () => {
+      closeSocialImport();
+      importInput?.click();
+    });
+
     // ── Import HTML Handler ──
     importInput?.addEventListener("change", async (e) => {
       const file = e.target.files[0];
@@ -474,7 +515,10 @@ export class PageActionsPlugin extends HTMLElement {
         }
 
         const content = this._getEditableContent();
-        if (content) content.innerHTML = cleaned;
+        if (content) {
+          content.innerHTML = cleaned;
+          content.pushSnapshot?.();
+        }
         emitWooshEvent(WOOSH_EVENTS.CONTENT_DIRTY, { source: "import" });
         await this._emitPhase("woosh:after-import", {
           file,
@@ -501,7 +545,13 @@ export class PageActionsPlugin extends HTMLElement {
 
     this._unsubs.push(
       onWooshEvent(WOOSH_EVENTS.OPEN_PAGE_CREATOR, () => this._cloneManager?.open()),
-      onWooshEvent(WOOSH_EVENTS.TRIGGER_IMPORT, () => importInput?.click()),
+      onWooshEvent(WOOSH_EVENTS.TRIGGER_IMPORT, () => {
+        if (isSocialMode()) {
+          openSocialImportConfirm();
+        } else {
+          importInput?.click();
+        }
+      }),
       onWooshEvent(WOOSH_EVENTS.TRIGGER_DOWNLOAD, (e) => this._downloadCleanPage(e.detail || {})),
       onWooshEvent(WOOSH_EVENTS.TRIGGER_DELETE, (e) => openDeleteConfirm(e.detail || {})),
       onWooshEvent("woosh:open-snapshot-modal", (e) => openSnap(e.detail?.target)),
@@ -509,6 +559,7 @@ export class PageActionsPlugin extends HTMLElement {
         this._cloneManager?.close();
         closeSnap();
         closeDelete();
+        closeSocialImport();
       })
     );
   }

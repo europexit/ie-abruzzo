@@ -210,7 +210,7 @@ export class MetaPlugin extends HTMLElement {
                 <svg-icon src="/_WOOSH_/ionicons/svg/pricetag.svg" class="icon"></svg-icon>
                 <span id="woosh-meta-title-text">Page Metadata Editor</span>
               </h2>
-              <p id="woosh-meta-subtitle" style="margin: 4px 0 0 0; font-size: 0.82rem; color: var(--text-alt, #334155);">
+              <p id="woosh-meta-subtitle" style="margin: 4px 0 0 0; font-size: 0.82rem; color: var(--text-alt, #3b5946);">
                 Edit page title, description, social preview, and SEO fields.
               </p>
             </div>
@@ -395,11 +395,11 @@ export class MetaPlugin extends HTMLElement {
           </div>
           <div style="font-size: 0.95rem; line-height: 1.6; margin-bottom: 20px;">
             <p style="margin: 0 0 12px 0;"><strong>Notice:</strong> Your page was saved locally, but the live site has changed online since your last edit.</p>
-            <div style="background: var(--background-main, #f8fafc); border: 1px solid var(--border, #e2e8f0); border-radius: 10px; padding: 14px; font-size: 0.85rem; margin-bottom: 14px; color: var(--text-main, #0f172a);">
-              <p style="margin: 0 0 8px 0;"><strong>Online version:</strong> <span id="woosh-conflict-online-time">Unknown</span> (<a id="woosh-conflict-online-link" href="#" target="_blank" rel="noopener noreferrer" style="color: var(--text-link, #0369a1); text-decoration: underline;">view sitemap</a>)</p>
+            <div style="background: var(--background-main, #f4f8f5); border: 1px solid var(--border, #cde2d3); border-radius: 10px; padding: 14px; font-size: 0.85rem; margin-bottom: 14px; color: var(--text-main, #23382b);">
+              <p style="margin: 0 0 8px 0;"><strong>Online version:</strong> <span id="woosh-conflict-online-time">Unknown</span> (<a id="woosh-conflict-online-link" href="#" target="_blank" rel="noopener noreferrer" style="color: var(--text-link, #1b7a43); text-decoration: underline;">view sitemap</a>)</p>
               <p style="margin: 0;"><strong>Local baseline:</strong> <span id="woosh-conflict-local-time">Unknown</span></p>
             </div>
-            <p style="margin: 0; color: var(--text-alt, #475569);">Please check whether the online version now clashes with your edits.</p>
+            <p style="margin: 0; color: var(--text-alt, #3b5946);">Please check whether the online version now clashes with your edits.</p>
           </div>
           <div style="display: flex; gap: 10px; justify-content: flex-end;">
             <a id="woosh-conflict-review-btn" href="#" target="_blank" rel="noopener noreferrer" class="woosh-btn" style="text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">

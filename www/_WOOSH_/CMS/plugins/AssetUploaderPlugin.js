@@ -35,6 +35,7 @@ import {
   formatBytes,
   getDefaultAssetDir,
   inferAssetContentType,
+  isImageAsset,
 } from "../lib/assetUploaderCore.js";
 import {
   WOOSH_EVENTS,
@@ -142,7 +143,7 @@ export class AssetUploaderPlugin extends HTMLElement {
         #woosh-asset-overlay {
           position: fixed;
           inset: 0;
-          background: rgba(13, 17, 23, 0.8);
+          background: rgba(11, 20, 16, 0.78);
           backdrop-filter: blur(12px) saturate(180%);
           z-index: 10015;
           display: none;
@@ -228,7 +229,7 @@ export class AssetUploaderPlugin extends HTMLElement {
 
         .wau-dropzone.drag-over {
           border-color: var(--accent);
-          background: rgba(67, 56, 202, 0.08);
+          background: var(--accent-glow, rgba(27, 122, 67, 0.14));
         }
 
         .wau-file-meta {
@@ -691,6 +692,10 @@ export class AssetUploaderPlugin extends HTMLElement {
     this._source = source;
     this._defaultDir = defaultDir;
     this._selectedFile = options.initialFile || null;
+    this._requestId = typeof options.requestId === "string" && options.requestId.trim()
+      ? options.requestId.trim()
+      : null;
+    this._autoCloseOnUpload = Boolean(options.autoCloseOnUpload);
     this._phase = "form";
 
     const dirInput = this._id("wau-dir-input");
@@ -699,7 +704,14 @@ export class AssetUploaderPlugin extends HTMLElement {
 
     if (dirInput) dirInput.value = defaultDir;
     if (nameInput) nameInput.value = this._selectedFile?.name || "";
-    if (fileInput && !options.initialFile) fileInput.value = "";
+    if (fileInput) {
+      if (typeof options.accept === "string" && options.accept.trim()) {
+        fileInput.setAttribute("accept", options.accept.trim());
+      } else {
+        fileInput.removeAttribute("accept");
+      }
+      if (!options.initialFile) fileInput.value = "";
+    }
 
     this._setPhaseView("form");
     this._clearError();
@@ -1104,10 +1116,16 @@ export class AssetUploaderPlugin extends HTMLElement {
     this._renderCompletionView(targetPath.uri, results);
     this._setPhaseView("complete");
 
+    const isImage = isImageAsset(targetPath.filename, file.type);
+
     emitWooshEvent(WOOSH_EVENTS.ASSET_UPLOADED, {
       uri: targetPath.uri,
       siteRelPath: targetPath.siteRelPath,
       source: this._source,
+      requestId: this._requestId || null,
+      filename: targetPath.filename,
+      mimeType: file.type || "",
+      isImage,
       results,
     });
 
@@ -1118,6 +1136,12 @@ export class AssetUploaderPlugin extends HTMLElement {
           : `Asset uploaded to ${targetPath.uri} (${successCount}/${results.length} targets succeeded)`,
       isError: successCount < results.length,
     });
+
+    if (this._autoCloseOnUpload) {
+      this._requestId = null;
+      this._autoCloseOnUpload = false;
+      this.close();
+    }
   }
 
   _renderCompletionView(uri, results) {

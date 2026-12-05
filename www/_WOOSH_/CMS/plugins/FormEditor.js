@@ -549,15 +549,15 @@ export class FormEditor extends HTMLElement {
       form[${FORM_ATTR}].woosh-form-active .form-row:hover,
       form[${FORM_ATTR}].woosh-form-active tr:hover,
       form[${FORM_ATTR}].woosh-form-active .form-field-block:hover {
-        background-color: rgba(99, 102, 241, 0.05);
-        outline: 1px dashed #818cf8;
+        background-color: rgba(27, 122, 67, 0.06);
+        outline: 1px dashed #1b7a43;
       }
       form[${FORM_ATTR}].woosh-form-active .woosh-form-field-target {
-        outline: 2px solid #6366f1 !important;
+        outline: 2px solid #1b7a43 !important;
         outline-offset: 3px !important;
         border-radius: 6px !important;
-        background-color: rgba(99, 102, 241, 0.08) !important;
-        box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.15) !important;
+        background-color: rgba(27, 122, 67, 0.09) !important;
+        box-shadow: 0 0 0 4px rgba(27, 122, 67, 0.18) !important;
       }
     `;
     document.head.appendChild(style);
@@ -576,18 +576,20 @@ export class FormEditor extends HTMLElement {
     this.shadowRoot.innerHTML = `
       <style>
         :host {
-          --fe-bg-main: #f8fafc;
-          --fe-bg-alt: #ffffff;
-          --fe-text-main: #0f172a;
-          --fe-text-alt: #475569;
-          --fe-border: #cbd5e1;
-          --fe-border-subtle: #e2e8f0;
-          --fe-accent: #4338ca;
-          --fe-accent-hover: #3730a3;
-          --fe-accent-soft: rgba(67, 56, 202, 0.1);
-          --fe-danger: #dc2626;
+          --fe-bg-main: var(--bg-color, #f4f8f5);
+          --fe-bg-alt: var(--surface-color, #ffffff);
+          --fe-text-main: var(--text-color, #23382b);
+          --fe-text-alt: #3b5946;
+          --fe-border: var(--border-color, #cde2d3);
+          --fe-border-subtle: #dcebe0;
+          --fe-accent: var(--link-color, #1b7a43);
+          --fe-accent-hover: #156235;
+          --fe-accent-contrast: #ffffff;
+          --fe-accent-soft: rgba(27, 122, 67, 0.1);
+          --fe-backdrop: rgba(11, 20, 16, 0.68);
+          --fe-danger: #b91c1c;
           --fe-danger-bg: #fef2f2;
-          --fe-danger-border: #fecaca;
+          --fe-danger-border: #fca5a5;
           --fe-font: 'Iosevka Custom', monospace;
 
           display: none;
@@ -604,18 +606,20 @@ export class FormEditor extends HTMLElement {
         }
 
         :host-context([data-theme="dark"]) {
-          --fe-bg-main: #0d1117;
-          --fe-bg-alt: #161b22;
-          --fe-text-main: #c9d1d9;
-          --fe-text-alt: #8b949e;
-          --fe-border: #30363d;
-          --fe-border-subtle: #21262d;
-          --fe-accent: #bc85ff;
-          --fe-accent-hover: #d2a8ff;
-          --fe-accent-soft: rgba(188, 133, 255, 0.14);
-          --fe-danger: #ff7675;
-          --fe-danger-bg: rgba(255, 118, 117, 0.1);
-          --fe-danger-border: rgba(255, 118, 117, 0.35);
+          --fe-bg-main: var(--bg-color, #0b1410);
+          --fe-bg-alt: var(--surface-color, #122019);
+          --fe-text-main: var(--text-color, #c8ebd0);
+          --fe-text-alt: #8fb89b;
+          --fe-border: var(--border-color, #1e3629);
+          --fe-border-subtle: #1a3024;
+          --fe-accent: var(--link-color, #5fe082);
+          --fe-accent-hover: #7ae898;
+          --fe-accent-contrast: #0b1410;
+          --fe-accent-soft: rgba(95, 224, 130, 0.14);
+          --fe-backdrop: rgba(5, 10, 8, 0.78);
+          --fe-danger: #f87171;
+          --fe-danger-bg: rgba(185, 28, 28, 0.16);
+          --fe-danger-border: rgba(248, 113, 113, 0.45);
         }
 
         :host([data-woosh-artifact="true"]) {
@@ -835,18 +839,14 @@ export class FormEditor extends HTMLElement {
 
         button.btn-primary {
           background: var(--fe-accent);
-          color: #ffffff;
+          color: var(--fe-accent-contrast);
           border-color: var(--fe-accent);
         }
 
         button.btn-primary:hover {
           background: var(--fe-accent-hover);
           border-color: var(--fe-accent-hover);
-          color: #ffffff;
-        }
-
-        :host-context([data-theme="dark"]) button.btn-primary {
-          color: #0d1117;
+          color: var(--fe-accent-contrast);
         }
 
         button.btn-danger {
@@ -909,7 +909,7 @@ export class FormEditor extends HTMLElement {
         .modal-overlay {
           position: fixed;
           inset: 0;
-          background: rgba(15, 23, 42, 0.65);
+          background: var(--fe-backdrop);
           backdrop-filter: blur(4px);
           display: flex;
           align-items: center;

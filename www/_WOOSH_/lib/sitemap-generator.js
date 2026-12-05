@@ -350,7 +350,7 @@ export function buildSitemapHtmlFromMap(siteIndexMap, config = {}, drafts = null
         const priority = (entry.priority !== undefined ? entry.priority : 0.8).toFixed(1);
         const changefreq = entry.changefreq || "weekly";
         const descAttr = entry.description ? ` data-description="${escapeXml(entry.description)}"` : "";
-        const descPara = entry.description ? `\n                        <p class="sitemap-desc" style="margin: 4px 0 0; font-size: 0.9rem; color: var(--text-muted, #64748b);">${escapeXml(entry.description)}</p>` : "";
+        const descPara = entry.description ? `\n                        <p class="sitemap-desc" style="margin: 4px 0 0; font-size: 0.9rem; color: var(--text-muted, #3b5946);">${escapeXml(entry.description)}</p>` : "";
 
         listItems += `                    <li style="margin: 14px 0; padding-bottom: 12px; border-bottom: 1px solid var(--border);">
                         <a href="${loc}" data-lastmod="${lastmod}" data-priority="${priority}" data-changefreq="${changefreq}"${descAttr}>${escapeXml(entryTitle)}</a>${descPara}
@@ -398,12 +398,30 @@ ${jsonConfig}
 
         <style>
             :root {
-                --primary: #6366f1;
-                --bg: #f8fafc;
+                --primary: #1b7a43;
+                --bg: #f4f8f5;
                 --card-bg: #ffffff;
-                --text: #1e293b;
-                --text-muted: #64748b;
-                --border: #e2e8f0;
+                --text: #23382b;
+                --text-muted: #3b5946;
+                --border: #cde2d3;
+            }
+            @media (prefers-color-scheme: dark) {
+                :root:not([data-theme="light"]) {
+                    --primary: #5fe082;
+                    --bg: #0b1410;
+                    --card-bg: #122019;
+                    --text: #c8ebd0;
+                    --text-muted: #8fb89b;
+                    --border: #1e3629;
+                }
+            }
+            [data-theme="dark"] {
+                --primary: #5fe082;
+                --bg: #0b1410;
+                --card-bg: #122019;
+                --text: #c8ebd0;
+                --text-muted: #8fb89b;
+                --border: #1e3629;
             }
             body {
                 font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
@@ -419,7 +437,7 @@ ${jsonConfig}
                 background: var(--card-bg);
                 padding: 32px;
                 border-radius: 12px;
-                box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+                box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -1px rgba(0, 0, 0, 0.04);
                 border: 1px solid var(--border);
             }
             h1 {
@@ -464,9 +482,9 @@ ${jsonConfig}
                 color: var(--text-muted);
             }
             .noscript-banner {
-                background: #fef3c7;
-                border-left: 4px solid #f59e0b;
-                color: #92400e;
+                background: rgba(180, 83, 9, 0.12);
+                border: 1px solid #f59e0b;
+                color: var(--text);
                 padding: 12px 16px;
                 border-radius: 6px;
                 margin-bottom: 20px;

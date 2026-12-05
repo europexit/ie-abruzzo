@@ -699,9 +699,56 @@ export class SitemapEditor extends HTMLElement {
         :host {
           display: block;
           font-family: 'Iosevka Custom', system-ui, -apple-system, sans-serif;
-          color: var(--text-primary, #0f172a);
+          --se-bg: var(--bg-color, #f4f8f5);
+          --se-surface: var(--surface-color, #ffffff);
+          --se-surface-alt: var(--btn-bg, #eaf3ed);
+          --se-text: var(--text-color, #23382b);
+          --se-heading: var(--heading-color, #122218);
+          --se-muted: #3b5946;
+          --se-border: var(--border-color, #cde2d3);
+          --se-accent: var(--link-color, #1b7a43);
+          --se-accent-hover: #156235;
+          --se-accent-contrast: #ffffff;
+          --se-accent-soft: rgba(27, 122, 67, 0.1);
+          --se-accent-glow: rgba(27, 122, 67, 0.2);
+          --se-danger: #b91c1c;
+          --se-danger-bg: #fef2f2;
+          --se-danger-border: #fca5a5;
+          --se-success: #1b7a43;
+          --se-success-bg: #eaf3ed;
+          --se-success-border: #a7d5b8;
+          --se-warning: #b45309;
+          --se-warning-bg: #fef3c7;
+          --se-warning-border: #f59e0b;
+          --se-backdrop: rgba(11, 20, 16, 0.68);
+          color: var(--se-text);
           box-sizing: border-box;
           --folder-indent: 16px;
+        }
+
+        :host-context([data-theme="dark"]) {
+          --se-bg: var(--bg-color, #0b1410);
+          --se-surface: var(--surface-color, #122019);
+          --se-surface-alt: var(--btn-bg, #16291f);
+          --se-text: var(--text-color, #c8ebd0);
+          --se-heading: var(--heading-color, #e2f8e8);
+          --se-muted: #8fb89b;
+          --se-border: var(--border-color, #1e3629);
+          --se-accent: var(--link-color, #5fe082);
+          --se-accent-hover: #7ae898;
+          --se-accent-contrast: #0b1410;
+          --se-accent-soft: rgba(95, 224, 130, 0.14);
+          --se-accent-glow: rgba(95, 224, 130, 0.22);
+          --se-danger: #f87171;
+          --se-danger-bg: rgba(185, 28, 28, 0.16);
+          --se-danger-border: rgba(248, 113, 113, 0.45);
+          --se-success: #5fe082;
+          --se-success-bg: rgba(95, 224, 130, 0.12);
+          --se-success-border: rgba(95, 224, 130, 0.38);
+          --se-warning: #fbbf24;
+          --se-warning-bg: rgba(180, 83, 9, 0.18);
+          --se-warning-border: rgba(251, 191, 36, 0.45);
+          --se-backdrop: rgba(5, 10, 8, 0.8);
         }
 
         .label-mobile {
@@ -711,6 +758,11 @@ export class SitemapEditor extends HTMLElement {
           display: inline;
         }
 
+        button:focus-visible {
+          outline: 2px solid var(--se-accent);
+          outline-offset: 2px;
+        }
+
         /* Modal Overlay Wrapper */
         .sitemap-modal-backdrop {
           position: fixed;
@@ -718,7 +770,7 @@ export class SitemapEditor extends HTMLElement {
           left: 0;
           right: 0;
           bottom: 0;
-          background: rgba(15, 23, 42, 0.65);
+          background: var(--se-backdrop);
           backdrop-filter: blur(4px);
           z-index: 10010;
           display: flex;
@@ -729,7 +781,7 @@ export class SitemapEditor extends HTMLElement {
           visibility: hidden;
           pointer-events: none;
           overscroll-behavior: contain;
-          transition: opacity 0.2s ease-in-out, visibility 0.2s ease-in-out;
+          transition: opacity 0.18s ease-in-out, visibility 0.18s ease-in-out;
         }
         .sitemap-modal-backdrop.visible {
           opacity: 1;
@@ -739,10 +791,10 @@ export class SitemapEditor extends HTMLElement {
 
         /* Container Card */
         .editor-container {
-          background: var(--bg-secondary, #ffffff);
-          border: 1px solid var(--border-color, #e2e8f0);
+          background: var(--se-surface);
+          border: 1px solid var(--se-border);
           border-radius: 12px;
-          box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+          box-shadow: 0 20px 30px -8px rgba(0, 0, 0, 0.22);
           width: 100%;
           max-width: 900px;
           max-height: 88vh;
@@ -760,12 +812,12 @@ export class SitemapEditor extends HTMLElement {
         /* Header */
         .header {
           padding: 14px 20px;
-          border-bottom: 1px solid var(--border-color, #e2e8f0);
+          border-bottom: 1px solid var(--se-border);
           display: flex;
           align-items: center;
           justify-content: space-between;
           gap: 8px;
-          background: var(--bg-primary, #f8fafc);
+          background: var(--se-bg);
           flex-shrink: 0;
         }
         .header-title {
@@ -775,7 +827,7 @@ export class SitemapEditor extends HTMLElement {
           display: flex;
           align-items: center;
           gap: 8px;
-          color: var(--text-primary, #0f172a);
+          color: var(--se-heading);
           min-width: 0;
         }
         .header-title-text {
@@ -795,7 +847,7 @@ export class SitemapEditor extends HTMLElement {
           border: none;
           font-size: 1.15rem;
           cursor: pointer;
-          color: var(--text-secondary, #64748b);
+          color: var(--se-muted);
           padding: 4px 8px;
           border-radius: 6px;
           display: inline-flex;
@@ -803,26 +855,27 @@ export class SitemapEditor extends HTMLElement {
           justify-content: center;
           min-width: 34px;
           min-height: 34px;
+          transition: background 0.15s ease, color 0.15s ease;
         }
         .info-toggle-btn {
           display: none;
           font-size: 1rem;
         }
         .info-toggle-btn.active {
-          background: #dbeafe;
-          color: #1d4ed8;
+          background: var(--se-accent-soft);
+          color: var(--se-accent);
         }
         .info-toggle-btn:hover,
         .close-btn:hover {
-          background: #e2e8f0;
-          color: #0f172a;
+          background: var(--se-surface-alt);
+          color: var(--se-heading);
         }
 
         /* Info Alert Banner */
         .info-banner {
-          background: #eff6ff;
-          border-left: 4px solid #3b82f6;
-          color: #1e40af;
+          background: var(--se-accent-soft);
+          border-bottom: 1px solid var(--se-border);
+          color: var(--se-text);
           padding: 10px 16px;
           font-size: 0.8rem;
           line-height: 1.4;
@@ -831,13 +884,48 @@ export class SitemapEditor extends HTMLElement {
           gap: 10px;
           flex-shrink: 0;
         }
+        .info-banner.warning-banner {
+          background: var(--se-warning-bg);
+          border: 1px solid var(--se-warning-border);
+          border-radius: 8px;
+          color: var(--se-warning);
+        }
+
+        .banner-error {
+          display: none;
+          flex-shrink: 0;
+          background: var(--se-danger-bg);
+          border-bottom: 1px solid var(--se-danger-border);
+          color: var(--se-danger);
+          padding: 8px 14px;
+          font-size: 0.8rem;
+          font-weight: 600;
+        }
+        .banner-status {
+          display: none;
+          flex-shrink: 0;
+          background: var(--se-success-bg);
+          border-bottom: 1px solid var(--se-success-border);
+          color: var(--se-success);
+          padding: 8px 14px;
+          font-size: 0.8rem;
+          font-weight: 600;
+        }
+        .loading-indicator {
+          display: none;
+          flex-shrink: 0;
+          padding: 16px;
+          text-align: center;
+          color: var(--se-muted);
+          font-size: 0.85rem;
+        }
 
         /* Tabs Navigation */
         .tabs-bar {
           display: flex;
           flex-wrap: wrap;
-          border-bottom: 1px solid var(--border-color, #e2e8f0);
-          background: var(--bg-secondary, #ffffff);
+          border-bottom: 1px solid var(--se-border);
+          background: var(--se-surface);
           padding: 0 16px;
           gap: 8px;
           flex-shrink: 0;
@@ -850,23 +938,25 @@ export class SitemapEditor extends HTMLElement {
           font-size: 0.85rem;
           font-weight: 600;
           cursor: pointer;
-          color: var(--text-secondary, #64748b);
+          color: var(--se-muted);
           display: flex;
           align-items: center;
           gap: 6px;
           font-family: inherit;
           white-space: nowrap;
+          transition: color 0.15s ease, border-color 0.15s ease;
         }
         .tab-btn:hover {
-          color: var(--text-primary, #0f172a);
+          color: var(--se-heading);
         }
         .tab-btn.active {
-          color: var(--accent-primary, #6366f1);
-          border-bottom-color: var(--accent-primary, #6366f1);
+          color: var(--se-accent);
+          border-bottom-color: var(--se-accent);
         }
         .badge {
-          background: #e2e8f0;
-          color: #475569;
+          background: var(--se-surface-alt);
+          color: var(--se-muted);
+          border: 1px solid var(--se-border);
           font-size: 0.7rem;
           padding: 2px 6px;
           border-radius: 10px;
@@ -885,34 +975,39 @@ export class SitemapEditor extends HTMLElement {
           display: flex;
           flex-direction: column;
           gap: 16px;
-          background: var(--bg-primary, #f8fafc);
+          background: var(--se-bg);
         }
         .content-body > * {
           flex-shrink: 0;
         }
+        .empty-state {
+          text-align: center;
+          padding: 28px;
+          color: var(--se-muted);
+        }
 
         /* Folder Group Cards */
         .folder-card {
-          background: #ffffff;
-          border: 1px solid var(--border-color, #e2e8f0);
+          background: var(--se-surface);
+          border: 1px solid var(--se-border);
           border-radius: 8px;
           overflow: hidden;
-          box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+          box-shadow: 0 1px 3px rgba(0,0,0,0.06);
           margin-left: calc(var(--depth, 0) * var(--folder-indent, 16px));
         }
         .folder-header {
-          background: #f1f5f9;
+          background: var(--se-surface-alt);
           padding: 8px 12px;
           display: flex;
           align-items: center;
           justify-content: space-between;
           gap: 8px;
-          border-bottom: 1px solid var(--border-color, #e2e8f0);
+          border-bottom: 1px solid var(--se-border);
         }
         .folder-title {
           font-size: 0.85rem;
           font-weight: 700;
-          color: #334155;
+          color: var(--se-heading);
           display: flex;
           align-items: center;
           gap: 6px;
@@ -936,19 +1031,26 @@ export class SitemapEditor extends HTMLElement {
           padding: 0;
           margin: 0;
         }
+        .item-list--card {
+          background: var(--se-surface);
+          border-radius: 8px;
+          border: 1px solid var(--se-border);
+          overflow: hidden;
+        }
         .item-row {
           display: flex;
           align-items: center;
           justify-content: space-between;
           padding: 8px 12px;
-          border-bottom: 1px solid #f1f5f9;
+          border-bottom: 1px solid var(--se-border);
           gap: 8px;
+          transition: background 0.15s ease;
         }
         .item-row:last-child {
           border-bottom: none;
         }
         .item-row:hover {
-          background: #f8fafc;
+          background: var(--se-surface-alt);
         }
         .item-meta {
           display: flex;
@@ -960,14 +1062,18 @@ export class SitemapEditor extends HTMLElement {
         .item-title {
           font-size: 0.85rem;
           font-weight: 600;
-          color: var(--text-primary, #0f172a);
+          color: var(--se-heading);
           white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;
         }
+        .item-title--draft {
+          color: var(--se-muted);
+          text-decoration: line-through;
+        }
         .item-url {
           font-size: 0.75rem;
-          color: var(--text-secondary, #64748b);
+          color: var(--se-muted);
           font-family: monospace;
           white-space: nowrap;
           overflow: hidden;
@@ -982,10 +1088,10 @@ export class SitemapEditor extends HTMLElement {
 
         /* Buttons */
         .btn-action {
-          background: #ffffff;
-          border: 1px solid #cbd5e1;
-          color: #334155;
-          border-radius: 4px;
+          background: var(--se-surface);
+          border: 1px solid var(--se-border);
+          color: var(--se-text);
+          border-radius: 6px;
           padding: 4px 8px;
           font-size: 0.75rem;
           font-weight: 600;
@@ -995,39 +1101,49 @@ export class SitemapEditor extends HTMLElement {
           align-items: center;
           justify-content: center;
           gap: 4px;
+          white-space: nowrap;
+          transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
         }
         .btn-action:hover:not(:disabled) {
-          background: #f8fafc;
-          border-color: #94a3b8;
-          color: #0f172a;
+          background: var(--se-surface-alt);
+          border-color: var(--se-accent);
+          color: var(--se-heading);
         }
         .btn-action:disabled {
           opacity: 0.4;
           cursor: not-allowed;
         }
         .btn-danger {
-          color: #dc2626;
-          border-color: #fca5a5;
+          color: var(--se-danger);
+          border-color: var(--se-danger-border);
         }
         .btn-danger:hover:not(:disabled) {
-          background: #fef2f2;
-          color: #b91c1c;
-          border-color: #ef4444;
+          background: var(--se-danger-bg);
+          color: var(--se-danger);
+          border-color: var(--se-danger);
         }
-        .btn-resuscitate {
-          color: #059669;
-          border-color: #a7f3d0;
-          background: #ecfdf5;
+        .btn-resuscitate,
+        .btn-add-unlisted {
+          color: var(--se-success);
+          border-color: var(--se-success-border);
+          background: var(--se-success-bg);
         }
-        .btn-resuscitate:hover {
-          background: #d1fae5;
-          color: #047857;
+        .btn-resuscitate:hover,
+        .btn-add-unlisted:hover {
+          background: var(--se-accent-soft);
+          border-color: var(--se-accent);
+          color: var(--se-accent);
         }
 
         /* Sequential Flow Item */
+        .sequence-note {
+          font-size: 0.8rem;
+          color: var(--se-muted);
+          margin-bottom: 4px;
+        }
         .sequence-row {
-          background: #ffffff;
-          border: 1px solid var(--border-color, #e2e8f0);
+          background: var(--se-surface);
+          border: 1px solid var(--se-border);
           border-radius: 6px;
           padding: 10px 14px;
           display: flex;
@@ -1037,8 +1153,8 @@ export class SitemapEditor extends HTMLElement {
           flex-shrink: 0;
         }
         .seq-index-badge {
-          background: var(--accent-primary, #6366f1);
-          color: #ffffff;
+          background: var(--se-accent);
+          color: var(--se-accent-contrast);
           font-size: 0.75rem;
           font-weight: 700;
           padding: 4px 8px;
@@ -1049,9 +1165,19 @@ export class SitemapEditor extends HTMLElement {
           flex: 1;
           min-width: 0;
         }
+        .seq-title {
+          font-weight: 700;
+          font-size: 0.9rem;
+          color: var(--se-heading);
+        }
+        .seq-url {
+          font-family: monospace;
+          font-size: 0.75rem;
+          color: var(--se-muted);
+        }
         .seq-rel-preview {
           font-size: 0.7rem;
-          color: #64748b;
+          color: var(--se-muted);
           margin-top: 4px;
           display: flex;
           flex-wrap: wrap;
@@ -1061,8 +1187,8 @@ export class SitemapEditor extends HTMLElement {
         /* Footer */
         .footer {
           padding: 12px 20px;
-          border-top: 1px solid var(--border-color, #e2e8f0);
-          background: var(--bg-primary, #f8fafc);
+          border-top: 1px solid var(--se-border);
+          background: var(--se-bg);
           display: flex;
           align-items: center;
           justify-content: space-between;
@@ -1071,7 +1197,7 @@ export class SitemapEditor extends HTMLElement {
         }
         .footer-source {
           font-size: 0.75rem;
-          color: #64748b;
+          color: var(--se-muted);
           white-space: nowrap;
         }
         .footer-actions {
@@ -1082,8 +1208,8 @@ export class SitemapEditor extends HTMLElement {
           justify-content: flex-end;
         }
         .btn-save {
-          background: var(--accent-primary, #6366f1);
-          color: #ffffff;
+          background: var(--se-accent);
+          color: var(--se-accent-contrast);
           border: none;
           border-radius: 6px;
           padding: 8px 16px;
@@ -1095,14 +1221,16 @@ export class SitemapEditor extends HTMLElement {
           align-items: center;
           justify-content: center;
           gap: 6px;
+          white-space: nowrap;
+          transition: background 0.15s ease;
         }
         .btn-save:hover:not(:disabled) {
-          background: #4f46e5;
+          background: var(--se-accent-hover);
         }
         .btn-secondary {
-          background: #ffffff;
-          border: 1px solid #cbd5e1;
-          color: #475569;
+          background: var(--se-surface);
+          border: 1px solid var(--se-border);
+          color: var(--se-text);
           border-radius: 6px;
           padding: 8px 14px;
           font-size: 0.85rem;
@@ -1113,9 +1241,12 @@ export class SitemapEditor extends HTMLElement {
           align-items: center;
           justify-content: center;
           gap: 6px;
+          white-space: nowrap;
+          transition: background 0.15s ease, border-color 0.15s ease;
         }
         .btn-secondary:hover:not(:disabled) {
-          background: #f1f5f9;
+          background: var(--se-surface-alt);
+          border-color: var(--se-accent);
         }
         .btn-save:disabled,
         .btn-secondary:disabled {
@@ -1153,6 +1284,11 @@ export class SitemapEditor extends HTMLElement {
             font-size: 0.95rem;
             gap: 6px;
           }
+          .info-toggle-btn,
+          .close-btn {
+            min-width: 44px;
+            min-height: 44px;
+          }
           .info-toggle-btn {
             display: inline-flex;
           }
@@ -1177,6 +1313,7 @@ export class SitemapEditor extends HTMLElement {
           }
           .tab-btn {
             padding: 8px 10px;
+            min-height: 44px;
             font-size: 0.78rem;
             gap: 4px;
             flex-shrink: 0;
@@ -1206,8 +1343,8 @@ export class SitemapEditor extends HTMLElement {
             display: none;
           }
           .btn-action {
-            min-height: 34px;
-            min-width: 38px;
+            min-height: 44px;
+            min-width: 44px;
             padding: 6px 10px;
             font-size: 0.78rem;
           }
@@ -1235,7 +1372,7 @@ export class SitemapEditor extends HTMLElement {
           .footer-actions .btn-save {
             padding: 8px 10px;
             font-size: 0.8rem;
-            min-height: 38px;
+            min-height: 44px;
             white-space: nowrap;
           }
           .footer-actions .btn-save {
@@ -1293,10 +1430,10 @@ export class SitemapEditor extends HTMLElement {
             </button>
           </div>
 
-          <div id="sitemap-error-banner" style="display:none; flex-shrink:0; background:#fef2f2; border-left:4px solid #dc2626; color:#991b1b; padding:8px 14px; font-size:0.8rem; font-weight:600;" role="alert"></div>
-          <div id="sitemap-status-banner" style="display:none; flex-shrink:0; background:#ecfdf5; border-left:4px solid #10b981; color:#065f46; padding:8px 14px; font-size:0.8rem; font-weight:600;" role="status"></div>
+          <div id="sitemap-error-banner" class="banner-error" role="alert"></div>
+          <div id="sitemap-status-banner" class="banner-status" role="status"></div>
 
-          <div id="loading-indicator" style="display:none; flex-shrink:0; padding: 16px; text-align: center; color: #64748b; font-size: 0.85rem;">
+          <div id="loading-indicator" class="loading-indicator">
             ⏳ Loading site map structure...
           </div>
 
@@ -1399,7 +1536,7 @@ export class SitemapEditor extends HTMLElement {
   _renderFolderHierarchyView(container) {
     if (this._activeEntries.length === 0) {
       container.innerHTML = `
-        <div style="text-align: center; padding: 24px; color: #64748b;">
+        <div class="empty-state">
           <p style="margin: 0 0 12px 0;">No active pages found in sitemap. You can rebuild from <code>sitemap.xml</code> or check the Unlisted Pages / Drafts tabs.</p>
           <button type="button" class="btn-secondary" id="btn-empty-reindex-xml">🔄 Reindex from sitemap.xml</button>
         </div>
@@ -1513,14 +1650,12 @@ export class SitemapEditor extends HTMLElement {
 
   _renderSequenceView(container) {
     if (this._activeEntries.length === 0) {
-      container.innerHTML = `<div style="text-align: center; padding: 24px; color: #64748b;">No active pages in sitemap.</div>`;
+      container.innerHTML = `<div class="empty-state">No active pages in sitemap.</div>`;
       return;
     }
 
     const note = document.createElement("div");
-    note.style.fontSize = "0.8rem";
-    note.style.color = "#475569";
-    note.style.marginBottom = "8px";
+    note.className = "sequence-note";
     note.textContent =
       "The order below determines the exact Prev and Next reading progression on your site. Page #1 is first, Page #2 comes next, and so on:";
     container.appendChild(note);
@@ -1542,10 +1677,10 @@ export class SitemapEditor extends HTMLElement {
       row.innerHTML = `
         <div class="seq-index-badge">#${idx + 1}</div>
         <div class="seq-info">
-          <div style="font-weight: 700; font-size: 0.9rem; color: #0f172a;">
+          <div class="seq-title">
             ${escapeHtml(entry.title || entry.loc)}
           </div>
-          <div style="font-family: monospace; font-size: 0.75rem; color: #64748b;">
+          <div class="seq-url">
             ${escapeHtml(entry.loc)}
           </div>
           <div class="seq-rel-preview">
@@ -1589,7 +1724,7 @@ export class SitemapEditor extends HTMLElement {
   _renderDraftsView(container) {
     if (this._draftEntries.length === 0) {
       container.innerHTML = `
-        <div style="text-align: center; padding: 32px; color: #64748b;">
+        <div class="empty-state">
           <p style="font-size: 1.1rem; margin: 0 0 8px 0;">✨ No draft pages in sitemap</p>
           <p style="font-size: 0.8rem; margin: 0;">When you remove a page from the active sitemap, it is preserved here as an HTML comment so you can resuscitate it anytime.</p>
         </div>
@@ -1598,10 +1733,7 @@ export class SitemapEditor extends HTMLElement {
     }
 
     const banner = document.createElement("div");
-    banner.className = "info-banner";
-    banner.style.background = "#fef3c7";
-    banner.style.borderLeftColor = "#f59e0b";
-    banner.style.color = "#92400e";
+    banner.className = "info-banner warning-banner";
     banner.innerHTML = `
       <span>⚠️</span>
       <div>
@@ -1611,17 +1743,14 @@ export class SitemapEditor extends HTMLElement {
     container.appendChild(banner);
 
     const ul = document.createElement("ul");
-    ul.className = "item-list";
-    ul.style.background = "#ffffff";
-    ul.style.borderRadius = "8px";
-    ul.style.border = "1px solid #e2e8f0";
+    ul.className = "item-list item-list--card";
 
     this._draftEntries.forEach((draft, idx) => {
       const li = document.createElement("li");
       li.className = "item-row";
       li.innerHTML = `
         <div class="item-meta">
-          <span class="item-title" style="color: #64748b; text-decoration: line-through;">
+          <span class="item-title item-title--draft">
             ${escapeHtml(draft.title || draft.loc)}
           </span>
           <span class="item-url">${escapeHtml(draft.loc)}</span>
@@ -1648,7 +1777,7 @@ export class SitemapEditor extends HTMLElement {
   _renderUnlistedView(container) {
     if (this._unlistedPages.length === 0) {
       container.innerHTML = `
-        <div style="text-align: center; padding: 32px; color: #64748b;">
+        <div class="empty-state">
           <p style="font-size: 1.1rem; margin: 0 0 8px 0;">✅ All known site pages are in the sitemap</p>
           <p style="font-size: 0.8rem; margin: 0;">No unlisted .html pages were discovered on the site.</p>
         </div>
@@ -1667,10 +1796,7 @@ export class SitemapEditor extends HTMLElement {
     container.appendChild(banner);
 
     const ul = document.createElement("ul");
-    ul.className = "item-list";
-    ul.style.background = "#ffffff";
-    ul.style.borderRadius = "8px";
-    ul.style.border = "1px solid #e2e8f0";
+    ul.className = "item-list item-list--card";
 
     this._unlistedPages.forEach((item, idx) => {
       const li = document.createElement("li");
@@ -1681,7 +1807,7 @@ export class SitemapEditor extends HTMLElement {
           <span class="item-url">${escapeHtml(item.loc)}</span>
         </div>
         <div class="item-actions">
-          <button type="button" class="btn-action" style="background:#f0fdf4; color:#15803d; border-color:#86efac;" title="Add to active sitemap">
+          <button type="button" class="btn-action btn-add-unlisted" title="Add to active sitemap">
             ➕ Add to Sitemap
           </button>
         </div>

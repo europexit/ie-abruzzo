@@ -260,7 +260,7 @@ export function injectConfigIntoSitemapHtml(htmlText, configData) {
     if (parentContainer) {
       const p = doc.createElement("p");
       p.className = "sitemap-updated";
-      p.setAttribute("style", "margin: 4px 0 20px; font-size: 0.85rem; color: var(--text-muted, #64748b);");
+      p.setAttribute("style", "margin: 4px 0 20px; font-size: 0.85rem; color: var(--text-muted, #3b5946);");
       p.innerHTML = `Last update: <time datetime="${isoLastUpdated}">${formattedDate}</time>`;
       const navEl = doc.querySelector("#sitemap-nav, .sitemap-list, nav");
       if (navEl && navEl.parentNode === parentContainer) {

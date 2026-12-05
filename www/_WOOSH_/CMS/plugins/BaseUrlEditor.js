@@ -354,23 +354,24 @@ export class BaseUrlEditor extends HTMLElement {
     this.shadowRoot.innerHTML = `
       <style>
         :host {
-          --background-main: #f1f5f9;
-          --background-alt: #ffffff;
-          --text-main: #0f172a;
-          --text-alt: #334155;
-          --text-link: #0369a1;
-          --text-h: #0f172a;
-          --text-muted: #64748b;
-          --accent: #4338ca;
-          --accent-hover: #3730a3;
-          --accent-glow: rgba(67, 56, 202, 0.25);
+          --background-main: var(--bg-color, #f4f8f5);
+          --background-alt: var(--surface-color, #ffffff);
+          --text-main: var(--text-color, #23382b);
+          --text-alt: #3b5946;
+          --text-link: var(--link-color, #1b7a43);
+          --text-h: var(--heading-color, #122218);
+          --text-muted: #3b5946;
+          --accent: var(--link-color, #1b7a43);
+          --accent-hover: #156235;
+          --accent-contrast: #ffffff;
+          --accent-glow: rgba(27, 122, 67, 0.2);
           --danger: #b91c1c;
-          --success: #065f46;
+          --success: #1b7a43;
           --warning: #b45309;
-          --border: #cbd5e1;
+          --border: var(--border-color, #cde2d3);
           --radius: 12px;
           --font-ui: 'Iosevka Custom', monospace;
-          --transition: 300ms cubic-bezier(0.4, 0, 0.2, 1);
+          --transition: 200ms cubic-bezier(0.4, 0, 0.2, 1);
 
           display: block;
           font-family: var(--font-ui);
@@ -381,20 +382,21 @@ export class BaseUrlEditor extends HTMLElement {
         }
 
         :host-context([data-theme="dark"]) {
-          --background-main: #0d1117;
-          --background-alt: #161b22;
-          --text-main: #c9d1d9;
-          --text-alt: #8b949e;
-          --text-link: #58a6ff;
-          --text-h: #f0f6fc;
-          --text-muted: #8b949e;
-          --accent: #bc85ff;
-          --accent-hover: #d2a8ff;
-          --accent-glow: rgba(188, 133, 255, 0.2);
-          --danger: #ff7675;
-          --success: #55efc4;
-          --warning: #fab1a0;
-          --border: #30363d;
+          --background-main: var(--bg-color, #0b1410);
+          --background-alt: var(--surface-color, #122019);
+          --text-main: var(--text-color, #c8ebd0);
+          --text-alt: #8fb89b;
+          --text-link: var(--link-color, #5fe082);
+          --text-h: var(--heading-color, #e2f8e8);
+          --text-muted: #8fb89b;
+          --accent: var(--link-color, #5fe082);
+          --accent-hover: #7ae898;
+          --accent-contrast: #0b1410;
+          --accent-glow: rgba(95, 224, 130, 0.22);
+          --danger: #f87171;
+          --success: #5fe082;
+          --warning: #fbbf24;
+          --border: var(--border-color, #1e3629);
         }
 
         * {
@@ -405,7 +407,7 @@ export class BaseUrlEditor extends HTMLElement {
         .woosh-overlay {
           position: fixed;
           inset: 0;
-          background: rgba(13, 17, 23, 0.8);
+          background: rgba(11, 20, 16, 0.78);
           backdrop-filter: blur(12px) saturate(180%);
           z-index: 9995;
           display: flex;
@@ -487,17 +489,17 @@ export class BaseUrlEditor extends HTMLElement {
           display: block;
         }
         .woosh-status-banner.info {
-          background: rgba(67, 56, 202, 0.12);
+          background: var(--accent-glow);
           border: 1px solid var(--accent);
           color: var(--text-main);
         }
         .woosh-status-banner.success {
-          background: rgba(85, 239, 196, 0.15);
+          background: rgba(27, 122, 67, 0.14);
           border: 1px solid var(--success);
           color: var(--success);
         }
         .woosh-status-banner.error {
-          background: rgba(255, 118, 117, 0.15);
+          background: rgba(185, 28, 28, 0.14);
           border: 1px solid var(--danger);
           color: var(--danger);
         }
@@ -540,7 +542,7 @@ export class BaseUrlEditor extends HTMLElement {
 
         .link-chip {
           color: var(--text-link);
-          background: rgba(3, 105, 161, 0.1);
+          background: var(--accent-glow);
           border: 1px dashed var(--text-link);
           padding: 3px 8px;
           border-radius: 6px;
@@ -550,7 +552,7 @@ export class BaseUrlEditor extends HTMLElement {
           text-decoration: underline;
         }
         .link-chip:hover {
-          background: rgba(3, 105, 161, 0.2);
+          background: rgba(27, 122, 67, 0.25);
         }
 
         /* Collapsible Section (matches .woosh-meta-section) */
@@ -656,14 +658,14 @@ export class BaseUrlEditor extends HTMLElement {
         }
         .woosh-btn:hover {
           background: var(--accent);
-          color: #fff;
+          color: var(--accent-contrast);
           border-color: var(--accent);
           transform: translateY(-1px);
           box-shadow: 0 4px 12px var(--accent-glow);
         }
         .woosh-btn.active, .woosh-btn.btn-primary {
           background: var(--accent);
-          color: #fff;
+          color: var(--accent-contrast);
           border-color: var(--accent);
         }
         .woosh-btn.active:hover, .woosh-btn.btn-primary:hover {
@@ -675,7 +677,7 @@ export class BaseUrlEditor extends HTMLElement {
         }
         .woosh-btn.btn-danger:hover {
           background: var(--danger);
-          color: #fff;
+          color: #ffffff;
         }
         .btn-row {
           display: flex;
@@ -745,10 +747,10 @@ export class BaseUrlEditor extends HTMLElement {
           text-transform: uppercase;
           font-weight: 700;
         }
-        .type-image { background: rgba(67, 56, 202, 0.15); color: var(--accent); }
-        .type-stylesheet { background: rgba(188, 133, 255, 0.15); color: var(--text-link); }
-        .type-script { background: rgba(251, 191, 36, 0.15); color: var(--warning); }
-        .type-link { background: rgba(85, 239, 196, 0.15); color: var(--success); }
+        .type-image { background: var(--accent-glow); color: var(--accent); }
+        .type-stylesheet { background: rgba(27, 122, 67, 0.14); color: var(--text-link); }
+        .type-script { background: rgba(180, 83, 9, 0.15); color: var(--warning); }
+        .type-link { background: rgba(27, 122, 67, 0.14); color: var(--success); }
         .item-raw { color: var(--text-muted); max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .item-resolved { color: var(--text-main); max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       </style>

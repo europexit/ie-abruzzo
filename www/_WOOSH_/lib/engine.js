@@ -142,21 +142,24 @@ export function isEditMode(storage = null) {
 }
 
 /**
- * Normalizes a CMS role string to `"admin"` or `"editor"` (defaults cleanly to `"editor"`).
+ * Normalizes a CMS role string to `"social"`, `"editor"`, or `"admin"` (defaults cleanly to `"editor"`).
  *
  * @param {unknown} rawRole
- * @returns {"editor"|"admin"}
+ * @returns {"social"|"editor"|"admin"}
  */
 export function normalizeEditRole(rawRole) {
-  return String(rawRole || "").trim().toLowerCase() === "admin" ? "admin" : "editor";
+  const val = String(rawRole || "").trim().toLowerCase();
+  if (val === "admin") return "admin";
+  if (val === "social") return "social";
+  return "editor";
 }
 
 /**
- * Reads the active CMS capability role (`"editor"` or `"admin"`) from storage.
- * Safe-by-default: returns `"editor"` unless explicitly set to `"admin"`.
+ * Reads the active CMS capability role (`"social"`, `"editor"`, or `"admin"`) from storage.
+ * Safe-by-default: returns `"editor"` unless explicitly set.
  *
  * @param {Pick<Storage, "getItem">|null} [storage=null] - Optional Storage override for tests.
- * @returns {"editor"|"admin"}
+ * @returns {"social"|"editor"|"admin"}
  */
 export function getEditRole(storage = null) {
   try {
@@ -186,11 +189,21 @@ export function isAdminMode(storage = null) {
 }
 
 /**
- * Persists the active CMS capability role (`"editor"` | `"admin"`) and broadcasts `woosh:edit-role-change`.
+ * Returns true when Social Mode (`editRole === "social"`) is active.
  *
- * @param {"editor"|"admin"} role
+ * @param {Pick<Storage, "getItem">|null} [storage=null] - Optional Storage override for tests.
+ * @returns {boolean}
+ */
+export function isSocialMode(storage = null) {
+  return getEditRole(storage) === "social";
+}
+
+/**
+ * Persists the active CMS capability role (`"social"` | `"editor"` | `"admin"`) and broadcasts `woosh:edit-role-change`.
+ *
+ * @param {"social"|"editor"|"admin"} role
  * @param {{ storage?: Pick<Storage, "setItem">|null }} [opts]
- * @returns {"editor"|"admin"}
+ * @returns {"social"|"editor"|"admin"}
  */
 export function setEditRole(role, { storage = null } = {}) {
   const normalized = normalizeEditRole(role);
@@ -205,6 +218,7 @@ export function setEditRole(role, { storage = null } = {}) {
   emitWooshEvent(WOOSH_EVENTS.EDIT_ROLE_CHANGE, {
     role: normalized,
     isAdmin: normalized === "admin",
+    isSocial: normalized === "social",
   });
   return normalized;
 }
@@ -387,7 +401,15 @@ export function ensureStructuralFallbackStyles() {
   if (document.getElementById("woosh-structural-fallback-css")) return;
   const style = document.createElement("style");
   style.id = "woosh-structural-fallback-css";
-  style.textContent = "block-editor { display: block; }\n";
+  style.textContent =
+    "block-editor { display: block; }\n" +
+    'block-editor [data-social="body"] { white-space: pre-wrap; word-break: break-word; }\n' +
+    'block-editor [data-social="hero"] { margin: 0 0 1rem 0; }\n' +
+    'block-editor [data-social="hero"] img { max-width: 100%; height: auto; display: block; border-radius: 8px; }\n' +
+    'block-editor [data-social="attachments"] { margin-top: 1.25rem; display: flex; flex-direction: column; gap: 0.75rem; }\n' +
+    'block-editor [data-social="attachments-images"] { display: flex; flex-wrap: wrap; gap: 0.75rem; }\n' +
+    'block-editor [data-social="attachments-images"] img { max-width: 100%; height: auto; display: block; border-radius: 6px; }\n' +
+    'block-editor [data-social="attachments-files"] { display: flex; flex-direction: column; gap: 0.4rem; }\n';
   document.head.appendChild(style);
 }
 

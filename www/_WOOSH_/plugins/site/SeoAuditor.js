@@ -872,16 +872,65 @@ export class SeoAuditor extends BaseHTMLElement {
     this.shadowRoot.innerHTML = `
       <style>
         :host {
+          --seo-bg: var(--bg-color, #f4f8f5);
+          --seo-surface: var(--surface-color, #ffffff);
+          --seo-surface-alt: var(--btn-bg, #eaf3ed);
+          --seo-text: var(--text-color, #23382b);
+          --seo-heading: var(--heading-color, #122218);
+          --seo-muted: #3b5946;
+          --seo-border: var(--border-color, #cde2d3);
+          --seo-accent: var(--link-color, #1b7a43);
+          --seo-accent-hover: #156235;
+          --seo-accent-contrast: #ffffff;
+          --seo-accent-soft: rgba(27, 122, 67, 0.1);
+          --seo-accent-border: #a7d5b8;
+          --seo-warn: #b45309;
+          --seo-warn-bg: #fefce8;
+          --seo-warn-border: #fde047;
+          --seo-warn-text: #713f12;
+          --seo-danger: #b91c1c;
+          --seo-danger-bg: #fef2f2;
+          --seo-danger-border: #fca5a5;
+          --seo-backdrop: rgba(11, 20, 16, 0.68);
           display: inline-block;
           font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
           font-size: 14px;
           line-height: 1.4;
           box-sizing: border-box;
-          color: #1e293b;
+          color: var(--seo-text);
+        }
+
+        :host-context([data-theme="dark"]) {
+          --seo-bg: var(--bg-color, #0b1410);
+          --seo-surface: var(--surface-color, #122019);
+          --seo-surface-alt: var(--btn-bg, #16291f);
+          --seo-text: var(--text-color, #c8ebd0);
+          --seo-heading: var(--heading-color, #e2f8e8);
+          --seo-muted: #8fb89b;
+          --seo-border: var(--border-color, #1e3629);
+          --seo-accent: var(--link-color, #5fe082);
+          --seo-accent-hover: #7ae898;
+          --seo-accent-contrast: #0b1410;
+          --seo-accent-soft: rgba(95, 224, 130, 0.14);
+          --seo-accent-border: rgba(95, 224, 130, 0.38);
+          --seo-warn: #fbbf24;
+          --seo-warn-bg: rgba(180, 83, 9, 0.18);
+          --seo-warn-border: rgba(251, 191, 36, 0.45);
+          --seo-warn-text: #fde68a;
+          --seo-danger: #f87171;
+          --seo-danger-bg: rgba(185, 28, 28, 0.16);
+          --seo-danger-border: rgba(248, 113, 113, 0.45);
+          --seo-backdrop: rgba(5, 10, 8, 0.8);
         }
 
         *, *::before, *::after {
           box-sizing: border-box;
+        }
+
+        button:focus-visible,
+        a:focus-visible {
+          outline: 2px solid var(--seo-accent);
+          outline-offset: 2px;
         }
 
         .seo-trigger-wrapper {
@@ -902,28 +951,29 @@ export class SeoAuditor extends BaseHTMLElement {
           padding: 6px 12px;
           font-size: 13px;
           font-weight: 500;
-          color: #0f172a;
-          background-color: #f1f5f9;
-          border: 1px solid #cbd5e1;
+          color: var(--seo-heading);
+          background-color: var(--seo-surface-alt);
+          border: 1px solid var(--seo-border);
           border-radius: 6px;
           cursor: pointer;
           text-decoration: none;
-          transition: background-color 0.15s ease, border-color 0.15s ease;
-          box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+          white-space: nowrap;
+          transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+          box-shadow: 0 1px 3px rgba(0,0,0,0.06);
         }
 
         .seo-trigger-btn:hover {
-          background-color: #e2e8f0;
-          border-color: #94a3b8;
-          color: #0284c7;
+          background-color: var(--seo-accent-soft);
+          border-color: var(--seo-accent);
+          color: var(--seo-accent);
         }
 
         .seo-trigger-wrapper.floating .seo-trigger-btn {
           padding: 8px 14px;
-          background-color: #ffffff;
-          border-color: #0284c7;
-          color: #0284c7;
-          box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+          background-color: var(--seo-surface);
+          border-color: var(--seo-accent);
+          color: var(--seo-accent);
+          box-shadow: 0 4px 12px rgba(0,0,0,0.18);
         }
 
         .seo-modal-overlay {
@@ -932,7 +982,7 @@ export class SeoAuditor extends BaseHTMLElement {
           left: 0;
           right: 0;
           bottom: 0;
-          background: rgba(15, 23, 42, 0.6);
+          background: var(--seo-backdrop);
           display: flex;
           align-items: center;
           justify-content: center;
@@ -941,15 +991,15 @@ export class SeoAuditor extends BaseHTMLElement {
         }
 
         .seo-panel {
-          background: #ffffff;
-          border: 1px solid #cbd5e1;
+          background: var(--seo-surface);
+          border: 1px solid var(--seo-border);
           border-radius: 8px;
           width: 100%;
           max-width: 680px;
           max-height: 88vh;
           display: flex;
           flex-direction: column;
-          box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2), 0 10px 10px -5px rgba(0, 0, 0, 0.1);
+          box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.25), 0 10px 10px -5px rgba(0, 0, 0, 0.12);
           overflow: hidden;
         }
 
@@ -958,8 +1008,8 @@ export class SeoAuditor extends BaseHTMLElement {
           align-items: center;
           justify-content: space-between;
           padding: 14px 18px;
-          background: #f8fafc;
-          border-bottom: 1px solid #e2e8f0;
+          background: var(--seo-bg);
+          border-bottom: 1px solid var(--seo-border);
         }
 
         .seo-title-group {
@@ -972,7 +1022,7 @@ export class SeoAuditor extends BaseHTMLElement {
           margin: 0;
           font-size: 16px;
           font-weight: 600;
-          color: #0f172a;
+          color: var(--seo-heading);
         }
 
         .score-badge {
@@ -984,9 +1034,9 @@ export class SeoAuditor extends BaseHTMLElement {
           font-weight: 700;
         }
 
-        .score-good { background: #dcfce7; color: #15803d; border: 1px solid #86efac; }
-        .score-fair { background: #fef9c3; color: #854d0e; border: 1px solid #fde047; }
-        .score-poor { background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; }
+        .score-good { background: var(--seo-accent-soft); color: var(--seo-accent); border: 1px solid var(--seo-accent-border); }
+        .score-fair { background: var(--seo-warn-bg); color: var(--seo-warn); border: 1px solid var(--seo-warn-border); }
+        .score-poor { background: var(--seo-danger-bg); color: var(--seo-danger); border: 1px solid var(--seo-danger-border); }
 
         .seo-header-actions {
           display: flex;
@@ -995,21 +1045,23 @@ export class SeoAuditor extends BaseHTMLElement {
         }
 
         .btn-icon {
-          background: #ffffff;
-          border: 1px solid #cbd5e1;
+          background: var(--seo-surface);
+          border: 1px solid var(--seo-border);
           border-radius: 4px;
           padding: 4px 8px;
           font-size: 12px;
           cursor: pointer;
-          color: #475569;
+          color: var(--seo-muted);
           display: inline-flex;
           align-items: center;
           gap: 4px;
+          white-space: nowrap;
         }
 
         .btn-icon:hover {
-          background: #f1f5f9;
-          color: #0f172a;
+          background: var(--seo-surface-alt);
+          border-color: var(--seo-accent);
+          color: var(--seo-heading);
         }
 
         .btn-close {
@@ -1017,14 +1069,14 @@ export class SeoAuditor extends BaseHTMLElement {
           border: none;
           font-size: 18px;
           cursor: pointer;
-          color: #64748b;
+          color: var(--seo-muted);
           padding: 2px 6px;
           border-radius: 4px;
         }
 
         .btn-close:hover {
-          background: #fee2e2;
-          color: #ef4444;
+          background: var(--seo-danger-bg);
+          color: var(--seo-danger);
         }
 
         .seo-body {
@@ -1038,11 +1090,12 @@ export class SeoAuditor extends BaseHTMLElement {
         .seo-summary-bar {
           display: flex;
           gap: 10px;
-          background: #f8fafc;
+          background: var(--seo-bg);
           padding: 10px 14px;
           border-radius: 6px;
-          border: 1px solid #e2e8f0;
+          border: 1px solid var(--seo-border);
           font-size: 13px;
+          flex-wrap: wrap;
         }
 
         .stat-item {
@@ -1052,25 +1105,36 @@ export class SeoAuditor extends BaseHTMLElement {
           font-weight: 500;
         }
 
-        .stat-passed { color: #16a34a; }
-        .stat-warn { color: #d97706; }
-        .stat-error { color: #dc2626; }
+        .stat-passed { color: var(--seo-accent); }
+        .stat-warn { color: var(--seo-warn); }
+        .stat-error { color: var(--seo-danger); }
 
         .suggestions-box {
-          border: 1px solid #fde047;
-          background: #fefce8;
+          border: 1px solid var(--seo-warn-border);
+          background: var(--seo-warn-bg);
           border-radius: 6px;
           padding: 12px 14px;
+        }
+        .suggestions-box--good {
+          border-color: var(--seo-accent-border);
+          background: var(--seo-accent-soft);
         }
 
         .suggestions-title {
           font-weight: 600;
           font-size: 13px;
-          color: #854d0e;
+          color: var(--seo-warn);
           margin-bottom: 6px;
           display: flex;
           align-items: center;
           gap: 6px;
+        }
+        .suggestions-box--good .suggestions-title {
+          color: var(--seo-accent);
+        }
+        .suggestions-good-detail {
+          font-size: 13px;
+          color: var(--seo-text);
         }
 
         .suggestions-list {
@@ -1083,11 +1147,11 @@ export class SeoAuditor extends BaseHTMLElement {
 
         .suggestions-list li {
           font-size: 13px;
-          color: #713f12;
+          color: var(--seo-warn-text);
         }
 
         .suggestions-list li.sugg-error {
-          color: #991b1b;
+          color: var(--seo-danger);
           font-weight: 500;
         }
 
@@ -1095,7 +1159,7 @@ export class SeoAuditor extends BaseHTMLElement {
           margin: 0 0 8px 0;
           font-size: 14px;
           font-weight: 600;
-          color: #334155;
+          color: var(--seo-heading);
         }
 
         .checks-list {
@@ -1110,15 +1174,15 @@ export class SeoAuditor extends BaseHTMLElement {
           gap: 10px;
           padding: 8px 12px;
           border-radius: 6px;
-          background: #ffffff;
-          border: 1px solid #e2e8f0;
+          background: var(--seo-surface);
+          border: 1px solid var(--seo-border);
           font-size: 13px;
         }
 
-        .check-card.check-pass { border-left: 4px solid #16a34a; }
-        .check-card.check-warn { border-left: 4px solid #d97706; background: #fffbeb; }
-        .check-card.check-error { border-left: 4px solid #dc2626; background: #fef2f2; }
-        .check-card.check-info { border-left: 4px solid #0284c7; }
+        .check-card.check-pass { border-left: 4px solid var(--seo-accent); }
+        .check-card.check-warn { border-left: 4px solid var(--seo-warn); background: var(--seo-warn-bg); }
+        .check-card.check-error { border-left: 4px solid var(--seo-danger); background: var(--seo-danger-bg); }
+        .check-card.check-info { border-left: 4px solid var(--seo-accent); }
 
         .check-icon {
           font-weight: 700;
@@ -1126,10 +1190,10 @@ export class SeoAuditor extends BaseHTMLElement {
           margin-top: 1px;
         }
 
-        .icon-pass { color: #16a34a; }
-        .icon-warn { color: #d97706; }
-        .icon-error { color: #dc2626; }
-        .icon-info { color: #0284c7; }
+        .icon-pass { color: var(--seo-accent); }
+        .icon-warn { color: var(--seo-warn); }
+        .icon-error { color: var(--seo-danger); }
+        .icon-info { color: var(--seo-accent); }
 
         .check-content {
           flex: 1;
@@ -1145,29 +1209,29 @@ export class SeoAuditor extends BaseHTMLElement {
         .check-cat {
           font-size: 11px;
           text-transform: uppercase;
-          color: #64748b;
+          color: var(--seo-muted);
           letter-spacing: 0.5px;
         }
 
         .check-detail {
-          color: #475569;
+          color: var(--seo-muted);
           word-break: break-word;
         }
 
         .seo-footer {
           padding: 10px 18px;
-          background: #f8fafc;
-          border-top: 1px solid #e2e8f0;
+          background: var(--seo-bg);
+          border-top: 1px solid var(--seo-border);
           display: flex;
           justify-content: space-between;
           align-items: center;
           font-size: 12px;
-          color: #64748b;
+          color: var(--seo-muted);
         }
 
         .lighthouse-box {
-          border: 1px solid #bae6fd;
-          background: #f0f9ff;
+          border: 1px solid var(--seo-accent-border);
+          background: var(--seo-accent-soft);
           border-radius: 6px;
           padding: 12px 14px;
           display: flex;
@@ -1186,7 +1250,7 @@ export class SeoAuditor extends BaseHTMLElement {
         .lighthouse-title {
           font-weight: 600;
           font-size: 13px;
-          color: #0c4a6e;
+          color: var(--seo-heading);
           display: flex;
           align-items: center;
           gap: 6px;
@@ -1197,22 +1261,22 @@ export class SeoAuditor extends BaseHTMLElement {
           font-weight: 600;
           padding: 2px 7px;
           border-radius: 4px;
-          background: #e0f2fe;
-          color: #0369a1;
-          border: 1px solid #7dd3fc;
+          background: var(--seo-surface);
+          color: var(--seo-accent);
+          border: 1px solid var(--seo-accent-border);
         }
 
         .lighthouse-desc {
           margin: 0;
           font-size: 12.5px;
-          color: #0f172a;
+          color: var(--seo-text);
           line-height: 1.45;
         }
 
         .lighthouse-note {
           margin: 0;
           font-size: 12px;
-          color: #475569;
+          color: var(--seo-muted);
           font-style: italic;
         }
 
@@ -1231,28 +1295,40 @@ export class SeoAuditor extends BaseHTMLElement {
           font-size: 12px;
           font-weight: 500;
           border-radius: 4px;
-          border: 1px solid #7dd3fc;
-          background: #ffffff;
-          color: #0369a1;
+          border: 1px solid var(--seo-accent-border);
+          background: var(--seo-surface);
+          color: var(--seo-accent);
           cursor: pointer;
           text-decoration: none;
+          white-space: nowrap;
         }
 
         .lh-btn:hover {
-          background: #e0f2fe;
-          color: #0c4a6e;
+          background: var(--seo-surface-alt);
+          border-color: var(--seo-accent);
+          color: var(--seo-heading);
         }
 
         .lh-btn-primary {
-          background: #0284c7;
-          border-color: #0284c7;
-          color: #ffffff;
+          background: var(--seo-accent);
+          border-color: var(--seo-accent);
+          color: var(--seo-accent-contrast);
         }
 
         .lh-btn-primary:hover {
-          background: #0369a1;
-          border-color: #0369a1;
-          color: #ffffff;
+          background: var(--seo-accent-hover);
+          border-color: var(--seo-accent-hover);
+          color: var(--seo-accent-contrast);
+        }
+
+        @media (max-width: 640px), (pointer: coarse) {
+          .seo-trigger-btn,
+          .btn-icon,
+          .btn-close,
+          .lh-btn {
+            min-height: 44px;
+            min-width: 44px;
+          }
         }
       </style>
 
@@ -1308,9 +1384,9 @@ export class SeoAuditor extends BaseHTMLElement {
                 </ul>
               </div>
             `
-                : `<div class="suggestions-box" style="background:#f0fdf4; border-color:#86efac;">
-                <div class="suggestions-title" style="color:#15803d;">✔ Excellent SEO Hygiene</div>
-                <div style="font-size: 13px; color: #166534;">All primary on-page SEO parameters are configured effectively.</div>
+                : `<div class="suggestions-box suggestions-box--good">
+                <div class="suggestions-title">✔ Excellent SEO Hygiene</div>
+                <div class="suggestions-good-detail">All primary on-page SEO parameters are configured effectively.</div>
               </div>`
             }
 

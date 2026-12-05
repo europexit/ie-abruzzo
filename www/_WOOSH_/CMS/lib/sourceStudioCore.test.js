@@ -5,6 +5,7 @@ import {
   normalizeEditRole,
   getEditRole,
   isAdminMode,
+  isSocialMode,
   setEditRole,
 } from "../../lib/engine.js";
 
@@ -47,26 +48,35 @@ function makeMockStorage(initial = {}) {
 
 // ── Role Separation (Editor vs Admin) ──────────────────────────────────────
 
-test("role defaults safely to 'editor' when unset or invalid", () => {
+test("role defaults safely to 'editor' when unset or invalid and supports 'social'", () => {
   assert.equal(normalizeEditRole(undefined), "editor");
   assert.equal(normalizeEditRole(""), "editor");
   assert.equal(normalizeEditRole("superadmin"), "editor");
   assert.equal(normalizeEditRole("ADMIN"), "admin");
+  assert.equal(normalizeEditRole("SOCIAL"), "social");
 
   const store = makeMockStorage();
   assert.equal(getEditRole(store), "editor");
   assert.equal(isAdminMode(store), false);
+  assert.equal(isSocialMode(store), false);
 });
 
-test("role switches cleanly between editor and admin using storage", () => {
+test("role switches cleanly between editor, social, and admin using storage", () => {
   const store = makeMockStorage();
   assert.equal(setEditRole("admin", { storage: store }), "admin");
   assert.equal(getEditRole(store), "admin");
   assert.equal(isAdminMode(store), true);
+  assert.equal(isSocialMode(store), false);
+
+  assert.equal(setEditRole("social", { storage: store }), "social");
+  assert.equal(getEditRole(store), "social");
+  assert.equal(isAdminMode(store), false);
+  assert.equal(isSocialMode(store), true);
 
   assert.equal(setEditRole("editor", { storage: store }), "editor");
   assert.equal(getEditRole(store), "editor");
   assert.equal(isAdminMode(store), false);
+  assert.equal(isSocialMode(store), false);
 });
 
 // ── Text-file Whitelist & Path Confinement ─────────────────────────────────

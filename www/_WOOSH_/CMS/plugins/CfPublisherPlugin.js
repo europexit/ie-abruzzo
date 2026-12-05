@@ -211,8 +211,8 @@ export class CfPublisherPlugin extends HTMLElement {
       </div>
 
       <!-- CLEAR PENDING CONFIRMATION MODAL -->
-      <div id="woosh-clear-pending-overlay" hidden style="position:fixed;inset:0;background:rgba(15,23,42,0.55);display:none;align-items:center;justify-content:center;z-index:10060;padding:16px;">
-        <div style="background:var(--background-alt,#fff);color:var(--text-main,#0f172a);border:1px solid var(--border,#cbd5e1);border-radius:14px;padding:20px;width:min(420px,92vw);box-shadow:var(--shadow);">
+      <div id="woosh-clear-pending-overlay" hidden style="position:fixed;inset:0;background:rgba(11,20,16,0.72);display:none;align-items:center;justify-content:center;z-index:10060;padding:16px;">
+        <div style="background:var(--background-alt,#fff);color:var(--text-main,#23382b);border:1px solid var(--border,#cde2d3);border-radius:14px;padding:20px;width:min(420px,92vw);box-shadow:var(--shadow);">
           <h3 style="margin:0 0 10px 0;font-size:1.05rem;">Clear Pending Checklist?</h3>
           <p style="margin:0 0 16px 0;font-size:0.88rem;line-height:1.45;">Clear all tracked pending edits from the publication checklist?</p>
           <div style="display:flex;gap:10px;justify-content:flex-end;">

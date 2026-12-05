@@ -16,8 +16,23 @@
 import { createNSStore } from '../../lib/nsstore.js';
 import { markdownToHtml, htmlToMarkdown } from '../lib/markdown.js';
 import { escapeHtml } from '../../lib/utils.js';
-import { emitWooshEvent, onWooshEvent, registerWooshPlugin, WOOSH_EVENTS } from '../../lib/engine.js';
+import {
+    emitWooshEvent,
+    onWooshEvent,
+    registerWooshPlugin,
+    WOOSH_EVENTS,
+    isSocialMode,
+} from '../../lib/engine.js';
 import { detectActiveAssetTargets, getDefaultAssetDir } from '../lib/assetUploaderCore.js';
+import { loadSiteConfig } from '../../lib/siteConfigStore.js';
+import { readPageMeta, applyPageMeta } from '../lib/syncMetadata.js';
+import {
+    parseSocialPostHtml,
+    buildSocialPostHtml,
+    deriveSocialMetaDefaults,
+    isSocialImageAsset,
+    deriveFileLabel,
+} from '../lib/socialPostCore.js';
 
 const undoStore = createNSStore({ storage: localStorage, namespace: 'woosh-undo' });
 const versionStore = createNSStore({ storage: localStorage, namespace: 'woosh-versions' });
@@ -48,6 +63,25 @@ export class BlockEditor extends HTMLElement {
                 this.positionEditor(this.activeElement);
             }
         };
+
+        // Social Mode Composer State
+        this._socialModel = {
+            topImage: null,
+            bodyText: '',
+            bottomImages: [],
+            bottomFiles: [],
+        };
+        this._socialMetaEdited = {
+            title: false,
+            desc: false,
+            authorName: false,
+            date: false,
+        };
+        this._socialSiteConfig = null;
+        this._socialSyncingDom = false;
+        this._socialSnapshotTimer = null;
+        this._socialPendingUploadRequest = null;
+        this._socialUploadHasTargets = false;
 
         // Undo/Redo & Versioning
         this.undoStack = [];
@@ -86,12 +120,33 @@ export class BlockEditor extends HTMLElement {
         }
     }
 
+    _isSocialEditActive() {
+        return Boolean(this._editable && isSocialMode());
+    }
+
     _setEditableState(isEditable) {
+        const wasSocialActive = Boolean(this.socialPanel && !this.socialPanel.hidden);
         this._editable = Boolean(isEditable);
+        const socialActive = this._isSocialEditActive();
+
         if (this._editable) {
-            this.injectGlobalStyles();
             this.injectEditStyles();
+            if (socialActive) {
+                this.removeGlobalStyles();
+                if (this.container && this.container.style.display !== 'none') {
+                    this.hideTextarea();
+                }
+                this._enterSocialEditMode();
+            } else {
+                this._exitSocialEditMode(false);
+                this.injectGlobalStyles();
+            }
         } else {
+            if (wasSocialActive) {
+                this._exitSocialEditMode(true);
+            } else {
+                this._exitSocialEditMode(false);
+            }
             this.removeGlobalStyles();
             this.removeEditStyles();
             if (this.container && this.container.style.display !== 'none') {
@@ -106,7 +161,7 @@ export class BlockEditor extends HTMLElement {
             this.classList.remove('has-entered-element');
         }
         if (this.addBlockBtn) {
-            this.addBlockBtn.style.display = this._editable ? 'flex' : 'none';
+            this.addBlockBtn.style.display = this._editable && !socialActive ? 'flex' : 'none';
         }
     }
 
@@ -153,6 +208,7 @@ export class BlockEditor extends HTMLElement {
     }
 
     undo() {
+        this._flushSocialSnapshot();
         if (this.undoStack.length <= 1) return; // Keep at least one (current)
 
         const current = this.undoStack.pop();
@@ -165,6 +221,7 @@ export class BlockEditor extends HTMLElement {
     }
 
     redo() {
+        this._flushSocialSnapshot();
         if (this.redoStack.length === 0) return;
 
         const next = this.redoStack.pop();
@@ -209,7 +266,7 @@ export class BlockEditor extends HTMLElement {
         const versions = [...this.getVersions()];
         this.modalTitle.textContent = 'Version History';
         this.modalFields.innerHTML = versions.length === 0
-            ? '<p style="color: #64748b; text-align: center; padding: 2rem;">No versions saved yet.</p>'
+            ? '<p style="color: var(--be-muted, #3b5946); text-align: center; padding: 2rem;">No versions saved yet.</p>'
             : `<div style="max-height: 400px; overflow-y: auto;">
                 ${versions.reverse().map((v, i) => `
                     <div class="version-list-item">
@@ -268,9 +325,12 @@ export class BlockEditor extends HTMLElement {
 
     set value(v) {
         this.editRoot = this;
-        // Keep non-slotted shadow elements safe by modifyingLight DOM explicitly
+        // Keep non-slotted shadow elements safe by modifying Light DOM explicitly
         this.innerHTML = v || '';
         this.pushSnapshot();
+        if (!this._socialSyncingDom && this._isSocialEditActive()) {
+            this._hydrateSocialPanelFromDom();
+        }
     }
 
     connectedCallback() {
@@ -279,13 +339,18 @@ export class BlockEditor extends HTMLElement {
         window.removeEventListener('resize', this._onWindowResize);
         window.addEventListener('resize', this._onWindowResize);
         // Only show initial textarea and inject edit styles if editable
+        const socialActive = this._isSocialEditActive();
         if (this._editable) {
             this.injectEditStyles();
-            this.ensureInitialTextarea();
-            this.injectGlobalStyles();
+            if (socialActive) {
+                this._enterSocialEditMode();
+            } else {
+                this.ensureInitialTextarea();
+                this.injectGlobalStyles();
+            }
         }
         if (this.addBlockBtn) {
-            this.addBlockBtn.style.display = this._editable ? 'flex' : 'none';
+            this.addBlockBtn.style.display = this._editable && !socialActive ? 'flex' : 'none';
         }
         this._unsubEditMode?.();
         this._unsubEditMode = onWooshEvent(WOOSH_EVENTS.EDIT_MODE_CHANGE, (e) => {
@@ -295,6 +360,40 @@ export class BlockEditor extends HTMLElement {
                 }
             }
         });
+        this._unsubEditRole?.();
+        this._unsubEditRole = onWooshEvent(WOOSH_EVENTS.EDIT_ROLE_CHANGE, () => {
+            this._setEditableState(this._editable);
+            if (this._editable && !this._isSocialEditActive()) {
+                this.ensureInitialTextarea();
+            }
+        });
+        this._unsubAfterImport?.();
+        this._unsubAfterImport = onWooshEvent(WOOSH_EVENTS.AFTER_IMPORT, () => {
+            if (isSocialMode()) {
+                this._socialMetaEdited = {
+                    title: false,
+                    desc: false,
+                    authorName: false,
+                    date: false,
+                };
+            }
+            if (this._isSocialEditActive()) {
+                this._hydrateSocialPanelFromDom({ forceMetaAutofill: true });
+            }
+        });
+        this._unsubBeforeSave?.();
+        this._unsubBeforeSave = onWooshEvent(WOOSH_EVENTS.BEFORE_SAVE, () => {
+            if (this._isSocialEditActive()) {
+                this._flushSocialSnapshot();
+                this._syncSocialToLightDom({ emitDirty: false });
+                this._applySocialHeadMeta();
+            }
+        });
+        this._unsubAssetUploaded?.();
+        this._unsubAssetUploaded = onWooshEvent(WOOSH_EVENTS.ASSET_UPLOADED, (e) => {
+            this._handleSocialAssetUploaded(e.detail || {});
+        });
+
         this._unsubInputDirty?.();
         const notifyDirty = () => {
             emitWooshEvent(WOOSH_EVENTS.CONTENT_DIRTY, { source: 'block-editor' });
@@ -344,16 +443,16 @@ export class BlockEditor extends HTMLElement {
                 pointer-events: auto !important;
                 position: relative;
                 z-index: 5;
-                box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.4), 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+                box-shadow: 0 0 0 2px rgba(27, 122, 67, 0.35), 0 10px 15px -3px rgba(0, 0, 0, 0.12);
                 border-radius: 0.5rem;
             }
 
             /* Active element highlight: non-destructive outline while copy is being edited in Shadow DOM */
             .woosh-editing-target {
-                outline: 2px solid #6366f1 !important;
+                outline: 2px solid var(--link-color, #1b7a43) !important;
                 outline-offset: 3px !important;
                 border-radius: 4px !important;
-                box-shadow: 0 0 0 5px rgba(99, 102, 241, 0.15) !important;
+                box-shadow: 0 0 0 5px rgba(27, 122, 67, 0.18) !important;
                 position: relative !important;
                 z-index: 2 !important;
                 transition: outline 0.15s ease, box-shadow 0.15s ease !important;
@@ -397,7 +496,15 @@ export class BlockEditor extends HTMLElement {
             window.removeEventListener('focus', this._onUploadRefresh);
             window.removeEventListener('storage', this._onUploadRefresh);
         }
+        if (this._socialSnapshotTimer) {
+            clearTimeout(this._socialSnapshotTimer);
+            this._socialSnapshotTimer = null;
+        }
         this._unsubEditMode?.();
+        this._unsubEditRole?.();
+        this._unsubAfterImport?.();
+        this._unsubBeforeSave?.();
+        this._unsubAssetUploaded?.();
         this._unsubInputDirty?.();
         this._unsubUploadKeypair?.();
         this._unsubUploadCmsReady?.();
@@ -407,6 +514,44 @@ export class BlockEditor extends HTMLElement {
 
     getEditStylesCss() {
         return `
+            :host {
+                --be-bg: var(--bg-color, #f4f8f5);
+                --be-surface: var(--surface-color, #ffffff);
+                --be-surface-alt: var(--btn-bg, #eaf3ed);
+                --be-border: var(--border-color, #cde2d3);
+                --be-border-soft: #dcebe0;
+                --be-text: var(--text-color, #23382b);
+                --be-heading: var(--heading-color, #122218);
+                --be-muted: #3b5946;
+                --be-accent: var(--link-color, #1b7a43);
+                --be-accent-hover: #156235;
+                --be-accent-contrast: #ffffff;
+                --be-accent-soft: rgba(27, 122, 67, 0.1);
+                --be-accent-glow: rgba(27, 122, 67, 0.2);
+                --be-danger: #b91c1c;
+                --be-danger-bg: #fef2f2;
+                --be-danger-border: #fca5a5;
+                --be-backdrop: rgba(11, 20, 16, 0.68);
+            }
+            :host-context([data-theme="dark"]) {
+                --be-bg: var(--bg-color, #0b1410);
+                --be-surface: var(--surface-color, #122019);
+                --be-surface-alt: var(--btn-bg, #16291f);
+                --be-border: var(--border-color, #1e3629);
+                --be-border-soft: #1a3024;
+                --be-text: var(--text-color, #c8ebd0);
+                --be-heading: var(--heading-color, #e2f8e8);
+                --be-muted: #8fb89b;
+                --be-accent: var(--link-color, #5fe082);
+                --be-accent-hover: #7ae898;
+                --be-accent-contrast: #0b1410;
+                --be-accent-soft: rgba(95, 224, 130, 0.14);
+                --be-accent-glow: rgba(95, 224, 130, 0.22);
+                --be-danger: #f87171;
+                --be-danger-bg: rgba(185, 28, 28, 0.16);
+                --be-danger-border: rgba(248, 113, 113, 0.45);
+                --be-backdrop: rgba(5, 10, 8, 0.78);
+            }
             :host([editable]) {
                 position: relative;
             }
@@ -416,14 +561,14 @@ export class BlockEditor extends HTMLElement {
                 transition: background-color 0.2s, box-shadow 0.2s;
             }
             :host([editable]) ::slotted(*:not(style):hover) {
-                background-color: rgba(99, 102, 241, 0.05);
-                box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.1);
+                background-color: var(--be-accent-soft);
+                box-shadow: 0 0 0 2px var(--be-accent-glow);
             }
             :host([editable]) ::slotted(.woosh-editing-target) {
-                outline: 2px solid #6366f1;
+                outline: 2px solid var(--be-accent);
                 outline-offset: 3px;
                 border-radius: 4px;
-                box-shadow: 0 0 0 5px rgba(99, 102, 241, 0.15);
+                box-shadow: 0 0 0 5px var(--be-accent-glow);
                 position: relative;
                 z-index: 2;
             }
@@ -437,14 +582,14 @@ export class BlockEditor extends HTMLElement {
                 right: 0;
                 width: 100%;
                 box-sizing: border-box;
-                background: #ffffff;
+                background: var(--be-surface);
                 padding: 1.5rem;
                 border-radius: 1rem;
-                border: 1px solid #cbd5e1;
-                box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.12), 0 8px 10px -6px rgba(0, 0, 0, 0.08);
+                border: 1px solid var(--be-border);
+                box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.18), 0 8px 10px -6px rgba(0, 0, 0, 0.12);
                 isolation: isolate;
                 font-family: 'Iosevka Custom', monospace;
-                color: #334155;
+                color: var(--be-text);
                 line-height: 1.5;
                 text-align: left;
                 --glow: none;
@@ -467,11 +612,11 @@ export class BlockEditor extends HTMLElement {
                 justify-content: space-between;
                 align-items: center;
                 padding: 1rem;
-                border-bottom: 1px solid #e2e8f0;
+                border-bottom: 1px solid var(--be-border-soft);
                 transition: background 0.2s;
             }
             .version-list-item:hover {
-                background: #f8fafc;
+                background: var(--be-surface-alt);
             }
             .version-info {
                 display: flex;
@@ -480,11 +625,11 @@ export class BlockEditor extends HTMLElement {
             }
             .version-label {
                 font-weight: 700;
-                color: #1e293b;
+                color: var(--be-heading);
             }
             .version-date {
                 font-size: 0.75rem;
-                color: #64748b;
+                color: var(--be-muted);
             }
             .attr-row {
                 display: flex;
@@ -495,17 +640,17 @@ export class BlockEditor extends HTMLElement {
             .attr-row input {
                 flex: 1;
                 padding: 0.5rem;
-                border: 1px solid #e2e8f0;
+                border: 1px solid var(--be-border);
                 border-radius: 0.4rem;
                 font-size: 0.875rem;
                 font-family: 'Iosevka Custom', monospace;
-                color: #334155;
-                background: white;
+                color: var(--be-text);
+                background: var(--be-bg);
                 text-shadow: none;
             }
             .editor-ui {
-                background: #f8fafc;
-                border: 1px solid #e2e8f0;
+                background: var(--be-bg);
+                border: 1px solid var(--be-border);
                 padding: 1rem;
                 display: flex;
                 flex-direction: column;
@@ -520,9 +665,9 @@ export class BlockEditor extends HTMLElement {
                 flex-wrap: wrap;
                 gap: 0.35rem;
                 padding-bottom: 0.65rem;
-                border-bottom: 1px solid #e2e8f0;
+                border-bottom: 1px solid var(--be-border);
                 font-size: 0.8125rem;
-                color: #64748b;
+                color: var(--be-muted);
                 line-height: 1.4;
                 text-shadow: none;
             }
@@ -531,7 +676,7 @@ export class BlockEditor extends HTMLElement {
                 text-transform: uppercase;
                 letter-spacing: 0.05em;
                 font-size: 0.7rem;
-                color: #94a3b8;
+                color: var(--be-muted);
                 margin-right: 0.25rem;
                 user-select: none;
                 text-shadow: none;
@@ -543,13 +688,13 @@ export class BlockEditor extends HTMLElement {
                 gap: 0.3rem;
             }
             .crumb-btn {
-                background: white;
-                border: 1px solid #cbd5e1;
+                background: var(--be-surface);
+                border: 1px solid var(--be-border);
                 border-radius: 0.4rem;
                 padding: 0.25rem 0.55rem;
                 font-size: 0.8125rem;
                 font-weight: 600;
-                color: #334155;
+                color: var(--be-text);
                 cursor: pointer;
                 min-height: auto;
                 min-width: auto;
@@ -563,23 +708,23 @@ export class BlockEditor extends HTMLElement {
                 text-decoration: none;
             }
             .crumb-btn:hover {
-                background: #eef2ff;
-                border-color: #6366f1;
-                color: #4f46e5;
+                background: var(--be-accent-soft);
+                border-color: var(--be-accent);
+                color: var(--be-accent);
                 transform: translateY(-1px);
-                box-shadow: 0 2px 4px rgba(99, 102, 241, 0.15);
+                box-shadow: 0 2px 4px var(--be-accent-glow);
             }
             .crumb-separator {
-                color: #94a3b8;
+                color: var(--be-muted);
                 font-weight: 600;
                 user-select: none;
                 margin: 0 0.1rem;
                 text-shadow: none;
             }
             .crumb-current {
-                background: #e0e7ff;
-                border: 1px solid #c7d2fe;
-                color: #3730a3;
+                background: var(--be-accent-soft);
+                border: 1px solid var(--be-accent);
+                color: var(--be-accent);
                 border-radius: 0.4rem;
                 padding: 0.25rem 0.55rem;
                 font-size: 0.8125rem;
@@ -599,7 +744,7 @@ export class BlockEditor extends HTMLElement {
             .ui-group {
                 display: flex;
                 gap: 0.5rem;
-                border-right: 2px solid #f1f5f9;
+                border-right: 2px solid var(--be-border-soft);
                 padding-right: 1rem;
                 margin-right: 0.5rem;
                 align-items: center;
@@ -607,7 +752,7 @@ export class BlockEditor extends HTMLElement {
             .ui-label {
                 font-size: 0.8125rem;
                 font-weight: 700;
-                color: #475569;
+                color: var(--be-muted);
                 white-space: nowrap;
                 user-select: none;
                 margin-right: 0.25rem;
@@ -619,12 +764,12 @@ export class BlockEditor extends HTMLElement {
             #tag-selector {
                 width: 100px;
                 padding: 0.5rem 0.6rem;
-                border: 1px solid #cbd5e1;
+                border: 1px solid var(--be-border);
                 border-radius: 0.5rem;
                 font-size: 0.875rem;
                 font-weight: 600;
-                color: #334155;
-                background: white;
+                color: var(--be-text);
+                background: var(--be-surface);
                 box-sizing: border-box;
                 font-family: 'Iosevka Custom', monospace;
                 text-shadow: none;
@@ -632,25 +777,25 @@ export class BlockEditor extends HTMLElement {
             }
             #tag-selector:focus {
                 outline: none;
-                border-color: #6366f1;
-                box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+                border-color: var(--be-accent);
+                box-shadow: 0 0 0 3px var(--be-accent-glow);
             }
             #tag-selector:disabled {
-                background: #f1f5f9;
-                color: #64748b;
+                background: var(--be-surface-alt);
+                color: var(--be-muted);
                 cursor: not-allowed;
-                border-color: #e2e8f0;
+                border-color: var(--be-border-soft);
             }
             #children-selector {
                 max-width: 280px;
                 min-width: 150px;
                 padding: 0.5rem 2rem 0.5rem 0.65rem;
-                border: 1px solid #cbd5e1;
+                border: 1px solid var(--be-border);
                 border-radius: 0.5rem;
                 font-size: 0.875rem;
                 font-weight: 600;
-                color: #334155;
-                background-color: white;
+                color: var(--be-text);
+                background-color: var(--be-surface);
                 cursor: pointer;
                 text-overflow: ellipsis;
                 white-space: nowrap;
@@ -662,27 +807,27 @@ export class BlockEditor extends HTMLElement {
             }
             #children-selector:focus {
                 outline: none;
-                border-color: #6366f1;
-                box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+                border-color: var(--be-accent);
+                box-shadow: 0 0 0 3px var(--be-accent-glow);
             }
             #children-selector option {
                 font-family: 'Iosevka Custom', monospace;
-                color: #334155;
-                background: white;
+                color: var(--be-text);
+                background: var(--be-surface);
                 text-shadow: none;
             }
             .textarea-container button,
             .textarea-container select {
                 padding: 0.75rem 1.25rem;
-                border: 1px solid #cbd5e1;
-                background: white;
+                border: 1px solid var(--be-border);
+                background: var(--be-surface);
                 border-radius: 0.75rem;
                 cursor: pointer;
                 font-size: 0.9375rem;
                 font-weight: 600;
                 font-family: 'Iosevka Custom', monospace;
-                transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-                color: #334155;
+                transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+                color: var(--be-text);
                 display: flex;
                 align-items: center;
                 justify-content: center;
@@ -704,91 +849,94 @@ export class BlockEditor extends HTMLElement {
                 letter-spacing: normal;
             }
             .textarea-container button:hover {
-                background: #f1f5f9;
-                border-color: #cbd5e1;
+                background: var(--be-surface-alt);
+                border-color: var(--be-accent);
                 transform: translateY(-1px);
-                color: #1e293b;
+                color: var(--be-heading);
             }
             .textarea-container button:disabled {
                 opacity: 0.48;
                 cursor: not-allowed;
-                background: #f8fafc;
-                color: #94a3b8;
-                border-color: #e2e8f0;
+                background: var(--be-bg);
+                color: var(--be-muted);
+                border-color: var(--be-border-soft);
                 transform: none;
             }
             .textarea-container button:disabled:hover {
-                background: #f8fafc;
-                color: #94a3b8;
-                border-color: #e2e8f0;
+                background: var(--be-bg);
+                color: var(--be-muted);
+                border-color: var(--be-border-soft);
                 transform: none;
             }
             .textarea-container button.btn-danger {
-                color: #dc2626;
-                border-color: #fecaca;
+                color: var(--be-danger);
+                border-color: var(--be-danger-border);
             }
             .textarea-container button.btn-danger:hover {
-                background: #fef2f2;
-                border-color: #f87171;
-                color: #b91c1c;
+                background: var(--be-danger-bg);
+                border-color: var(--be-danger);
+                color: var(--be-danger);
             }
             .textarea-container button.btn-secondary {
-                background: #f8fafc;
-                color: #475569;
+                background: var(--be-surface-alt);
+                color: var(--be-muted);
             }
             .textarea-container button.btn-secondary:hover {
-                background: #f1f5f9;
-                color: #1e293b;
+                background: var(--be-bg);
+                color: var(--be-heading);
             }
             .textarea-container button:active {
                 transform: translateY(0);
             }
             .textarea-container button.active {
-                background: #eef2ff;
-                border-color: #6366f1;
-                color: #4f46e5;
+                background: var(--be-accent-soft);
+                border-color: var(--be-accent);
+                color: var(--be-accent);
             }
             .textarea-container button.mode-active {
-                background: #0f172a;
-                border-color: #0f172a;
-                color: #ffffff;
+                background: var(--be-accent);
+                border-color: var(--be-accent);
+                color: var(--be-accent-contrast);
                 font-weight: 700;
             }
             .textarea-container button.mode-active:hover {
-                background: #1e293b;
-                border-color: #1e293b;
-                color: #ffffff;
+                background: var(--be-accent-hover);
+                border-color: var(--be-accent-hover);
+                color: var(--be-accent-contrast);
             }
             .textarea-container select {
                 appearance: none;
                 padding-right: 2rem;
-                background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%23475569'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E");
+                background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%233b5946'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E");
                 background-repeat: no-repeat;
                 background-position: right 0.5rem center;
                 background-size: 1rem;
+            }
+            :host-context([data-theme="dark"]) .textarea-container select {
+                background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%238fb89b'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E");
             }
             textarea {
                 width: 100%;
                 min-height: 150px;
                 padding: 1rem;
-                border: 2px solid #6366f1;
+                border: 2px solid var(--be-accent);
                 border-radius: 0.75rem;
                 font-family: 'Iosevka Custom', monospace;
                 font-size: 1rem;
                 line-height: 1.6;
                 outline: none;
                 box-sizing: border-box;
-                box-shadow: 0 4px 6px -1px rgba(99, 102, 241, 0.1);
+                box-shadow: 0 4px 6px -1px var(--be-accent-glow);
                 margin: 0;
-                color: #0f172a;
-                background: #ffffff;
+                color: var(--be-heading);
+                background: var(--be-surface);
                 text-shadow: none;
                 letter-spacing: normal;
                 text-transform: none;
             }
             .editor-hint {
                 font-size: 0.75rem;
-                color: #94a3b8;
+                color: var(--be-muted);
                 margin-top: 0.5rem;
                 font-weight: 500;
                 text-shadow: none;
@@ -807,9 +955,9 @@ export class BlockEditor extends HTMLElement {
                 margin: 1.5rem auto;
                 width: auto;
                 padding: 0.75rem 2rem;
-                background: #f8fafc;
-                border: 2px dashed #cbd5e1;
-                color: #64748b;
+                background: var(--be-bg);
+                border: 2px dashed var(--be-border);
+                color: var(--be-muted);
                 font-weight: 600;
                 font-size: 0.9375rem;
                 line-height: 1.5;
@@ -817,7 +965,7 @@ export class BlockEditor extends HTMLElement {
                 align-items: center;
                 justify-content: center;
                 gap: 0.5rem;
-                transition: all 0.2s;
+                transition: all 0.18s ease;
                 --glow: none;
                 text-shadow: none;
                 filter: none;
@@ -841,9 +989,9 @@ export class BlockEditor extends HTMLElement {
                 display: none;
             }
             .btn-add-block:hover {
-                background: #f1f5f9;
-                border-color: #6366f1;
-                color: #4f46e5;
+                background: var(--be-surface-alt);
+                border-color: var(--be-accent);
+                color: var(--be-accent);
                 transform: translateY(-2px);
             }
 
@@ -855,7 +1003,7 @@ export class BlockEditor extends HTMLElement {
                 left: 0;
                 right: 0;
                 bottom: 0;
-                background: rgba(15, 23, 42, 0.6);
+                background: var(--be-backdrop);
                 backdrop-filter: blur(8px);
                 display: flex;
                 align-items: center;
@@ -864,7 +1012,7 @@ export class BlockEditor extends HTMLElement {
                 isolation: isolate;
                 visibility: hidden;
                 opacity: 0;
-                transition: all 0.3s ease;
+                transition: all 0.2s ease;
                 --glow: none;
                 text-shadow: none;
                 filter: none;
@@ -872,15 +1020,16 @@ export class BlockEditor extends HTMLElement {
             }
             .modal-overlay.open { visibility: visible; opacity: 1; }
             .modal {
-                background: white;
+                background: var(--be-surface);
+                border: 1px solid var(--be-border);
                 padding: 2rem;
                 border-radius: 1.5rem;
                 width: 90%;
                 max-width: 480px;
-                box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.3);
+                box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35);
                 transform: scale(0.9) translateY(20px);
-                transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
-                color: #0f172a;
+                transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+                color: var(--be-text);
                 text-shadow: none;
                 --glow: none;
                 font-family: 'Iosevka Custom', monospace;
@@ -894,7 +1043,7 @@ export class BlockEditor extends HTMLElement {
                 margin-bottom: 1.5rem;
                 font-size: 1.5rem;
                 font-weight: 800;
-                color: #0f172a;
+                color: var(--be-heading);
                 letter-spacing: -0.025em;
                 text-shadow: none;
                 font-family: 'Iosevka Custom', monospace;
@@ -907,7 +1056,7 @@ export class BlockEditor extends HTMLElement {
                 font-size: 0.875rem;
                 font-weight: 600;
                 margin-bottom: 0.5rem;
-                color: #475569;
+                color: var(--be-muted);
                 text-shadow: none;
                 text-transform: none;
                 text-decoration: none;
@@ -915,21 +1064,21 @@ export class BlockEditor extends HTMLElement {
             .modal-field input {
                 width: 100%;
                 padding: 0.875rem;
-                border: 1px solid #e2e8f0;
+                border: 1px solid var(--be-border);
                 border-radius: 0.75rem;
                 box-sizing: border-box;
                 font-size: 1rem;
-                background: #f8fafc;
-                color: #0f172a;
-                transition: all 0.2s;
+                background: var(--be-bg);
+                color: var(--be-heading);
+                transition: all 0.18s;
                 text-shadow: none;
                 font-family: 'Iosevka Custom', monospace;
             }
             .modal-field input:focus {
                 outline: none;
-                border-color: #6366f1;
-                background: white;
-                box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.1);
+                border-color: var(--be-accent);
+                background: var(--be-surface);
+                box-shadow: 0 0 0 4px var(--be-accent-glow);
             }
             .modal-actions {
                 display: flex;
@@ -938,15 +1087,15 @@ export class BlockEditor extends HTMLElement {
                 margin-top: 2rem;
             }
             .modal .btn-primary {
-                background: #6366f1;
-                color: white;
+                background: var(--be-accent);
+                color: var(--be-accent-contrast);
                 border: none;
                 padding: 0.75rem 1.5rem;
                 cursor: pointer;
                 border-radius: 0.75rem;
                 font-weight: 600;
                 font-size: 0.9375rem;
-                transition: all 0.2s;
+                transition: all 0.18s;
                 text-shadow: none;
                 font-family: 'Iosevka Custom', monospace;
                 letter-spacing: normal;
@@ -954,20 +1103,20 @@ export class BlockEditor extends HTMLElement {
                 text-decoration: none;
             }
             .modal .btn-primary:hover {
-                background: #4f46e5;
+                background: var(--be-accent-hover);
                 transform: translateY(-1px);
-                box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+                box-shadow: 0 4px 12px var(--be-accent-glow);
             }
             .modal .btn-secondary {
-                background: #f1f5f9;
-                color: #475569;
-                border: 1px solid #e2e8f0;
+                background: var(--be-surface-alt);
+                color: var(--be-text);
+                border: 1px solid var(--be-border);
                 padding: 0.75rem 1.5rem;
                 cursor: pointer;
                 border-radius: 0.75rem;
                 font-weight: 600;
                 font-size: 0.9375rem;
-                transition: all 0.2s;
+                transition: all 0.18s;
                 text-shadow: none;
                 font-family: 'Iosevka Custom', monospace;
                 letter-spacing: normal;
@@ -975,8 +1124,321 @@ export class BlockEditor extends HTMLElement {
                 text-decoration: none;
             }
             .modal .btn-secondary:hover {
-                background: #e2e8f0;
-                color: #1e293b;
+                background: var(--be-bg);
+                border-color: var(--be-accent);
+                color: var(--be-heading);
+            }
+
+            /* ── Social Edit Panel (Shadow DOM) ─────────────────────────── */
+            .social-edit-panel {
+                --sp-bg: var(--surface-color, #ffffff);
+                --sp-surface: var(--bg-color, #f4f8f5);
+                --sp-border: var(--border-color, #cde2d3);
+                --sp-border-soft: #dcebe0;
+                --sp-text: var(--text-color, #23382b);
+                --sp-muted: #3b5946;
+                --sp-accent: var(--link-color, #1b7a43);
+                --sp-accent-hover: #156235;
+                --sp-accent-contrast: #ffffff;
+                --sp-accent-glow: rgba(27, 122, 67, 0.2);
+                --sp-danger: #b91c1c;
+                --sp-danger-bg: #fef2f2;
+                all: initial;
+                display: block;
+                box-sizing: border-box;
+                width: 100%;
+                max-width: 820px;
+                margin: 1rem auto;
+                padding: 1.5rem;
+                background: var(--sp-bg);
+                color: var(--sp-text);
+                border: 1px solid var(--sp-border);
+                border-radius: 16px;
+                box-shadow: 0 12px 32px rgba(11, 20, 16, 0.12);
+                font-family: 'Iosevka Custom', monospace;
+                line-height: 1.5;
+                text-align: left;
+                isolation: isolate;
+                position: relative;
+                z-index: 2500;
+            }
+            :host-context([data-theme="dark"]) .social-edit-panel {
+                --sp-bg: var(--surface-color, #122019);
+                --sp-surface: var(--bg-color, #0b1410);
+                --sp-border: var(--border-color, #1e3629);
+                --sp-border-soft: #1a3024;
+                --sp-text: var(--text-color, #c8ebd0);
+                --sp-muted: #8fb89b;
+                --sp-accent: var(--link-color, #5fe082);
+                --sp-accent-hover: #7ae898;
+                --sp-accent-contrast: #0b1410;
+                --sp-accent-glow: rgba(95, 224, 130, 0.22);
+                --sp-danger: #f87171;
+                --sp-danger-bg: rgba(185, 28, 28, 0.16);
+                box-shadow: 0 16px 36px rgba(0, 0, 0, 0.45);
+            }
+            .social-edit-panel[hidden],
+            .slot-wrapper[hidden] {
+                display: none !important;
+            }
+            .social-edit-panel *,
+            .social-edit-panel *::before,
+            .social-edit-panel *::after {
+                box-sizing: border-box;
+                font-family: 'Iosevka Custom', monospace;
+                text-shadow: none;
+            }
+            .social-panel-header {
+                display: flex;
+                align-items: flex-start;
+                justify-content: space-between;
+                gap: 1rem;
+                flex-wrap: wrap;
+                padding-bottom: 1rem;
+                margin-bottom: 1.25rem;
+                border-bottom: 1px solid var(--sp-border-soft);
+            }
+            .social-panel-title {
+                margin: 0;
+                font-size: 1.25rem;
+                font-weight: 800;
+                color: var(--sp-text);
+                letter-spacing: -0.02em;
+            }
+            .social-panel-subtitle {
+                margin: 0.25rem 0 0;
+                font-size: 0.8125rem;
+                color: var(--sp-muted);
+            }
+            .social-section {
+                background: var(--sp-surface);
+                border: 1px solid var(--sp-border-soft);
+                border-radius: 12px;
+                padding: 1rem;
+                margin-bottom: 1rem;
+            }
+            .social-section-head {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 0.75rem;
+                flex-wrap: wrap;
+                margin-bottom: 0.75rem;
+            }
+            .social-section-title {
+                margin: 0;
+                font-size: 0.875rem;
+                font-weight: 700;
+                text-transform: uppercase;
+                letter-spacing: 0.04em;
+                color: var(--sp-text);
+            }
+            .social-meta-grid {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 0.75rem;
+            }
+            .social-meta-span-2 {
+                grid-column: span 2;
+            }
+            .social-field label {
+                display: block;
+                font-size: 0.78rem;
+                font-weight: 700;
+                color: var(--sp-muted);
+                margin-bottom: 0.3rem;
+            }
+            .social-input,
+            .social-body-textarea {
+                width: 100%;
+                padding: 0.625rem 0.75rem;
+                border: 1px solid var(--sp-border);
+                border-radius: 8px;
+                background: var(--sp-bg);
+                color: var(--sp-text);
+                font-size: 0.9rem;
+                line-height: 1.5;
+                transition: border-color 150ms ease, box-shadow 150ms ease;
+            }
+            .social-body-textarea {
+                min-height: 220px;
+                resize: vertical;
+                white-space: pre-wrap;
+                line-height: 1.6;
+                font-size: 0.95rem;
+            }
+            .social-input:focus-visible,
+            .social-body-textarea:focus-visible,
+            .social-btn:focus-visible {
+                outline: 2px solid var(--sp-accent);
+                outline-offset: 2px;
+                border-color: var(--sp-accent);
+            }
+            .social-row {
+                display: flex;
+                align-items: center;
+                gap: 0.6rem;
+                flex-wrap: wrap;
+            }
+            .social-row .social-input {
+                flex: 1;
+                min-width: 180px;
+            }
+            .social-btn {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                gap: 0.4rem;
+                min-height: 40px;
+                padding: 0.5rem 0.9rem;
+                border: 1px solid var(--sp-border);
+                border-radius: 8px;
+                background: var(--sp-bg);
+                color: var(--sp-text);
+                font-size: 0.85rem;
+                font-weight: 700;
+                cursor: pointer;
+                white-space: nowrap;
+                transition: background 150ms ease, border-color 150ms ease, color 150ms ease;
+            }
+            .social-btn:hover {
+                border-color: var(--sp-accent);
+                color: var(--sp-accent);
+            }
+            .social-btn-primary {
+                background: var(--sp-accent);
+                border-color: var(--sp-accent);
+                color: var(--sp-accent-contrast);
+            }
+            .social-btn-primary:hover {
+                background: var(--sp-accent-hover);
+                border-color: var(--sp-accent-hover);
+                color: var(--sp-accent-contrast);
+            }
+            .social-btn-danger {
+                color: var(--sp-danger);
+                border-color: var(--sp-danger);
+                background: transparent;
+            }
+            .social-btn-danger:hover {
+                background: var(--sp-danger-bg);
+                color: var(--sp-danger);
+                border-color: var(--sp-danger);
+            }
+            .social-btn-sm {
+                min-height: 36px;
+                padding: 0.35rem 0.7rem;
+                font-size: 0.78rem;
+            }
+            .social-hint {
+                margin: 0.45rem 0 0;
+                font-size: 0.78rem;
+                color: var(--sp-muted);
+            }
+            .social-top-preview {
+                margin-top: 0.75rem;
+                padding: 0.75rem;
+                border: 1px solid var(--sp-border-soft);
+                border-radius: 10px;
+                background: var(--sp-bg);
+                display: grid;
+                grid-template-columns: 120px minmax(0, 1fr);
+                gap: 0.85rem;
+                align-items: center;
+            }
+            .social-top-preview[hidden] {
+                display: none !important;
+            }
+            .social-top-preview img {
+                width: 120px;
+                height: 84px;
+                object-fit: cover;
+                border-radius: 8px;
+                border: 1px solid var(--sp-border-soft);
+                display: block;
+            }
+            .social-attachments-group {
+                margin-top: 0.85rem;
+            }
+            .social-attachments-group[hidden] {
+                display: none !important;
+            }
+            .social-attachments-label {
+                font-size: 0.78rem;
+                font-weight: 700;
+                color: var(--sp-muted);
+                margin-bottom: 0.45rem;
+            }
+            .social-image-grid {
+                display: grid;
+                grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+                gap: 0.75rem;
+            }
+            .social-image-card {
+                border: 1px solid var(--sp-border-soft);
+                border-radius: 10px;
+                background: var(--sp-bg);
+                padding: 0.55rem;
+                display: flex;
+                flex-direction: column;
+                gap: 0.45rem;
+            }
+            .social-image-card img {
+                width: 100%;
+                height: 112px;
+                object-fit: cover;
+                border-radius: 6px;
+                border: 1px solid var(--sp-border-soft);
+                display: block;
+            }
+            .social-file-list {
+                display: flex;
+                flex-direction: column;
+                gap: 0.5rem;
+            }
+            .social-file-row {
+                display: flex;
+                align-items: center;
+                gap: 0.5rem;
+                flex-wrap: wrap;
+                padding: 0.5rem 0.65rem;
+                border: 1px solid var(--sp-border-soft);
+                border-radius: 8px;
+                background: var(--sp-bg);
+            }
+            .social-file-link {
+                font-size: 0.82rem;
+                font-weight: 700;
+                color: var(--sp-accent);
+                max-width: 240px;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+                text-decoration: underline;
+            }
+            .social-file-row .social-input {
+                flex: 1;
+                min-width: 140px;
+                padding: 0.4rem 0.6rem;
+                font-size: 0.82rem;
+            }
+            @media (max-width: 640px) {
+                .social-edit-panel {
+                    padding: 1rem;
+                }
+                .social-meta-grid {
+                    grid-template-columns: 1fr;
+                }
+                .social-meta-span-2 {
+                    grid-column: span 1;
+                }
+                .social-top-preview {
+                    grid-template-columns: 1fr;
+                }
+                .social-top-preview img {
+                    width: 100%;
+                    height: 150px;
+                }
             }
         `;
     }
@@ -1007,10 +1469,101 @@ export class BlockEditor extends HTMLElement {
                 }
                 .textarea-container,
                 .btn-add-block,
-                .modal-overlay {
+                .modal-overlay,
+                .social-edit-panel[hidden],
+                .slot-wrapper[hidden] {
                     display: none;
                 }
             </style>
+
+            <section class="social-edit-panel" id="social-edit-panel" data-woosh-artifact="true" aria-label="Social Post Composer" hidden>
+                <div class="social-panel-header">
+                    <div>
+                        <h2 class="social-panel-title">Social Post</h2>
+                        <p class="social-panel-subtitle">Single &lt;pre&gt; post · metadata syncs into &lt;head&gt; automatically</p>
+                    </div>
+                    <button type="button" class="social-btn" id="social-done-btn">Done Editing</button>
+                </div>
+
+                <div class="social-section">
+                    <div class="social-section-head">
+                        <h3 class="social-section-title">Basic Metadata (&lt;head&gt;)</h3>
+                        <button type="button" class="social-btn social-btn-sm" id="social-meta-reset-btn">Auto-fill from post</button>
+                    </div>
+                    <div class="social-meta-grid">
+                        <div class="social-field social-meta-span-2">
+                            <label for="social-meta-title">Title</label>
+                            <input type="text" id="social-meta-title" class="social-input" placeholder="Auto-filled from first line of post...">
+                        </div>
+                        <div class="social-field social-meta-span-2">
+                            <label for="social-meta-desc">Description</label>
+                            <input type="text" id="social-meta-desc" class="social-input" placeholder="Auto-filled from post content...">
+                        </div>
+                        <div class="social-field">
+                            <label for="social-meta-author">Author</label>
+                            <input type="text" id="social-meta-author" class="social-input" placeholder="Auto-filled from site configuration...">
+                        </div>
+                        <div class="social-field">
+                            <label for="social-meta-date">Date</label>
+                            <input type="date" id="social-meta-date" class="social-input">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="social-section">
+                    <div class="social-section-head">
+                        <h3 class="social-section-title">Top Image (Max 1)</h3>
+                        <button type="button" class="social-btn social-btn-primary social-btn-sm" id="social-top-upload-btn">Upload Image</button>
+                    </div>
+                    <div class="social-row">
+                        <input type="text" id="social-top-url-input" class="social-input" placeholder="Image URL or /path/to/image.jpg" aria-label="Top image URL">
+                        <button type="button" class="social-btn social-btn-sm" id="social-top-set-btn">Set</button>
+                    </div>
+                    <p class="social-hint" id="social-upload-hint" hidden>No upload targets active. Connect a Master Directory, Git Worker, or Cloudflare Worker in CMS Config to upload files, or paste a URL above.</p>
+                    <div class="social-top-preview" id="social-top-preview" hidden>
+                        <img id="social-top-preview-img" src="" alt="">
+                        <div style="display:flex;flex-direction:column;gap:0.5rem;">
+                            <div class="social-field">
+                                <label for="social-top-alt-input">Alt text</label>
+                                <input type="text" id="social-top-alt-input" class="social-input" placeholder="Describe this image...">
+                            </div>
+                            <div class="social-row">
+                                <button type="button" class="social-btn social-btn-danger social-btn-sm" id="social-top-remove-btn">Remove Top Image</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="social-section">
+                    <div class="social-section-head">
+                        <h3 class="social-section-title">Post Content (&lt;pre&gt;)</h3>
+                    </div>
+                    <textarea id="social-body-textarea" class="social-body-textarea" rows="10" placeholder="Write your post... Press Enter for a new line."></textarea>
+                    <p class="social-hint">Press Enter for a line break (CR). Metadata auto-fills as you type.</p>
+                </div>
+
+                <div class="social-section" style="margin-bottom:0;">
+                    <div class="social-section-head">
+                        <h3 class="social-section-title">Bottom Attachments</h3>
+                        <button type="button" class="social-btn social-btn-primary social-btn-sm" id="social-attach-upload-btn">Upload &amp; Attach</button>
+                    </div>
+                    <div class="social-row">
+                        <input type="text" id="social-attach-url-input" class="social-input" placeholder="Attachment URL (images show inline, files link)" aria-label="Attachment URL">
+                        <input type="text" id="social-attach-label-input" class="social-input" placeholder="Optional alt / link label" aria-label="Attachment label">
+                        <button type="button" class="social-btn social-btn-sm" id="social-attach-add-btn">Attach</button>
+                    </div>
+
+                    <div class="social-attachments-group" id="social-bottom-images-group" hidden>
+                        <div class="social-attachments-label">Inline Images</div>
+                        <div class="social-image-grid" id="social-bottom-images-list"></div>
+                    </div>
+
+                    <div class="social-attachments-group" id="social-bottom-files-group" hidden>
+                        <div class="social-attachments-label">Linked Files</div>
+                        <div class="social-file-list" id="social-bottom-files-list"></div>
+                    </div>
+                </div>
+            </section>
 
             <div class="textarea-container" id="textarea-container" data-woosh-artifact="true">
                 <div class="editor-ui" id="editor-toolbar">
@@ -1063,7 +1616,7 @@ export class BlockEditor extends HTMLElement {
                 <div class="editor-hint" id="editor-hint">Press ENTER to commit block | SHIFT+ENTER for new line</div>
             </div>
 
-            <slot></slot>
+            <div class="slot-wrapper" id="slot-wrapper"><slot></slot></div>
             <button type="button" id="btn-add-block-bottom" class="btn-add-block">+ Add New Block</button>
 
             <div class="modal-overlay" id="modal-overlay" data-woosh-artifact="true">
@@ -1095,6 +1648,32 @@ export class BlockEditor extends HTMLElement {
         this.btnFormEditor = this.shadowRoot.getElementById('btn-form-editor');
         this.btnUploadAsset = this.shadowRoot.getElementById('btn-upload-asset');
         this.editorHint = this.shadowRoot.getElementById('editor-hint');
+
+        this.slotWrapper = this.shadowRoot.getElementById('slot-wrapper');
+        this.socialPanel = this.shadowRoot.getElementById('social-edit-panel');
+        this.socialDoneBtn = this.shadowRoot.getElementById('social-done-btn');
+        this.socialMetaTitle = this.shadowRoot.getElementById('social-meta-title');
+        this.socialMetaDesc = this.shadowRoot.getElementById('social-meta-desc');
+        this.socialMetaAuthor = this.shadowRoot.getElementById('social-meta-author');
+        this.socialMetaDate = this.shadowRoot.getElementById('social-meta-date');
+        this.socialMetaResetBtn = this.shadowRoot.getElementById('social-meta-reset-btn');
+        this.socialTopUploadBtn = this.shadowRoot.getElementById('social-top-upload-btn');
+        this.socialTopUrlInput = this.shadowRoot.getElementById('social-top-url-input');
+        this.socialTopSetBtn = this.shadowRoot.getElementById('social-top-set-btn');
+        this.socialTopPreview = this.shadowRoot.getElementById('social-top-preview');
+        this.socialTopPreviewImg = this.shadowRoot.getElementById('social-top-preview-img');
+        this.socialTopAltInput = this.shadowRoot.getElementById('social-top-alt-input');
+        this.socialTopRemoveBtn = this.shadowRoot.getElementById('social-top-remove-btn');
+        this.socialUploadHint = this.shadowRoot.getElementById('social-upload-hint');
+        this.socialBodyTextarea = this.shadowRoot.getElementById('social-body-textarea');
+        this.socialAttachUploadBtn = this.shadowRoot.getElementById('social-attach-upload-btn');
+        this.socialAttachUrlInput = this.shadowRoot.getElementById('social-attach-url-input');
+        this.socialAttachLabelInput = this.shadowRoot.getElementById('social-attach-label-input');
+        this.socialAttachAddBtn = this.shadowRoot.getElementById('social-attach-add-btn');
+        this.socialBottomImagesGroup = this.shadowRoot.getElementById('social-bottom-images-group');
+        this.socialBottomImagesList = this.shadowRoot.getElementById('social-bottom-images-list');
+        this.socialBottomFilesGroup = this.shadowRoot.getElementById('social-bottom-files-group');
+        this.socialBottomFilesList = this.shadowRoot.getElementById('social-bottom-files-list');
     }
 
     setupEventListeners() {
@@ -1307,8 +1886,8 @@ export class BlockEditor extends HTMLElement {
         if (!this._hostClickListenerBound) {
             this._hostClickListenerBound = true;
             this.addEventListener('click', (e) => {
-                // Guard: only allow editing when editable is true
-                if (!this._editable) return;
+                // Guard: only allow editing when editable is true and not in Social edit mode
+                if (!this._editable || this._isSocialEditActive()) return;
 
                 const target = e.target;
                 if (target === this || this.container.contains(target)) return;
@@ -1335,9 +1914,492 @@ export class BlockEditor extends HTMLElement {
         // Modal actions
         this.shadowRoot.getElementById('modal-cancel').addEventListener('click', () => this.closeModal());
         this.shadowRoot.getElementById('modal-save').addEventListener('click', () => this.saveModal());
+
+        this._setupSocialEventListeners();
+    }
+
+    _setupSocialEventListeners() {
+        this.socialDoneBtn?.addEventListener('click', () => {
+            const wooshUi = document.querySelector('woosh-ui');
+            const editBtn = wooshUi?.shadowRoot?.getElementById('woosh-edit-btn');
+            if (editBtn) {
+                editBtn.click();
+            } else {
+                this.editable = false;
+            }
+        });
+
+        const bindMetaInput = (inputEl, key) => {
+            if (!inputEl) return;
+            inputEl.addEventListener('input', () => {
+                this._socialMetaEdited[key] = true;
+                this._applySocialHeadMeta();
+                this.dispatchEvent(new Event('input', { bubbles: true }));
+            });
+        };
+        bindMetaInput(this.socialMetaTitle, 'title');
+        bindMetaInput(this.socialMetaDesc, 'desc');
+        bindMetaInput(this.socialMetaAuthor, 'authorName');
+        bindMetaInput(this.socialMetaDate, 'date');
+
+        this.socialMetaResetBtn?.addEventListener('click', () => {
+            this._socialMetaEdited = {
+                title: false,
+                desc: false,
+                authorName: false,
+                date: false,
+            };
+            this._refreshSocialMetaInputs({ forceAutofill: true });
+            this._applySocialHeadMeta();
+            this.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+
+        // Body <pre> textarea: allow Enter/Return to insert CR normally (no block submission)
+        this.socialBodyTextarea?.addEventListener('input', () => {
+            this._socialModel.bodyText = this.socialBodyTextarea.value;
+            this._refreshSocialMetaInputs();
+            this._applySocialHeadMeta();
+            this._syncSocialToLightDom({ emitDirty: true, scheduleSnapshot: true });
+        });
+
+        // Top image upload & URL controls
+        this.socialTopUploadBtn?.addEventListener('click', () => {
+            this._openSocialUploader({ kind: 'top', accept: 'image/*' });
+        });
+
+        const commitTopUrl = () => {
+            const rawUrl = (this.socialTopUrlInput?.value || '').trim();
+            if (!rawUrl) {
+                this._socialModel.topImage = null;
+            } else {
+                this._socialModel.topImage = {
+                    src: rawUrl,
+                    alt: (this.socialTopAltInput?.value || '').trim(),
+                };
+            }
+            this._renderSocialMediaSections();
+            this._refreshSocialMetaInputs();
+            this._applySocialHeadMeta();
+            this._syncSocialToLightDom({ emitDirty: true, pushImmediateSnapshot: true });
+        };
+
+        this.socialTopSetBtn?.addEventListener('click', commitTopUrl);
+        this.socialTopUrlInput?.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                commitTopUrl();
+            }
+        });
+        this.socialTopAltInput?.addEventListener('input', () => {
+            if (this._socialModel.topImage) {
+                this._socialModel.topImage.alt = this.socialTopAltInput.value;
+                this._syncSocialToLightDom({ emitDirty: true, scheduleSnapshot: true });
+            }
+        });
+        this.socialTopRemoveBtn?.addEventListener('click', () => {
+            this._socialModel.topImage = null;
+            if (this.socialTopUrlInput) this.socialTopUrlInput.value = '';
+            if (this.socialTopAltInput) this.socialTopAltInput.value = '';
+            this._renderSocialMediaSections();
+            this._refreshSocialMetaInputs();
+            this._applySocialHeadMeta();
+            this._syncSocialToLightDom({ emitDirty: true, pushImmediateSnapshot: true });
+        });
+
+        // Bottom attachments upload & URL controls
+        this.socialAttachUploadBtn?.addEventListener('click', () => {
+            this._openSocialUploader({ kind: 'attachment', accept: '' });
+        });
+
+        const addBottomUrlAttachment = () => {
+            const url = (this.socialAttachUrlInput?.value || '').trim();
+            if (!url) return;
+            const customLabel = (this.socialAttachLabelInput?.value || '').trim();
+            if (isSocialImageAsset(url)) {
+                this._socialModel.bottomImages.push({
+                    src: url,
+                    alt: customLabel || deriveFileLabel(url),
+                });
+            } else {
+                this._socialModel.bottomFiles.push({
+                    href: url,
+                    label: customLabel || deriveFileLabel(url),
+                });
+            }
+            if (this.socialAttachUrlInput) this.socialAttachUrlInput.value = '';
+            if (this.socialAttachLabelInput) this.socialAttachLabelInput.value = '';
+            this._renderSocialMediaSections();
+            this._syncSocialToLightDom({ emitDirty: true, pushImmediateSnapshot: true });
+        };
+
+        this.socialAttachAddBtn?.addEventListener('click', addBottomUrlAttachment);
+        this.socialAttachUrlInput?.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                addBottomUrlAttachment();
+            }
+        });
+        this.socialAttachLabelInput?.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                addBottomUrlAttachment();
+            }
+        });
+    }
+
+    async _enterSocialEditMode() {
+        if (!this.socialPanel || !this.slotWrapper) return;
+        this.slotWrapper.setAttribute('hidden', '');
+        this.socialPanel.removeAttribute('hidden');
+        this._hydrateSocialPanelFromDom();
+        await this.refreshUploadButtonState();
+        try {
+            this._socialSiteConfig = await loadSiteConfig();
+            this._refreshSocialMetaInputs();
+            this._applySocialHeadMeta();
+        } catch {}
+    }
+
+    _exitSocialEditMode(commit = true) {
+        if (commit) {
+            this._flushSocialSnapshot();
+            this._syncSocialToLightDom({ emitDirty: false });
+            this._applySocialHeadMeta();
+        }
+        if (this.socialPanel) {
+            this.socialPanel.setAttribute('hidden', '');
+        }
+        if (this.slotWrapper) {
+            this.slotWrapper.removeAttribute('hidden');
+        }
+    }
+
+    _hydrateSocialPanelFromDom({ forceMetaAutofill = false } = {}) {
+        const parsed = parseSocialPostHtml(this.innerHTML);
+        this._socialModel = {
+            topImage: parsed.topImage ? { ...parsed.topImage } : null,
+            bodyText: parsed.bodyText || '',
+            bottomImages: parsed.bottomImages.map((img) => ({ ...img })),
+            bottomFiles: parsed.bottomFiles.map((f) => ({ ...f })),
+        };
+
+        if (this.socialBodyTextarea && this.socialBodyTextarea.value !== this._socialModel.bodyText) {
+            this.socialBodyTextarea.value = this._socialModel.bodyText;
+        }
+        if (this.socialTopUrlInput) {
+            this.socialTopUrlInput.value = this._socialModel.topImage?.src || '';
+        }
+        if (this.socialTopAltInput) {
+            this.socialTopAltInput.value = this._socialModel.topImage?.alt || '';
+        }
+
+        const pageMeta = readPageMeta();
+        if (forceMetaAutofill) {
+            this._socialMetaEdited = {
+                title: false,
+                desc: false,
+                authorName: false,
+                date: false,
+            };
+        } else {
+            this._socialMetaEdited = {
+                title: Boolean(pageMeta.title && pageMeta.title.trim()),
+                desc: Boolean(pageMeta.desc && pageMeta.desc.trim()),
+                authorName: Boolean(pageMeta.authorName && pageMeta.authorName.trim()),
+                date: Boolean(pageMeta.date && pageMeta.date.trim()),
+            };
+        }
+
+        if (this.socialMetaTitle) this.socialMetaTitle.value = pageMeta.title || '';
+        if (this.socialMetaDesc) this.socialMetaDesc.value = pageMeta.desc || '';
+        if (this.socialMetaAuthor) this.socialMetaAuthor.value = pageMeta.authorName || '';
+        if (this.socialMetaDate) this.socialMetaDate.value = pageMeta.date || '';
+
+        this._renderSocialMediaSections();
+        this._refreshSocialMetaInputs({ forceAutofill: forceMetaAutofill });
+        this._applySocialHeadMeta();
+    }
+
+    _refreshSocialMetaInputs({ forceAutofill = false } = {}) {
+        const pageMeta = readPageMeta();
+        const editedFlags = forceMetaAutofill
+            ? { title: false, desc: false, authorName: false, date: false }
+            : this._socialMetaEdited;
+
+        const currentMeta = {
+            ...pageMeta,
+            title: this.socialMetaTitle ? this.socialMetaTitle.value : pageMeta.title,
+            desc: this.socialMetaDesc ? this.socialMetaDesc.value : pageMeta.desc,
+            authorName: this.socialMetaAuthor ? this.socialMetaAuthor.value : pageMeta.authorName,
+            date: this.socialMetaDate ? this.socialMetaDate.value : pageMeta.date,
+        };
+
+        const derived = deriveSocialMetaDefaults({
+            bodyText: this._socialModel.bodyText,
+            topImageSrc: this._socialModel.topImage?.src || '',
+            currentMeta,
+            siteConfig: this._socialSiteConfig,
+            pathname: window.location.pathname,
+            edited: editedFlags,
+        });
+
+        if (this.socialMetaTitle && !editedFlags.title) {
+            this.socialMetaTitle.value = derived.title || '';
+        }
+        if (this.socialMetaDesc && !editedFlags.desc) {
+            this.socialMetaDesc.value = derived.desc || '';
+        }
+        if (this.socialMetaAuthor && !editedFlags.authorName) {
+            this.socialMetaAuthor.value = derived.authorName || '';
+        }
+        if (this.socialMetaDate && !editedFlags.date) {
+            this.socialMetaDate.value = derived.date || '';
+        }
+        return derived;
+    }
+
+    _applySocialHeadMeta() {
+        const pageMeta = readPageMeta();
+        const topSrc = this._socialModel.topImage?.src?.trim() || '';
+        const nextValues = deriveSocialMetaDefaults({
+            bodyText: this._socialModel.bodyText,
+            topImageSrc: topSrc,
+            currentMeta: {
+                ...pageMeta,
+                title: this.socialMetaTitle ? this.socialMetaTitle.value : pageMeta.title,
+                desc: this.socialMetaDesc ? this.socialMetaDesc.value : pageMeta.desc,
+                authorName: this.socialMetaAuthor ? this.socialMetaAuthor.value : pageMeta.authorName,
+                date: this.socialMetaDate ? this.socialMetaDate.value : pageMeta.date,
+                image: topSrc,
+                ogImage: topSrc,
+            },
+            siteConfig: this._socialSiteConfig,
+            pathname: window.location.pathname,
+            edited: {
+                title: true,
+                desc: true,
+                authorName: true,
+                date: true,
+            },
+        });
+        nextValues.image = topSrc;
+        nextValues.ogImage = topSrc;
+        nextValues.twCard = topSrc ? 'summary_large_image' : 'summary';
+        applyPageMeta(nextValues, this._socialSiteConfig);
+    }
+
+    _renderSocialMediaSections() {
+        // Top Image Preview
+        if (this.socialTopPreview && this.socialTopPreviewImg) {
+            const top = this._socialModel.topImage;
+            if (top && top.src) {
+                this.socialTopPreviewImg.src = top.src;
+                this.socialTopPreviewImg.alt = top.alt || '';
+                if (this.socialTopAltInput && document.activeElement !== this.socialTopAltInput) {
+                    this.socialTopAltInput.value = top.alt || '';
+                }
+                if (this.socialTopUrlInput && document.activeElement !== this.socialTopUrlInput) {
+                    this.socialTopUrlInput.value = top.src;
+                }
+                this.socialTopPreview.removeAttribute('hidden');
+            } else {
+                this.socialTopPreviewImg.removeAttribute('src');
+                this.socialTopPreview.setAttribute('hidden', '');
+            }
+        }
+
+        // Bottom Inline Images
+        if (this.socialBottomImagesGroup && this.socialBottomImagesList) {
+            const imgs = this._socialModel.bottomImages;
+            this.socialBottomImagesList.innerHTML = '';
+            if (imgs.length === 0) {
+                this.socialBottomImagesGroup.setAttribute('hidden', '');
+            } else {
+                this.socialBottomImagesGroup.removeAttribute('hidden');
+                imgs.forEach((img, idx) => {
+                    const card = document.createElement('div');
+                    card.className = 'social-image-card';
+
+                    const thumb = document.createElement('img');
+                    thumb.src = img.src;
+                    thumb.alt = img.alt || '';
+                    card.appendChild(thumb);
+
+                    const altInput = document.createElement('input');
+                    altInput.type = 'text';
+                    altInput.className = 'social-input';
+                    altInput.placeholder = 'Image alt text...';
+                    altInput.value = img.alt || '';
+                    altInput.setAttribute('aria-label', `Alt text for image ${idx + 1}`);
+                    altInput.addEventListener('input', () => {
+                        this._socialModel.bottomImages[idx].alt = altInput.value;
+                        this._syncSocialToLightDom({ emitDirty: true, scheduleSnapshot: true });
+                    });
+                    card.appendChild(altInput);
+
+                    const removeBtn = document.createElement('button');
+                    removeBtn.type = 'button';
+                    removeBtn.className = 'social-btn social-btn-danger social-btn-sm';
+                    removeBtn.textContent = 'Remove';
+                    removeBtn.addEventListener('click', () => {
+                        this._socialModel.bottomImages.splice(idx, 1);
+                        this._renderSocialMediaSections();
+                        this._syncSocialToLightDom({ emitDirty: true, pushImmediateSnapshot: true });
+                    });
+                    card.appendChild(removeBtn);
+
+                    this.socialBottomImagesList.appendChild(card);
+                });
+            }
+        }
+
+        // Bottom Linked Files
+        if (this.socialBottomFilesGroup && this.socialBottomFilesList) {
+            const files = this._socialModel.bottomFiles;
+            this.socialBottomFilesList.innerHTML = '';
+            if (files.length === 0) {
+                this.socialBottomFilesGroup.setAttribute('hidden', '');
+            } else {
+                this.socialBottomFilesGroup.removeAttribute('hidden');
+                files.forEach((file, idx) => {
+                    const row = document.createElement('div');
+                    row.className = 'social-file-row';
+
+                    const link = document.createElement('a');
+                    link.className = 'social-file-link';
+                    link.href = file.href;
+                    link.target = '_blank';
+                    link.rel = 'noopener noreferrer';
+                    link.textContent = file.href;
+                    link.title = file.href;
+                    row.appendChild(link);
+
+                    const labelInput = document.createElement('input');
+                    labelInput.type = 'text';
+                    labelInput.className = 'social-input';
+                    labelInput.placeholder = 'Link label...';
+                    labelInput.value = file.label || deriveFileLabel(file.href);
+                    labelInput.setAttribute('aria-label', `Label for attached file ${idx + 1}`);
+                    labelInput.addEventListener('input', () => {
+                        this._socialModel.bottomFiles[idx].label = labelInput.value;
+                        this._syncSocialToLightDom({ emitDirty: true, scheduleSnapshot: true });
+                    });
+                    row.appendChild(labelInput);
+
+                    const removeBtn = document.createElement('button');
+                    removeBtn.type = 'button';
+                    removeBtn.className = 'social-btn social-btn-danger social-btn-sm';
+                    removeBtn.textContent = 'Remove';
+                    removeBtn.addEventListener('click', () => {
+                        this._socialModel.bottomFiles.splice(idx, 1);
+                        this._renderSocialMediaSections();
+                        this._syncSocialToLightDom({ emitDirty: true, pushImmediateSnapshot: true });
+                    });
+                    row.appendChild(removeBtn);
+
+                    this.socialBottomFilesList.appendChild(row);
+                });
+            }
+        }
+    }
+
+    _syncSocialToLightDom({
+        emitDirty = true,
+        scheduleSnapshot = false,
+        pushImmediateSnapshot = false,
+    } = {}) {
+        const nextHtml = buildSocialPostHtml(this._socialModel);
+        this._socialSyncingDom = true;
+        try {
+            if (this.innerHTML !== nextHtml) {
+                this.innerHTML = nextHtml;
+            }
+        } finally {
+            this._socialSyncingDom = false;
+        }
+        if (emitDirty) {
+            this.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        if (pushImmediateSnapshot) {
+            if (this._socialSnapshotTimer) {
+                clearTimeout(this._socialSnapshotTimer);
+                this._socialSnapshotTimer = null;
+            }
+            this.pushSnapshot();
+        } else if (scheduleSnapshot) {
+            this._scheduleSocialSnapshot();
+        }
+    }
+
+    _scheduleSocialSnapshot() {
+        if (this._socialSnapshotTimer) {
+            clearTimeout(this._socialSnapshotTimer);
+        }
+        this._socialSnapshotTimer = setTimeout(() => {
+            this._socialSnapshotTimer = null;
+            this.pushSnapshot();
+        }, 400);
+    }
+
+    _flushSocialSnapshot() {
+        if (this._socialSnapshotTimer) {
+            clearTimeout(this._socialSnapshotTimer);
+            this._socialSnapshotTimer = null;
+            this.pushSnapshot();
+        }
+    }
+
+    async _openSocialUploader({ kind, accept = '' }) {
+        const requestId = `social-${kind}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+        this._socialPendingUploadRequest = { id: requestId, kind };
+        const defaultDir = getDefaultAssetDir('block-editor', window.location.pathname);
+        emitWooshEvent(WOOSH_EVENTS.OPEN_ASSET_UPLOADER, {
+            source: 'block-editor',
+            defaultDir,
+            currentPath: window.location.pathname,
+            blockEditor: this,
+            requestId,
+            accept,
+            autoCloseOnUpload: true,
+        });
+    }
+
+    _handleSocialAssetUploaded(detail = {}) {
+        if (!this._socialPendingUploadRequest) return;
+        if (!detail.requestId || detail.requestId !== this._socialPendingUploadRequest.id) return;
+        const { kind } = this._socialPendingUploadRequest;
+        this._socialPendingUploadRequest = null;
+
+        const uri = String(detail.uri || '').trim();
+        if (!uri) return;
+        const label = String(detail.filename || '').trim() || deriveFileLabel(uri);
+        const isImg = typeof detail.isImage === 'boolean'
+            ? detail.isImage
+            : isSocialImageAsset(uri, detail.mimeType || '');
+
+        if (kind === 'top') {
+            this._socialModel.topImage = {
+                src: uri,
+                alt: this._socialModel.topImage?.alt || label,
+            };
+            if (this.socialTopUrlInput) this.socialTopUrlInput.value = uri;
+            if (this.socialTopAltInput && !this.socialTopAltInput.value) {
+                this.socialTopAltInput.value = label;
+            }
+        } else if (isImg) {
+            this._socialModel.bottomImages.push({ src: uri, alt: label });
+        } else {
+            this._socialModel.bottomFiles.push({ href: uri, label });
+        }
+
+        this._renderSocialMediaSections();
+        this._refreshSocialMetaInputs();
+        this._applySocialHeadMeta();
+        this._syncSocialToLightDom({ emitDirty: true, pushImmediateSnapshot: true });
     }
 
     ensureInitialTextarea() {
+        if (this._isSocialEditActive()) return;
         if (!this.activeElement) {
             this.showTextarea();
         }
@@ -1931,7 +2993,7 @@ export class BlockEditor extends HTMLElement {
             const currentAttrs = Array.from(this._editingAttrs.entries());
             this.modalFields.innerHTML = `
                 <div id="attr-list-container" style="max-height: 300px; overflow-y: auto; padding-right: 0.5rem;">
-                    ${currentAttrs.length === 0 ? '<p style="color: #64748b; text-align: center; margin: 1rem 0;">No attributes set.</p>' : ''}
+                    ${currentAttrs.length === 0 ? '<p style="color: var(--be-muted, #3b5946); text-align: center; margin: 1rem 0;">No attributes set.</p>' : ''}
                     ${currentAttrs.map(([name, val]) => `
                         <div class="attr-row">
                             <input type="text" class="attr-key" value="${escapeHtml(name)}" placeholder="Key">
@@ -2566,18 +3628,29 @@ export class BlockEditor extends HTMLElement {
 
     async refreshUploadButtonState() {
         const btn = this.btnUploadAsset;
-        if (!btn) return;
         try {
             const avail = await detectActiveAssetTargets();
-            btn.disabled = !avail.hasAnyActive;
-            if (avail.hasAnyActive) {
-                const defaultDir = getDefaultAssetDir('block-editor', window.location.pathname);
-                btn.title = `Upload Asset to ${defaultDir}`;
-            } else {
-                btn.title = 'Upload disabled: connect File System API directory, enable Git Worker, or configure Cloudflare Worker API (OPFS is disabled)';
+            this._socialUploadHasTargets = Boolean(avail.hasAnyActive);
+            const defaultDir = getDefaultAssetDir('block-editor', window.location.pathname);
+
+            if (btn) {
+                btn.disabled = !avail.hasAnyActive;
+                btn.title = avail.hasAnyActive
+                    ? `Upload Asset to ${defaultDir}`
+                    : 'Upload disabled: connect File System API directory, enable Git Worker, or configure Cloudflare Worker API (OPFS is disabled)';
+            }
+
+            if (this.socialUploadHint) {
+                if (avail.hasAnyActive) {
+                    this.socialUploadHint.setAttribute('hidden', '');
+                } else {
+                    this.socialUploadHint.removeAttribute('hidden');
+                }
             }
         } catch {
-            btn.disabled = true;
+            this._socialUploadHasTargets = false;
+            if (btn) btn.disabled = true;
+            this.socialUploadHint?.removeAttribute('hidden');
         }
     }
 

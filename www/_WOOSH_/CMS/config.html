@@ -90,6 +90,14 @@
                                 <p class="woosh-help-text" style="margin-top: 0; margin-bottom: 0.75rem;">Choose whether authoring is restricted to safe content &amp; metadata editing or grants full structural, stylesheet, and site-file control.</p>
 
                                 <div class="role-mode-grid" role="radiogroup" aria-label="CMS Capability Mode">
+                                    <label class="role-mode-card role-mode-card--social" id="role-card-social">
+                                        <input type="radio" name="cms-role-mode" id="role-social-radio" value="social" />
+                                        <div>
+                                            <div class="role-mode-card-title">Social Mode (Post Composer)</div>
+                                            <div class="role-mode-card-desc">Simplified single-<code>&lt;pre&gt;</code> post composer with inline autofilled metadata, one top image, and bottom image/file attachments.</div>
+                                        </div>
+                                    </label>
+
                                     <label class="role-mode-card is-selected" id="role-card-editor">
                                         <input type="radio" name="cms-role-mode" id="role-editor-radio" value="editor" checked />
                                         <div>
@@ -1067,9 +1075,11 @@
                 showSuccess(enabled ? "Edit mode enabled." : "Edit mode disabled.");
             });
 
-            // ── CMS Capability Role Switch (Editor vs Admin) ──
+            // ── CMS Capability Role Switch (Social vs Editor vs Admin) ──
+            const roleSocialRadio = document.getElementById("role-social-radio");
             const roleEditorRadio = document.getElementById("role-editor-radio");
             const roleAdminRadio = document.getElementById("role-admin-radio");
+            const roleCardSocial = document.getElementById("role-card-social");
             const roleCardEditor = document.getElementById("role-card-editor");
             const roleCardAdmin = document.getElementById("role-card-admin");
             const roleBadge = document.getElementById("cms-role-badge");
@@ -1077,13 +1087,27 @@
 
             function syncRoleUi(role) {
                 const isAdmin = role === "admin";
-                if (roleEditorRadio) roleEditorRadio.checked = !isAdmin;
+                const isSocial = role === "social";
+                const isEditor = !isAdmin && !isSocial;
+                if (roleSocialRadio) roleSocialRadio.checked = isSocial;
+                if (roleEditorRadio) roleEditorRadio.checked = isEditor;
                 if (roleAdminRadio) roleAdminRadio.checked = isAdmin;
-                roleCardEditor?.classList.toggle("is-selected", !isAdmin);
+                roleCardSocial?.classList.toggle("is-selected", isSocial);
+                roleCardEditor?.classList.toggle("is-selected", isEditor);
                 roleCardAdmin?.classList.toggle("is-selected", isAdmin);
                 if (roleBadge) {
-                    roleBadge.textContent = isAdmin ? "Admin Mode" : "Editor Mode";
-                    roleBadge.className = `role-mode-badge ${isAdmin ? "role-mode-badge--admin" : "role-mode-badge--editor"}`;
+                    roleBadge.textContent = isAdmin
+                        ? "Admin Mode"
+                        : isSocial
+                        ? "Social Mode"
+                        : "Editor Mode";
+                    roleBadge.className = `role-mode-badge ${
+                        isAdmin
+                            ? "role-mode-badge--admin"
+                            : isSocial
+                            ? "role-mode-badge--social"
+                            : "role-mode-badge--editor"
+                    }`;
                 }
                 adminWarningBanner?.classList.toggle("visible", isAdmin);
                 onRoleChangedForExport?.(role);
@@ -1091,7 +1115,7 @@
 
             syncRoleUi(getEditRole());
 
-            [roleEditorRadio, roleAdminRadio].forEach((radio) => {
+            [roleSocialRadio, roleEditorRadio, roleAdminRadio].forEach((radio) => {
                 radio?.addEventListener("change", (e) => {
                     if (!e.target.checked) return;
                     const nextRole = setEditRole(e.target.value);
@@ -1099,6 +1123,8 @@
                     showSuccess(
                         nextRole === "admin"
                             ? "Admin Mode enabled (full Head, Body, CSS, Fragment & Site File access)."
+                            : nextRole === "social"
+                            ? "Social Mode enabled (simplified single-pre post composer with inline metadata and media)."
                             : "Editor Mode enabled (safe block & metadata editing)."
                     );
                 });

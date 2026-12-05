@@ -72,6 +72,7 @@ import {
   setOrigMode,
   getOrigSetting,
   isAdminMode,
+  isSocialMode,
 } from "../../lib/engine.js";
 import { detectActiveAssetTargets, getDefaultAssetDir } from "../lib/assetUploaderCore.js";
 import { fetchWithTimeout } from "../../lib/net.js";
@@ -362,6 +363,16 @@ export class WooshEngine extends HTMLElement {
         <button
           type="button"
           class="woosh-btn"
+          id="woosh-config-btn"
+          title="Open Site Configuration"
+          aria-label="Open Site Configuration"
+        >
+          <svg-icon src="/_WOOSH_/ionicons/svg/settings.svg" class="icon"></svg-icon>
+          <span class="woosh-btn-label">Config</span>
+        </button>
+        <button
+          type="button"
+          class="woosh-btn"
           id="woosh-toggle-btn"
           title="Click to hide toolbar · Hold to move"
           aria-label="Hide toolbar (click) or move toolbar (hold)"
@@ -408,6 +419,7 @@ export class WooshEngine extends HTMLElement {
     this.$ui.pendingBadge = id("woosh-pending-badge");
     this.$ui.flash = id("woosh-flash");
     this.$ui.toolbar = id("woosh-toolbar");
+    this.$ui.configBtn = id("woosh-config-btn");
     this.$ui.toggleBtn = id("woosh-toggle-btn");
     this.$ui.toggleIcon = id("woosh-toggle-icon");
     this.$ui.toggleLabel = id("woosh-toggle-label");
@@ -435,6 +447,7 @@ export class WooshEngine extends HTMLElement {
       cloneBtn,
       deleteBtn,
       toolbar,
+      configBtn,
       toggleBtn,
     } = this.$ui;
 
@@ -577,7 +590,11 @@ export class WooshEngine extends HTMLElement {
       });
 
       this.showFlash(
-        this._isEditing ? "Edit mode ON — click any block to edit" : "Edit mode OFF"
+        this._isEditing
+          ? isSocialMode()
+            ? "Social edit mode ON"
+            : "Edit mode ON — click any block to edit"
+          : "Edit mode OFF"
       );
     });
 
@@ -661,6 +678,23 @@ export class WooshEngine extends HTMLElement {
         currentPath: location.pathname,
       });
     });
+
+    // ── Site Configuration Navigation ──
+    if (configBtn) {
+      const configUrl = new URL("../config.html", import.meta.url).href;
+      try {
+        const isConfigPage =
+          location.pathname === new URL(configUrl).pathname ||
+          location.pathname.endsWith("/CMS/config.html");
+        if (isConfigPage) {
+          configBtn.classList.add("active");
+          configBtn.setAttribute("aria-current", "page");
+        }
+      } catch {}
+      configBtn.addEventListener("click", () => {
+        window.location.assign(configUrl);
+      });
+    }
 
     // ── Persist Action (Core Engine + Pluggable Remote Commits) ──
     saveBtn?.addEventListener("click", () => this.savePage());
@@ -1440,18 +1474,27 @@ export class WooshEngine extends HTMLElement {
 
   _syncRoleUi() {
     const admin = isAdminMode();
-    const { toolbar, sourceBtn, metaBtn } = this.$ui;
+    const social = isSocialMode();
+    const role = admin ? "admin" : social ? "social" : "editor";
+    const { toolbar, sourceBtn, metaBtn, baseUrlBtn, formsBtn, uploadBtn } = this.$ui;
+
+    const setHidden = (el, shouldHide) => {
+      if (!el) return;
+      if (shouldHide) el.setAttribute("hidden", "");
+      else el.removeAttribute("hidden");
+    };
+
     if (toolbar) {
-      toolbar.setAttribute("data-woosh-role", admin ? "admin" : "editor");
+      toolbar.setAttribute("data-woosh-role", role);
     }
-    if (sourceBtn) {
-      if (admin) {
-        sourceBtn.removeAttribute("hidden");
-      } else {
-        sourceBtn.setAttribute("hidden", "");
-      }
-    }
-    if (metaBtn) {
+
+    setHidden(sourceBtn, !admin);
+    setHidden(metaBtn, social);
+    setHidden(baseUrlBtn, social);
+    setHidden(formsBtn, social);
+    setHidden(uploadBtn, social);
+
+    if (metaBtn && !social) {
       metaBtn.title = admin
         ? "Edit HTML <head> & Metadata (Admin Mode)"
         : "Edit Page Metadata (Editor Mode)";
