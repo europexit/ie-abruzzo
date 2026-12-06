@@ -41,6 +41,10 @@
     --config-switch-knob: #ffffff;
 }
 
+[hidden] {
+    display: none !important;
+}
+
 /* Ionicons SVG compatibility */
 .icon,
 svg.icon {

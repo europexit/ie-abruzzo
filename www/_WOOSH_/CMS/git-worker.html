@@ -63,7 +63,7 @@
                             <h3><svg-icon src="../ionicons/svg/git-commit.svg" class="icon"></svg-icon> <span>Git Persistence Activation</span></h3>
                             <p>All Git options are disabled by default. When enabled, edits and their dependent artifacts are bundled into a single atomic commit per save or publish batch.</p>
 
-                            <div class="settings-group" style="margin-bottom: 1rem;">
+                            <div class="settings-group">
                                 <label class="switch">
                                     <input type="checkbox" id="git-worker-enabled" aria-label="Enable Git Repository Persistence" />
                                     <span class="slider"></span>
@@ -78,7 +78,7 @@
                                 </div>
                             </div>
 
-                            <div class="woosh-form-group woosh-form-group--borderless">
+                            <div class="woosh-form-group woosh-form-group--borderless" id="git-worker-use-persist-wrap" style="margin-top: 1rem;" hidden>
                                 <label class="checkbox-label">
                                     <input type="checkbox" id="git-worker-use-persist" />
                                     <span>Commit page &amp; updated dependent files atomically when clicking <strong>Persist</strong> on WOOSH pages</span>
@@ -180,7 +180,7 @@
                             </div>
 
                             <div class="btn-row" style="margin-bottom: 1rem;">
-                                <a href="./cf-worker.html" class="config-btn primary" style="text-decoration: none;">
+                                <a href="./cf-worker.html#cf-shared-keypair-panel" class="config-btn primary" style="text-decoration: none;">
                                     <svg-icon src="../ionicons/svg/key.svg" class="icon"></svg-icon>
                                     <span>Manage Keypair &amp; Password Protection</span>
                                 </a>
@@ -291,6 +291,10 @@ PORT=8081 GIT_TOKEN="your_repo_token" AUTHORIZED_KEYS='{"&lt;keyId&gt;":{...}}' 
 
             const enabledToggle = document.getElementById("git-worker-enabled");
             const enabledStatus = document.getElementById("git-enabled-status");
+            const usePersistWrap = document.getElementById("git-worker-use-persist-wrap");
+            const configPanel = document.getElementById("git-worker-config-panel");
+            const keypairPanel = document.getElementById("git-keypair-panel");
+            const deployGuidePanel = document.getElementById("git-worker-deploy-guide");
             const usePersistCheck = document.getElementById("git-worker-use-persist");
             const endpointInput = document.getElementById("git-worker-endpoint");
             const providerSelect = document.getElementById("git-worker-provider");
@@ -311,6 +315,14 @@ PORT=8081 GIT_TOKEN="your_repo_token" AUTHORIZED_KEYS='{"&lt;keyId&gt;":{...}}' 
             const btnSavePrefs = document.getElementById("btn-git-save-prefs");
             const btnTestHealth = document.getElementById("btn-git-test-health");
             const btnTestRepo = document.getElementById("btn-git-test-repo");
+
+            function syncGitSectionVisibility(enabled) {
+                const show = Boolean(enabled);
+                if (usePersistWrap) usePersistWrap.hidden = !show;
+                if (configPanel) configPanel.hidden = !show;
+                if (keypairPanel) keypairPanel.hidden = !show;
+                if (deployGuidePanel) deployGuidePanel.hidden = !show;
+            }
 
             function updateEnabledStatus(enabled) {
                 if (!enabledStatus) return;
@@ -363,6 +375,7 @@ PORT=8081 GIT_TOKEN="your_repo_token" AUTHORIZED_KEYS='{"&lt;keyId&gt;":{...}}' 
                 const prefs = loadGitWorkerPrefs();
                 if (enabledToggle) enabledToggle.checked = prefs.enabled;
                 updateEnabledStatus(prefs.enabled);
+                syncGitSectionVisibility(prefs.enabled);
                 if (usePersistCheck) usePersistCheck.checked = prefs.useOnPersist;
                 if (endpointInput) endpointInput.value = prefs.endpoint;
                 if (providerSelect) providerSelect.value = prefs.provider;
@@ -412,7 +425,15 @@ PORT=8081 GIT_TOKEN="your_repo_token" AUTHORIZED_KEYS='{"&lt;keyId&gt;":{...}}' 
             }
 
             enabledToggle?.addEventListener("change", () => {
-                updateEnabledStatus(Boolean(enabledToggle.checked));
+                const nextEnabled = Boolean(enabledToggle.checked);
+                saveGitWorkerPrefs({ enabled: nextEnabled });
+                updateEnabledStatus(nextEnabled);
+                syncGitSectionVisibility(nextEnabled);
+                showSuccess(
+                    nextEnabled
+                        ? "Git repository persistence enabled."
+                        : "Git repository persistence disabled."
+                );
             });
 
             providerSelect?.addEventListener("change", updateProviderHints);
@@ -428,6 +449,7 @@ PORT=8081 GIT_TOKEN="your_repo_token" AUTHORIZED_KEYS='{"&lt;keyId&gt;":{...}}' 
                 const next = saveGitWorkerPrefs(readFormPrefs());
                 await syncKeyToGitSandboxIfUsed(next.endpoint);
                 updateEnabledStatus(next.enabled);
+                syncGitSectionVisibility(next.enabled);
                 showSuccess("Git Worker preferences saved.");
             });
 

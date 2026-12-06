@@ -109,6 +109,9 @@ export class CfPublisherPlugin extends HTMLElement {
     this.shadowRoot.innerHTML = `
       <style>
         @import '${cssUrl}';
+        [hidden] {
+          display: none !important;
+        }
       </style>
 
       <!-- PUBLISH / CF WORKER & PLUGGABLE TARGETS MODAL -->
@@ -141,12 +144,16 @@ export class CfPublisherPlugin extends HTMLElement {
               </div>
               <div id="woosh-cfw-pending-list" class="woosh-cfw-checklist"></div>
 
+              <div id="woosh-pub-no-targets-notice" hidden style="font-size: 0.82rem; padding: 9px 11px; border: 1px dashed var(--border); border-radius: 8px; margin-bottom: 10px; background: var(--background-main); color: var(--text-alt);">
+                No remote publish targets are currently enabled. Enable CF Worker or Git Repo from Configuration below to publish pending edits remotely.
+              </div>
+
               <div id="woosh-pub-targets-row" style="display: flex; gap: 14px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--background-main);">
-                <label class="woosh-checkbox-label" style="font-size: 0.82rem;">
+                <label class="woosh-checkbox-label" id="woosh-pub-target-cf-wrap" style="font-size: 0.82rem;">
                   <input type="checkbox" id="woosh-pub-target-cf">
                   <span>CF Worker</span>
                 </label>
-                <label class="woosh-checkbox-label" style="font-size: 0.82rem;">
+                <label class="woosh-checkbox-label" id="woosh-pub-target-git-wrap" style="font-size: 0.82rem;">
                   <input type="checkbox" id="woosh-pub-target-git">
                   <span>Git Repo (1 atomic commit)</span>
                 </label>
@@ -157,7 +164,7 @@ export class CfPublisherPlugin extends HTMLElement {
                 <input type="text" id="woosh-pub-git-message" placeholder="WOOSH CMS batch publish" />
               </div>
 
-              <div style="display: flex; justify-content: flex-end;">
+              <div id="woosh-cfw-publish-selected-wrap" style="display: flex; justify-content: flex-end;">
                 <button type="button" class="woosh-btn woosh-publish-btn" id="woosh-cfw-publish-selected">
                   <svg-icon src="/_WOOSH_/ionicons/svg/rocket.svg" class="icon"></svg-icon> Publish Selected
                 </button>
@@ -166,7 +173,7 @@ export class CfPublisherPlugin extends HTMLElement {
 
             <div id="woosh-cfw-result" style="display: none; font-size: 0.85rem; padding: 10px 12px; border: 1px solid var(--success); border-radius: 8px; margin-bottom: 14px; background: rgba(4, 120, 87, 0.08);"></div>
 
-            <details class="woosh-meta-section" style="margin-bottom: 12px;">
+            <details class="woosh-meta-section" id="woosh-cfw-override-details" style="margin-bottom: 12px;">
               <summary>Single File Override &amp; Asset Upload (CF Worker)</summary>
               <div class="woosh-meta-section-body">
                 <div class="woosh-form-group">
@@ -251,51 +258,86 @@ export class CfPublisherPlugin extends HTMLElement {
       const kpInfo = getStoredKeypairInfo();
       const externalTargets = queryExternalTargets();
       const gitDesc = externalTargets.find((t) => t.id === "git");
+      const cfEnabled = Boolean(prefs.enabled);
+      const gitEnabled = Boolean(gitDesc?.enabled);
+      const anyRemoteEnabled = cfEnabled || gitEnabled;
+
       const summaryEl = id("woosh-cfw-config-summary");
-      if (!summaryEl) return;
-      summaryEl.textContent = "";
+      if (summaryEl) {
+        summaryEl.textContent = "";
 
-      const activeTargets = [];
-      if (persistPrefs.useOpfs) activeTargets.push("OPFS (SW)");
-      if (persistPrefs.useSwCache) activeTargets.push("SW Cache");
-      if (persistPrefs.useDownload) activeTargets.push("Download");
-      if (persistPrefs.useFsApi) activeTargets.push("FS API");
+        const activeTargets = [];
+        if (persistPrefs.useOpfs) activeTargets.push("OPFS (SW)");
+        if (persistPrefs.useSwCache) activeTargets.push("SW Cache");
+        if (persistPrefs.useDownload) activeTargets.push("Download");
+        if (persistPrefs.useFsApi) activeTargets.push("FS API");
 
-      const line1 = document.createElement("div");
-      line1.textContent = `CF Worker: ${prefs.endpoint || "(not configured)"}`;
-      const line2 = document.createElement("div");
-      line2.textContent = gitDesc
-        ? gitDesc.summaryLine
-        : "Git Repo: Plugin not loaded";
-      const line3 = document.createElement("div");
-      if (!kpInfo) {
-        line3.textContent = "Shared Auth Key: Missing — generate a keypair in Keys & CF Prefs";
-      } else if (kpInfo.encrypted && !kpInfo.unlocked) {
-        line3.textContent = `Shared Auth Key ID: ${kpInfo.keyId} (Encrypted & locked — unlock prompt on publish)`;
-      } else {
-        line3.textContent = `Shared Auth Key ID: ${kpInfo.keyId} (ECDSA P-256 ready)`;
+        if (cfEnabled) {
+          const line1 = document.createElement("div");
+          line1.textContent = `CF Worker: ${prefs.endpoint || "(enabled — endpoint missing)"}`;
+          summaryEl.appendChild(line1);
+        }
+
+        if (gitEnabled && gitDesc) {
+          const line2 = document.createElement("div");
+          line2.textContent = gitDesc.summaryLine;
+          summaryEl.appendChild(line2);
+        }
+
+        if (anyRemoteEnabled) {
+          const line3 = document.createElement("div");
+          if (!kpInfo) {
+            line3.textContent = "Shared Auth Key: Missing — generate a keypair in Keys & CF Prefs";
+          } else if (kpInfo.encrypted && !kpInfo.unlocked) {
+            line3.textContent = `Shared Auth Key ID: ${kpInfo.keyId} (Encrypted & locked — unlock prompt on publish)`;
+          } else {
+            line3.textContent = `Shared Auth Key ID: ${kpInfo.keyId} (ECDSA P-256 ready)`;
+          }
+          summaryEl.appendChild(line3);
+        } else {
+          const emptyLine = document.createElement("div");
+          emptyLine.textContent = "Remote Publish Targets: None enabled (CF Worker and Git Repo are disabled).";
+          summaryEl.appendChild(emptyLine);
+        }
+
+        const line4 = document.createElement("div");
+        line4.textContent = `Local Persist Targets: ${activeTargets.length ? activeTargets.join(", ") : "None enabled"}`;
+        summaryEl.appendChild(line4);
       }
-      const line4 = document.createElement("div");
-      line4.textContent = `Local Persist Targets: ${activeTargets.length ? activeTargets.join(", ") : "Fallback Download"}`;
 
-      summaryEl.append(line1, line2, line3, line4);
-
+      const targetsRow = id("woosh-pub-targets-row");
+      const noTargetsNotice = id("woosh-pub-no-targets-notice");
+      const cfWrap = id("woosh-pub-target-cf-wrap");
+      const gitWrap = id("woosh-pub-target-git-wrap");
       const cfCb = id("woosh-pub-target-cf");
       const gitCb = id("woosh-pub-target-git");
       const msgWrap = id("woosh-pub-git-msg-wrap");
+      const publishBtnWrap = id("woosh-cfw-publish-selected-wrap");
+      const overrideDetails = id("woosh-cfw-override-details");
+      const loadVersionsBtn = id("woosh-cfw-load-versions");
+      const exportUrlsBtn = id("woosh-cfw-export-urls");
+
+      if (targetsRow) targetsRow.hidden = !anyRemoteEnabled;
+      if (noTargetsNotice) noTargetsNotice.hidden = anyRemoteEnabled;
+      if (publishBtnWrap) publishBtnWrap.hidden = !anyRemoteEnabled;
+      if (cfWrap) cfWrap.hidden = !cfEnabled;
+      if (gitWrap) gitWrap.hidden = !gitEnabled;
+      if (overrideDetails) overrideDetails.hidden = !cfEnabled;
+      if (loadVersionsBtn) loadVersionsBtn.hidden = !cfEnabled;
+      if (exportUrlsBtn) exportUrlsBtn.hidden = !cfEnabled;
 
       if (cfCb) {
-        const cfReady = Boolean(prefs.endpoint);
+        const cfReady = Boolean(cfEnabled && prefs.endpoint);
         cfCb.disabled = !cfReady;
         cfCb.checked = cfReady;
       }
       if (gitCb) {
-        const gitReady = Boolean(gitDesc?.ready);
+        const gitReady = Boolean(gitEnabled && gitDesc?.ready);
         gitCb.disabled = !gitReady;
         gitCb.checked = gitReady;
       }
       if (msgWrap) {
-        msgWrap.style.display = gitCb?.checked ? "block" : "none";
+        msgWrap.style.display = gitEnabled && gitCb?.checked ? "block" : "none";
       }
     };
 
@@ -308,8 +350,8 @@ export class CfPublisherPlugin extends HTMLElement {
       if (!btn || !listEl) return;
 
       const checkedCount = listEl.querySelectorAll(".woosh-cfw-item-check:checked").length;
-      const useCf = Boolean(cfCb?.checked);
-      const useGit = Boolean(gitCb?.checked);
+      const useCf = Boolean(!id("woosh-pub-target-cf-wrap")?.hidden && cfCb?.checked);
+      const useGit = Boolean(!id("woosh-pub-target-git-wrap")?.hidden && gitCb?.checked);
       if (msgWrap) {
         msgWrap.style.display = useGit ? "block" : "none";
       }
@@ -345,7 +387,8 @@ export class CfPublisherPlugin extends HTMLElement {
         return;
       }
 
-      const defaultThreshold = 1024 * 1024;
+      const cfPrefs = loadCfWorkerPrefs();
+      const defaultThreshold = cfPrefs.sizeThresholdBytes || 1024 * 1024;
       for (const item of pending) {
         const row = document.createElement("div");
         row.className = "woosh-cfw-checkrow";
@@ -374,7 +417,7 @@ export class CfPublisherPlugin extends HTMLElement {
         const bytes = Number(item.size || 0);
         const kb = bytes >= 1024 ? `${(bytes / 1024).toFixed(1)} KiB` : `${bytes} B`;
         const predictedTier = bytes > defaultThreshold ? "kv" : "static";
-        tierTag.textContent = `${kb} · ${predictedTier}`;
+        tierTag.textContent = cfPrefs.enabled ? `${kb} · ${predictedTier}` : kb;
 
         const discardBtn = document.createElement("button");
         discardBtn.type = "button";
@@ -809,7 +852,7 @@ export class CfPublisherPlugin extends HTMLElement {
         if (d.action !== "save" && d.action !== "promote-draft") return;
         const cfPrefs = loadCfWorkerPrefs();
         const kpInfo = getStoredKeypairInfo();
-        if (!cfPrefs.useAsDefaultSave || !cfPrefs.endpoint || !kpInfo) return;
+        if (!cfPrefs.enabled || !cfPrefs.useAsDefaultSave || !cfPrefs.endpoint || !kpInfo) return;
 
         d.waitUntil?.(
           (async () => {

@@ -15,7 +15,11 @@ import { normalizeSiteRelativePath } from "../../lib/persistStore.js";
 import { fetchWithRetry, fetchWithTimeout, parseJsonOrThrow } from "../../lib/net.js";
 
 function resolveEndpoint(overrideEndpoint) {
-  const raw = (overrideEndpoint ?? loadCfWorkerPrefs().endpoint ?? "").trim();
+  const prefs = loadCfWorkerPrefs();
+  if (overrideEndpoint === undefined && !prefs.enabled) {
+    throw new Error("CF Worker persistence is disabled in CF Worker Configuration.");
+  }
+  const raw = (overrideEndpoint ?? prefs.endpoint ?? "").trim();
   if (!raw) {
     throw new Error("CF Worker endpoint is not configured. Set it in Site Configuration.");
   }

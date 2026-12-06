@@ -8,12 +8,15 @@ import {
   computeAssetPersistenceState,
   evaluateAssetWarnings,
   getDefaultAssetDir,
+  getEnabledAssetTargets,
   inferAssetContentType,
   isImageAsset,
   isTraditionalWebExtension,
   normalizeAssetFolder,
   sanitizeAssetFilename,
 } from "./assetUploaderCore.js";
+import { loadCfWorkerPrefs, saveCfWorkerPrefs } from "./cfWorkerAuth.js";
+import { getWooshLocalStore } from "../../lib/nsstore.js";
 
 test("getDefaultAssetDir returns /assets/<year>/ for toolbar and edited file folder for block-editor", () => {
   const fixedDate = new Date("2026-08-15T12:00:00Z");
@@ -177,4 +180,81 @@ test("computeAssetPersistenceState enables only FS API (with dir handle), Git, a
   assert.equal(remoteState.hasAnyActive, true);
   assert.deepEqual(remoteState.activeIds, ["git", "cf"]);
   assert.equal(remoteState.targets.opfs.available, false);
+
+  // Explicit cfPrefs.enabled = false overrides saved endpoint & keypair
+  const cfDisabledState = computeAssetPersistenceState({
+    persistPrefs: { useFsApi: false },
+    dirHandle: { name: "ignored" },
+    gitPrefs: { enabled: false, endpoint: "https://git.example.com" },
+    cfPrefs: { enabled: false, endpoint: "https://cf.example.com" },
+    cfKeypairInfo: { configured: true, unlocked: true },
+  });
+  assert.equal(cfDisabledState.hasAnyActive, false);
+  assert.equal(cfDisabledState.targets.cf.enabled, false);
+  assert.equal(cfDisabledState.targets.cf.available, false);
+  assert.equal(cfDisabledState.targets.cf.detail, "Disabled in CF Worker Configuration");
+});
+
+test("getEnabledAssetTargets omits disabled persistence backends and excluded OPFS", () => {
+  const onlyGitAndFs = computeAssetPersistenceState({
+    persistPrefs: { useFsApi: true },
+    dirHandle: null,
+    gitPrefs: { enabled: true, endpoint: "/_woosh_git_sandbox", provider: "github", repo: "acme/site", branch: "main" },
+    cfPrefs: { enabled: false, endpoint: "https://cf.example.com" },
+    cfKeypairInfo: { configured: true, unlocked: true },
+  });
+  assert.deepEqual(
+    getEnabledAssetTargets(onlyGitAndFs).map((t) => t.id),
+    ["fsapi", "git"]
+  );
+
+  const noneEnabled = computeAssetPersistenceState({
+    persistPrefs: { useFsApi: false, useOpfs: true },
+    dirHandle: { name: "ignored" },
+    gitPrefs: { enabled: false, endpoint: "https://git.example.com" },
+    cfPrefs: { enabled: false, endpoint: "https://cf.example.com" },
+    cfKeypairInfo: { configured: true, unlocked: true },
+  });
+  assert.deepEqual(getEnabledAssetTargets(noneEnabled), []);
+
+  const allEnabled = computeAssetPersistenceState({
+    persistPrefs: { useFsApi: true },
+    dirHandle: { name: "site" },
+    gitPrefs: { enabled: true, endpoint: "/_woosh_git_sandbox" },
+    cfPrefs: { enabled: true, endpoint: "/_woosh_cf_sandbox" },
+    cfKeypairInfo: { configured: true, unlocked: false },
+  });
+  assert.deepEqual(
+    getEnabledAssetTargets(allEnabled).map((t) => t.id),
+    ["fsapi", "git", "cf"]
+  );
+});
+
+test("loadCfWorkerPrefs and saveCfWorkerPrefs track explicit enabled flag with legacy endpoint inference", () => {
+  const store = getWooshLocalStore("woosh");
+  store.removeItem("cfWorkerPrefs");
+
+  // Blank installation defaults to disabled
+  const initial = loadCfWorkerPrefs();
+  assert.equal(initial.enabled, false);
+  assert.equal(initial.endpoint, "");
+
+  // Legacy saved config without explicit enabled field infers enabled from non-empty endpoint
+  store.setItem("cfWorkerPrefs", { endpoint: "https://legacy-worker.example.com/" });
+  const legacyLoaded = loadCfWorkerPrefs();
+  assert.equal(legacyLoaded.enabled, true);
+  assert.equal(legacyLoaded.endpoint, "https://legacy-worker.example.com/");
+
+  // Explicitly disabling preserves endpoint and keeps enabled: false
+  const disabledSaved = saveCfWorkerPrefs({ enabled: false });
+  assert.equal(disabledSaved.enabled, false);
+  assert.equal(disabledSaved.endpoint, "https://legacy-worker.example.com");
+  assert.equal(loadCfWorkerPrefs().enabled, false);
+
+  // Re-enabling preserves saved endpoint
+  const reenabled = saveCfWorkerPrefs({ enabled: true });
+  assert.equal(reenabled.enabled, true);
+  assert.equal(reenabled.endpoint, "https://legacy-worker.example.com");
+
+  store.removeItem("cfWorkerPrefs");
 });

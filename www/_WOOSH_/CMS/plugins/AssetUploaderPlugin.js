@@ -34,6 +34,7 @@ import {
   evaluateAssetWarnings,
   formatBytes,
   getDefaultAssetDir,
+  getEnabledAssetTargets,
   inferAssetContentType,
   isImageAsset,
 } from "../lib/assetUploaderCore.js";
@@ -526,7 +527,7 @@ export class AssetUploaderPlugin extends HTMLElement {
             <div class="wau-warning-list" id="wau-warning-list" hidden role="status" aria-live="polite"></div>
 
             <div class="woosh-form-group">
-              <label>Persistence Targets (OPFS disabled)</label>
+              <label id="wau-targets-label">Enabled Persistence Targets</label>
               <div class="wau-targets-box" id="wau-targets-box"></div>
             </div>
 
@@ -806,14 +807,18 @@ export class AssetUploaderPlugin extends HTMLElement {
     const box = this._id("wau-targets-box");
     if (!box || !this._availability) return;
 
-    const ordered = [
-      this._availability.targets.fsapi,
-      this._availability.targets.git,
-      this._availability.targets.cf,
-      this._availability.targets.opfs,
-    ];
+    const enabledTargets = getEnabledAssetTargets(this._availability);
 
-    box.innerHTML = ordered
+    if (enabledTargets.length === 0) {
+      box.innerHTML = `
+        <div class="wau-target-row is-unavailable">
+          <span>No asset upload targets are currently enabled. Enable File System API, CF Worker, or Git Worker in <a href="/_WOOSH_/CMS/config.html" style="color: var(--text-link, var(--accent)); font-weight: 600;">Site Configuration</a>.</span>
+        </div>
+      `;
+      return;
+    }
+
+    box.innerHTML = enabledTargets
       .map((t) => {
         const isChecked = t.available && Boolean(this._selectedTargets[t.id]);
         return `
@@ -939,7 +944,7 @@ export class AssetUploaderPlugin extends HTMLElement {
     const hasActiveTargets = Boolean(this._availability?.hasAnyActive);
     if (!hasActiveTargets && this._availability) {
       this._showError(
-        "No active upload persistence targets available. Connect a Master Directory (File System API), enable Git Worker, or configure Cloudflare Worker API in Site Configuration (OPFS is disabled for asset uploads)."
+        "No active upload persistence targets available. Connect a Master Directory (File System API), enable Git Worker, or enable Cloudflare Worker API in Site Configuration."
       );
     } else if (this._phase === "form" && this._id("wau-error-banner")?.dataset?.source === "no-targets") {
       this._clearError();

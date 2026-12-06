@@ -58,9 +58,30 @@
                         <div id="woosh-success-msg" class="woosh-success" role="status" aria-live="polite"></div>
                         <div id="woosh-error-msg" class="woosh-error" role="alert"></div>
 
-                        <!-- ═══ ENDPOINT & AUTH KEYPAIR PANEL ═══ -->
-                        <div class="settings-panel" id="cf-worker-panel">
-                            <h3><svg-icon src="../ionicons/svg/key.svg" class="icon"></svg-icon> <span>Endpoint &amp; Shared Publisher Keypair</span></h3>
+                        <!-- ═══ CF WORKER ENABLE SWITCH ═══ -->
+                        <div class="settings-panel" id="cf-worker-enable-panel">
+                            <h3><svg-icon src="../ionicons/svg/cloud-upload.svg" class="icon"></svg-icon> <span>CF Worker Persistence Activation</span></h3>
+                            <p>Enable Cloudflare Worker (or portable VPS) persistence to push edited pages and assets over HTTPS using stateless ECDSA P-256 signatures.</p>
+
+                            <div class="settings-group">
+                                <label class="switch">
+                                    <input type="checkbox" id="cf-worker-enabled" aria-label="Enable CF Worker Persistence" />
+                                    <span class="slider"></span>
+                                </label>
+                                <div>
+                                    <div class="settings-label" onclick="document.getElementById('cf-worker-enabled').click()">
+                                        Enable CF Worker Persistence
+                                    </div>
+                                    <div class="status-text" id="cf-enabled-status">
+                                        CF Worker persistence is disabled.
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- ═══ ENDPOINT & PERSIST OPTIONS PANEL ═══ -->
+                        <div class="settings-panel" id="cf-worker-config-panel">
+                            <h3><svg-icon src="../ionicons/svg/server.svg" class="icon"></svg-icon> <span>CF Worker Endpoint &amp; Persist Behavior</span></h3>
                             <p>Publish pages and assets directly to your Cloudflare Worker with stateless ECDSA P-256 verification. This same keypair can also sign requests for the <a href="./git-worker.html">Git Repository Persistence Worker</a> (each Worker validates requests against its own <code>AUTHORIZED_KEYS</code> secret).</p>
 
                             <div class="woosh-form-group">
@@ -83,8 +104,29 @@
                                 <p class="woosh-help-text">The unified <strong>Publish</strong> button on the WOOSH CMS toolbar opens a pre-publish checklist of all pending local edits before pushing live.</p>
                             </div>
 
+                            <div class="btn-row btn-row--compact" style="margin-top: 0.75rem;">
+                                <button type="button" class="config-btn primary config-btn--sm" id="btn-cf-save-prefs">
+                                    <svg-icon src="../ionicons/svg/save.svg" class="icon"></svg-icon>
+                                    <span>Save CF Worker Prefs</span>
+                                </button>
+                                <button type="button" class="config-btn secondary config-btn--sm" id="btn-cf-test-health">
+                                    <svg-icon src="../ionicons/svg/pulse.svg" class="icon"></svg-icon>
+                                    <span>Test Endpoint</span>
+                                </button>
+                                <button type="button" class="config-btn secondary config-btn--sm" id="btn-cf-export-wget">
+                                    <svg-icon src="../ionicons/svg/list.svg" class="icon"></svg-icon>
+                                    <span>Export wget -i URLs</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- ═══ SHARED AUTH KEYPAIR PANEL ═══ -->
+                        <div class="settings-panel" id="cf-shared-keypair-panel">
+                            <h3><svg-icon src="../ionicons/svg/key.svg" class="icon"></svg-icon> <span>Shared Publisher Keypair (ECDSA P-256)</span></h3>
+                            <p id="cf-shared-key-git-note" class="woosh-help-text" hidden style="margin-top: 0; margin-bottom: 0.85rem;">CF Worker persistence is disabled; this shared ECDSA keypair panel remains visible because Git Repository Persistence uses it too.</p>
+
                             <div class="woosh-form-group">
-                                <label>Shared Publisher Asymmetric Keypair (ECDSA P-256)</label>
+                                <label>Keypair Status &amp; Password Vault</label>
                                 <div id="cf-keypair-status" class="status-text status-text--folder">
                                     Checking publisher keypair...
                                 </div>
@@ -148,18 +190,6 @@
                                         <svg-icon src="../ionicons/svg/copy.svg" class="icon"></svg-icon>
                                         <span>Copy AUTHORIZED_KEYS</span>
                                     </button>
-                                    <button type="button" class="config-btn primary config-btn--sm" id="btn-cf-save-prefs">
-                                        <svg-icon src="../ionicons/svg/save.svg" class="icon"></svg-icon>
-                                        <span>Save CF Worker Prefs</span>
-                                    </button>
-                                    <button type="button" class="config-btn secondary config-btn--sm" id="btn-cf-test-health">
-                                        <svg-icon src="../ionicons/svg/pulse.svg" class="icon"></svg-icon>
-                                        <span>Test Endpoint</span>
-                                    </button>
-                                    <button type="button" class="config-btn secondary config-btn--sm" id="btn-cf-export-wget">
-                                        <svg-icon src="../ionicons/svg/list.svg" class="icon"></svg-icon>
-                                        <span>Export wget -i URLs</span>
-                                    </button>
                                 </div>
                             </div>
                         </div>
@@ -167,7 +197,7 @@
                         <!-- ═══ DOWNLOAD & DEPLOY GUIDE ═══ -->
                         <div class="settings-panel" id="cf-worker-deploy-guide">
                             <h3><svg-icon src="../ionicons/svg/terminal.svg" class="icon"></svg-icon> <span>Download &amp; Deploy the Cloudflare Worker</span></h3>
-                            <p>The Worker code lives inside <code>_WOOSH_/CMS/cf-worker/</code> and runs on the Cloudflare Workers Free tier (unlimited static asset reads, 100k/day Worker KV + API invocations). Keep its folder structure identical when copying to a deploy directory.</p>
+                            <p>The Worker code lives inside <code>_WOOSH_/CMS/cf-worker/</code> and runs on the Cloudflare Workers Free tier (unlimited static asset reads, 100k/day Worker KV + API invocations). Keep its folder structure identical when copying to a deploy directory. For bundling an OS-specific Win/macOS/Linux client archive with portable Node, Wrangler, and Chrome instructions, see the <a href="/_WOOSH_/site/docs/packaging.html">Packaging Guide</a> and <a href="/_WOOSH_/site/docs/client-guide.html">Client Guide</a>.</p>
 
                             <div class="woosh-form-group">
                                 <label>1. Download or Copy Worker Files (<code>/_WOOSH_/CMS/cf-worker/</code>)</label>
@@ -248,6 +278,7 @@ PORT=8080 DATA_DIR=/var/www/woosh-data node _WOOSH_/CMS/cf-worker/vps-server.js<
                 loadCfWorkerPrefs,
             } from "./lib/cfWorkerAuth.js";
             import { checkCfWorkerHealth, exportCfWorkerUrls } from "./lib/cfWorkerClient.js";
+            import { loadGitWorkerPrefs } from "./lib/gitWorkerClient.js";
 
             const successMsg = document.getElementById("woosh-success-msg");
             const errorMsg = document.getElementById("woosh-error-msg");
@@ -264,6 +295,12 @@ PORT=8080 DATA_DIR=/var/www/woosh-data node _WOOSH_/CMS/cf-worker/vps-server.js<
                 setTimeout(() => errorMsg.classList.remove("visible"), 5000);
             }
 
+            const cfEnabledToggle = document.getElementById("cf-worker-enabled");
+            const cfEnabledStatus = document.getElementById("cf-enabled-status");
+            const cfConfigPanel = document.getElementById("cf-worker-config-panel");
+            const cfSharedKeypairPanel = document.getElementById("cf-shared-keypair-panel");
+            const cfSharedKeyGitNote = document.getElementById("cf-shared-key-git-note");
+            const cfDeployGuidePanel = document.getElementById("cf-worker-deploy-guide");
             const cfEndpointInput = document.getElementById("cf-worker-endpoint");
             const cfDefaultSaveCheckbox = document.getElementById("cf-worker-default-save");
             const cfKeypairStatus = document.getElementById("cf-keypair-status");
@@ -284,6 +321,30 @@ PORT=8080 DATA_DIR=/var/www/woosh-data node _WOOSH_/CMS/cf-worker/vps-server.js<
             const btnCfSavePrefs = document.getElementById("btn-cf-save-prefs");
             const btnCfTestHealth = document.getElementById("btn-cf-test-health");
             const btnCfExportWget = document.getElementById("btn-cf-export-wget");
+
+            function syncCfPanelVisibility(cfEnabled) {
+                const enabled = Boolean(cfEnabled);
+                const gitEnabled = Boolean(loadGitWorkerPrefs().enabled);
+                const hashKeypair = window.location.hash === "#cf-shared-keypair-panel";
+
+                if (cfEnabledStatus) {
+                    if (enabled) {
+                        cfEnabledStatus.textContent = "CF Worker persistence is enabled for Persist and Publish targets.";
+                        cfEnabledStatus.className = "status-text status-text--enabled";
+                    } else {
+                        cfEnabledStatus.textContent = "CF Worker persistence is disabled.";
+                        cfEnabledStatus.className = "status-text status-text--disabled";
+                    }
+                }
+                if (cfConfigPanel) cfConfigPanel.hidden = !enabled;
+                if (cfDeployGuidePanel) cfDeployGuidePanel.hidden = !enabled;
+                if (cfSharedKeypairPanel) {
+                    cfSharedKeypairPanel.hidden = !(enabled || gitEnabled || hashKeypair);
+                }
+                if (cfSharedKeyGitNote) {
+                    cfSharedKeyGitNote.hidden = enabled || !gitEnabled;
+                }
+            }
 
             async function syncKeyToLocalSandboxIfUsed(infoOrKp) {
                 const endpoint = (cfEndpointInput?.value || "").trim();
@@ -316,6 +377,8 @@ PORT=8080 DATA_DIR=/var/www/woosh-data node _WOOSH_/CMS/cf-worker/vps-server.js<
 
             function renderCfWorkerPanel() {
                 const prefs = loadCfWorkerPrefs();
+                if (cfEnabledToggle) cfEnabledToggle.checked = Boolean(prefs.enabled);
+                syncCfPanelVisibility(prefs.enabled);
                 if (cfEndpointInput) cfEndpointInput.value = prefs.endpoint || "";
                 if (cfDefaultSaveCheckbox) cfDefaultSaveCheckbox.checked = Boolean(prefs.useAsDefaultSave);
 
@@ -350,12 +413,26 @@ PORT=8080 DATA_DIR=/var/www/woosh-data node _WOOSH_/CMS/cf-worker/vps-server.js<
                 }
             }
 
+            cfEnabledToggle?.addEventListener("change", () => {
+                const nextEnabled = Boolean(cfEnabledToggle.checked);
+                saveCfWorkerPrefs({ enabled: nextEnabled });
+                syncCfPanelVisibility(nextEnabled);
+                showSuccess(
+                    nextEnabled
+                        ? "CF Worker persistence enabled."
+                        : "CF Worker persistence disabled."
+                );
+            });
+
             btnCfUseSandbox?.addEventListener("click", async () => {
                 cfEndpointInput.value = "/_woosh_cf_sandbox";
                 saveCfWorkerPrefs({
+                    enabled: true,
                     endpoint: "/_woosh_cf_sandbox",
                     useAsDefaultSave: Boolean(cfDefaultSaveCheckbox.checked),
                 });
+                if (cfEnabledToggle) cfEnabledToggle.checked = true;
+                syncCfPanelVisibility(true);
                 const info = getStoredKeypairInfo();
                 if (info) await syncKeyToLocalSandboxIfUsed(info);
                 showSuccess("Configured local CF Worker preview sandbox (/_woosh_cf_sandbox).");
@@ -563,10 +640,12 @@ PORT=8080 DATA_DIR=/var/www/woosh-data node _WOOSH_/CMS/cf-worker/vps-server.js<
 
             btnCfSavePrefs?.addEventListener("click", async () => {
                 const endpoint = (cfEndpointInput.value || "").trim().replace(/\/+$/, "");
-                saveCfWorkerPrefs({
+                const saved = saveCfWorkerPrefs({
+                    enabled: Boolean(cfEnabledToggle?.checked),
                     endpoint,
                     useAsDefaultSave: Boolean(cfDefaultSaveCheckbox.checked),
                 });
+                syncCfPanelVisibility(saved.enabled);
                 const info = getStoredKeypairInfo();
                 if (info) await syncKeyToLocalSandboxIfUsed(info);
                 showSuccess("CF Worker preferences saved.");

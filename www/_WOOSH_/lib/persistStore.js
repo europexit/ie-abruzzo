@@ -124,7 +124,7 @@ export function inferChangeKind(sitePath) {
   if (p === "_WOOSH_/sitemap.html" || p.endsWith("/sitemap.html")) return "sitemap";
   if (p === "sitemap.xml" || p.endsWith("/sitemap.xml")) return "sitemap-xml";
   if (p === "feed.xml" || p.endsWith(".atom")) return "feed";
-  if (p.endsWith("-pagemesh.json") || p.startsWith("indexes/")) return "search-index";
+  if (p.endsWith("-pagemesh.json") || p.startsWith("pagemesh-indexes/") || p.startsWith("indexes/")) return "search-index";
   if (p.endsWith("-todelete.html") || p.endsWith("-todelete.htm")) return "delete-marker";
   if (p.endsWith("index.html")) return "page";
   return p.endsWith(".html") || p.endsWith(".htm") ? "page" : "asset";

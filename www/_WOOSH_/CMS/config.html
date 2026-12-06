@@ -163,7 +163,7 @@
                                     </label>
                                     <span id="cap-badge-opfs" class="cap-status">Checking...</span>
                                 </div>
-                                <p class="woosh-help-text">Automatically falls back to Service Worker Cache (with an alert) if OPFS is unsupported or blocked in the current browser.</p>
+                                <p class="woosh-help-text" id="persist-opfs-help" hidden>Automatically falls back to Service Worker Cache (with an alert) if OPFS is unsupported or blocked in the current browser.</p>
                             </div>
 
                             <div class="woosh-form-group persist-checkbox-row" id="persist-row-sw-cache">
@@ -217,37 +217,42 @@
 
                             <div id="persist-opfs-fallback-alert" class="woosh-warning-alert" role="alert"></div>
 
-                            <div class="woosh-form-group">
-                                <label for="persist-sw-precache-path">Service Worker Startup Precache Path</label>
-                                <input type="text" id="persist-sw-precache-path" value="/_WOOSH_/cached" placeholder="/_WOOSH_/cached" />
-                                <p class="woosh-help-text">Website folder path (e.g. <code>/_WOOSH_/cached</code>) whose assets (such as <code>include-html</code> partials and logos) are precached when the Service Worker starts so they load instantaneously on every page. The generated <code>/woosh-sw.js</code> lives at your site root (<code>/</code>) so it needs zero custom HTTP headers (no <code>Service-Worker-Allowed</code>).</p>
-                                <div id="sw-status-text" class="status-text" style="margin-top: 0.5rem;">Checking Service Worker status...</div>
-                                <div class="btn-row btn-row--compact">
-                                    <button type="button" class="config-btn primary config-btn--sm" id="btn-persist-save">
-                                        <svg-icon src="../ionicons/svg/checkmark.svg" class="icon"></svg-icon>
-                                        <span>Save Persistence Options</span>
-                                    </button>
-                                    <button type="button" class="config-btn secondary config-btn--sm" id="btn-sw-regenerate">
-                                        <svg-icon src="../ionicons/svg/code-slash.svg" class="icon"></svg-icon>
-                                        <span>Regenerate /woosh-sw.js</span>
-                                    </button>
-                                    <button type="button" class="config-btn secondary config-btn--sm" id="btn-sw-warm-precache">
-                                        <svg-icon src="../ionicons/svg/flash.svg" class="icon"></svg-icon>
-                                        <span>Warm SW Precache</span>
-                                    </button>
-                                    <button type="button" class="config-btn secondary config-btn--sm" id="btn-sw-clear-precache">
-                                        <svg-icon src="../ionicons/svg/refresh.svg" class="icon"></svg-icon>
-                                        <span>Clear SW Assets Precache</span>
-                                    </button>
-                                    <button type="button" class="config-btn secondary config-btn--sm" id="btn-sw-clear-edits">
-                                        <svg-icon src="../ionicons/svg/trash.svg" class="icon"></svg-icon>
-                                        <span>Clear Local Preview Edits</span>
-                                    </button>
+                            <div class="persist-subbox" id="persist-sw-options-subbox" hidden>
+                                <div class="woosh-form-group woosh-form-group--borderless">
+                                    <label for="persist-sw-precache-path">Service Worker Startup Precache Path</label>
+                                    <input type="text" id="persist-sw-precache-path" value="/_WOOSH_/cached" placeholder="/_WOOSH_/cached" />
+                                    <p class="woosh-help-text">Website folder path (e.g. <code>/_WOOSH_/cached</code>) whose assets (such as <code>include-html</code> partials and logos) are precached when the Service Worker starts so they load instantaneously on every page. The generated <code>/woosh-sw.js</code> lives at your site root (<code>/</code>) so it needs zero custom HTTP headers (no <code>Service-Worker-Allowed</code>).</p>
+                                    <div id="sw-status-text" class="status-text" style="margin-top: 0.5rem;">Checking Service Worker status...</div>
+                                    <div class="btn-row btn-row--compact">
+                                        <button type="button" class="config-btn secondary config-btn--sm" id="btn-sw-regenerate">
+                                            <svg-icon src="../ionicons/svg/code-slash.svg" class="icon"></svg-icon>
+                                            <span>Regenerate /woosh-sw.js</span>
+                                        </button>
+                                        <button type="button" class="config-btn secondary config-btn--sm" id="btn-sw-warm-precache">
+                                            <svg-icon src="../ionicons/svg/flash.svg" class="icon"></svg-icon>
+                                            <span>Warm SW Precache</span>
+                                        </button>
+                                        <button type="button" class="config-btn secondary config-btn--sm" id="btn-sw-clear-precache">
+                                            <svg-icon src="../ionicons/svg/refresh.svg" class="icon"></svg-icon>
+                                            <span>Clear SW Assets Precache</span>
+                                        </button>
+                                        <button type="button" class="config-btn secondary config-btn--sm" id="btn-sw-clear-edits">
+                                            <svg-icon src="../ionicons/svg/trash.svg" class="icon"></svg-icon>
+                                            <span>Clear Local Preview Edits</span>
+                                        </button>
+                                    </div>
                                 </div>
                             </div>
 
-                            <div class="persist-subbox">
-                                <h4>Pending Edits Since Last Cloudflare Publication</h4>
+                            <div class="btn-row btn-row--compact" style="margin-top: 0.85rem;">
+                                <button type="button" class="config-btn primary config-btn--sm" id="btn-persist-save">
+                                    <svg-icon src="../ionicons/svg/checkmark.svg" class="icon"></svg-icon>
+                                    <span>Save Persistence Options</span>
+                                </button>
+                            </div>
+
+                            <div class="persist-subbox" id="persist-pending-subbox">
+                                <h4>Pending Edits Since Last Publication</h4>
                                 <div id="persist-pending-status" class="status-text status-text--folder" style="margin-bottom: 0.75rem;">Checking pending queue...</div>
                                 <div class="btn-row btn-row--compact">
                                     <button type="button" class="btn-danger config-btn--sm" id="btn-clear-pending">
@@ -262,6 +267,7 @@
                         <div class="settings-panel" id="cf-worker-link-panel">
                             <h3><svg-icon src="../ionicons/svg/cloud-upload.svg" class="icon"></svg-icon> <span>CF Worker Static Assets (&ldquo;CF worker&rdquo;)</span></h3>
                             <p>Keypair authentication, Worker endpoint configuration, download links, and Wrangler deployment instructions now have their own dedicated configuration page.</p>
+                            <div id="cf-link-panel-status" class="status-text" style="margin-bottom: 0.9rem;">Status: Checking...</div>
                             <div class="btn-row">
                                 <a href="./cf-worker.html" class="config-btn primary" style="text-decoration: none;">
                                     <svg-icon src="../ionicons/svg/key.svg" class="icon"></svg-icon>
@@ -1201,6 +1207,9 @@
             const persistSwCacheCheck = document.getElementById("persist-use-sw-cache");
             const persistDownloadCheck = document.getElementById("persist-use-download");
             const persistFsApiCheck = document.getElementById("persist-use-fs-api");
+            const persistOpfsHelp = document.getElementById("persist-opfs-help");
+            const persistSwOptionsSubbox = document.getElementById("persist-sw-options-subbox");
+            const persistPendingSubbox = document.getElementById("persist-pending-subbox");
             const persistPrecacheInput = document.getElementById("persist-sw-precache-path");
             const persistOpfsAlert = document.getElementById("persist-opfs-fallback-alert");
             const swStatusText = document.getElementById("sw-status-text");
@@ -1212,6 +1221,24 @@
             const btnSwClearEdits = document.getElementById("btn-sw-clear-edits");
             const btnClearPending = document.getElementById("btn-clear-pending");
             const fsMasterDirSubbox = document.getElementById("fs-master-dir-subbox");
+
+            let remoteWorkersEnabled = { cf: false, git: false };
+
+            function syncPersistOptionVisibility() {
+                const opfsEnabled = Boolean(persistOpfsCheck?.checked);
+                const swCacheEnabled = Boolean(persistSwCacheCheck?.checked);
+                const fsApiEnabled = Boolean(persistFsApiCheck?.checked);
+                const pendingCount = getPendingChanges().length;
+
+                if (persistOpfsHelp) persistOpfsHelp.hidden = !opfsEnabled;
+                if (fsMasterDirSubbox) fsMasterDirSubbox.hidden = !fsApiEnabled;
+                if (persistSwOptionsSubbox) {
+                    persistSwOptionsSubbox.hidden = !(opfsEnabled || swCacheEnabled);
+                }
+                if (persistPendingSubbox) {
+                    persistPendingSubbox.hidden = !(remoteWorkersEnabled.cf || remoteWorkersEnabled.git || pendingCount > 0);
+                }
+            }
 
             let browserCaps = null;
 
@@ -1358,6 +1385,7 @@
                     showOpfsFallbackAlert("");
                 }
                 await refreshSwAndPendingStatus();
+                syncPersistOptionVisibility();
             }
 
             async function applyAndSavePersistPrefs({ showToast = true } = {}) {
@@ -1405,6 +1433,7 @@
 
                 await refreshBrowserCapabilities();
                 await refreshSwAndPendingStatus();
+                syncPersistOptionVisibility();
                 if (fallbackMsg) {
                     showError(fallbackMsg);
                 } else if (showToast) {
@@ -1413,7 +1442,13 @@
             }
 
             btnPersistSave?.addEventListener("click", () => applyAndSavePersistPrefs({ showToast: true }));
-            persistOpfsCheck?.addEventListener("change", () => applyAndSavePersistPrefs({ showToast: false }));
+            persistOpfsCheck?.addEventListener("change", () => {
+                syncPersistOptionVisibility();
+                applyAndSavePersistPrefs({ showToast: false });
+            });
+            persistSwCacheCheck?.addEventListener("change", syncPersistOptionVisibility);
+            persistDownloadCheck?.addEventListener("change", syncPersistOptionVisibility);
+            persistFsApiCheck?.addEventListener("change", syncPersistOptionVisibility);
 
             btnSwRegenerate?.addEventListener("click", async () => {
                 try {
@@ -1831,8 +1866,28 @@
             });
 
             try {
-                const { loadGitWorkerPrefs } = await import("./lib/gitWorkerClient.js");
+                const [{ loadCfWorkerPrefs }, { loadGitWorkerPrefs }] = await Promise.all([
+                    import("./lib/cfWorkerAuth.js"),
+                    import("./lib/gitWorkerClient.js"),
+                ]);
+                const cfPrefs = loadCfWorkerPrefs();
                 const gitPrefs = loadGitWorkerPrefs();
+                remoteWorkersEnabled = {
+                    cf: Boolean(cfPrefs.enabled),
+                    git: Boolean(gitPrefs.enabled),
+                };
+
+                const cfStatusEl = document.getElementById("cf-link-panel-status");
+                if (cfStatusEl) {
+                    if (cfPrefs.enabled) {
+                        cfStatusEl.textContent = `Status: Enabled (${cfPrefs.endpoint || "endpoint not configured"})`;
+                        cfStatusEl.className = "status-text status-text--enabled";
+                    } else {
+                        cfStatusEl.textContent = "Status: Disabled (enable in CF Worker Configuration)";
+                        cfStatusEl.className = "status-text status-text--disabled";
+                    }
+                }
+
                 const gitStatusEl = document.getElementById("git-link-panel-status");
                 if (gitStatusEl) {
                     if (gitPrefs.enabled) {
@@ -1843,6 +1898,7 @@
                         gitStatusEl.className = "status-text status-text--disabled";
                     }
                 }
+                syncPersistOptionVisibility();
             } catch {}
 
             // Clear siteStructure from localStorage so only config and undo history remain

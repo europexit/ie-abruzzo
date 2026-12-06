@@ -419,14 +419,16 @@ export function computeAssetPersistenceState({
   const hasHandle = Boolean(dirHandle);
   const fsAvailable = fsEnabled && hasHandle;
 
+  const gitEnabled = Boolean(gitPrefs?.enabled);
   const gitEndpoint = String(gitPrefs?.endpoint || "").trim();
   const gitBranch = String(gitPrefs?.branch || "main").trim() || "main";
-  const gitAvailable = Boolean(gitPrefs?.enabled) && gitEndpoint.length > 0;
+  const gitAvailable = gitEnabled && gitEndpoint.length > 0;
 
   const cfEndpoint = String(cfPrefs?.endpoint || "").trim();
+  const cfEnabled = cfPrefs?.enabled !== undefined ? Boolean(cfPrefs.enabled) : cfEndpoint.length > 0;
   const cfHasKeypair = Boolean(cfKeypairInfo?.configured);
   const cfUnlocked = Boolean(cfKeypairInfo?.unlocked);
-  const cfAvailable = cfEndpoint.length > 0 && cfHasKeypair;
+  const cfAvailable = cfEnabled && cfEndpoint.length > 0 && cfHasKeypair;
 
   const activeIds = [];
   if (fsAvailable) activeIds.push("fsapi");
@@ -452,22 +454,26 @@ export function computeAssetPersistenceState({
       git: {
         id: "git",
         label: "Git Worker API",
+        enabled: gitEnabled,
         available: gitAvailable,
         endpoint: gitEndpoint,
         branch: gitBranch,
         detail: gitAvailable
           ? `${gitPrefs?.provider || "git"} · ${gitPrefs?.repo || gitEndpoint} (${gitBranch})`
-          : !gitPrefs?.enabled
+          : !gitEnabled
           ? "Disabled in Git Worker Configuration"
           : "Missing Git Worker endpoint",
       },
       cf: {
         id: "cf",
         label: "Cloudflare Worker API",
+        enabled: cfEnabled,
         available: cfAvailable,
         endpoint: cfEndpoint,
         unlocked: cfUnlocked,
-        detail: cfAvailable
+        detail: !cfEnabled
+          ? "Disabled in CF Worker Configuration"
+          : cfAvailable
           ? `${cfEndpoint}${cfUnlocked ? "" : " (will prompt to unlock keypair)"}`
           : !cfEndpoint
           ? "Missing CF Worker endpoint"
@@ -476,12 +482,27 @@ export function computeAssetPersistenceState({
       opfs: {
         id: "opfs",
         label: "OPFS",
+        enabled: false,
         available: false,
         disabled: true,
         detail: "Disabled for asset uploads",
       },
     },
   };
+}
+
+/**
+ * Returns only the enabled upload persistence targets for CMS UI rendering,
+ * omitting disabled backends and excluded OPFS storage.
+ *
+ * @param {ReturnType<typeof computeAssetPersistenceState>} persistenceState
+ * @returns {Array<{ id: string, label: string, enabled: boolean, available: boolean, detail: string }>}
+ */
+export function getEnabledAssetTargets(persistenceState) {
+  const targets = persistenceState?.targets || {};
+  return ["fsapi", "git", "cf"]
+    .map((id) => targets[id])
+    .filter((t) => Boolean(t && t.enabled && !t.disabled));
 }
 
 /**

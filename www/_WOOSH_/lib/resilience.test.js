@@ -20,7 +20,13 @@ import {
 } from "./net.js";
 import { createNSStore } from "./async-nsstore.js";
 import { generateRootServiceWorkerScript } from "./swGenerator.js";
-import { PageMeshDB, syncSitemapIndexes } from "./pageMesh.js";
+import {
+  INDEX_FOLDER,
+  PageMeshDB,
+  getCandidateIndexUrls,
+  getIndexUrlForPage,
+  syncSitemapIndexes,
+} from "./pageMesh.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_SW_PATH = path.resolve(__dirname, "../../woosh-sw.js");
@@ -415,6 +421,81 @@ test("pageMesh syncSitemapIndexes retains lastSync when all index fetches fail a
     assert.equal(recoveredSync.syncFailed, false);
     assert.equal(recoveredSync.updated, 1);
     assert.ok(recoveredSync.timestamp > 123456);
+  } finally {
+    globalThis.fetch = prevFetch;
+    globalThis.DOMParser = prevDOMParser;
+  }
+});
+
+test("pageMesh INDEX_FOLDER resolves canonical paths safely for undefined, null, and co-located empty string", () => {
+  assert.equal(INDEX_FOLDER, "/pagemesh-indexes");
+  assert.equal(getIndexUrlForPage("/"), "/pagemesh-indexes/index.json");
+  assert.equal(getIndexUrlForPage("/about.html"), "/pagemesh-indexes/about.html-pagemesh.json");
+  assert.equal(getIndexUrlForPage("/", null), "/pagemesh-indexes/index.json");
+  assert.equal(getIndexUrlForPage("/about.html", ""), "/about.html-pagemesh.json");
+
+  assert.deepEqual(getCandidateIndexUrls("/about.html", null), [
+    "/pagemesh-indexes/about.html-pagemesh.json",
+    "/pagemesh-indexes/about.json",
+    "/about.html-pagemesh.json",
+  ]);
+});
+
+test("pageMesh syncSitemapIndexes forces refresh and updates sync_state when indexFolder changes", async () => {
+  const prevFetch = globalThis.fetch;
+  const prevDOMParser = globalThis.DOMParser;
+
+  globalThis.DOMParser = class {
+    parseFromString(xml) {
+      const locs = Array.from(xml.matchAll(/<url>[\s\S]*?<loc>(.*?)<\/loc>[\s\S]*?(?:<lastmod>(.*?)<\/lastmod>)?[\s\S]*?<\/url>/g));
+      return {
+        querySelector: () => null,
+        querySelectorAll: () =>
+          locs.map((m) => ({
+            querySelector: (tag) => {
+              if (tag === "loc") return { textContent: m[1] };
+              if (tag === "lastmod") return m[2] ? { textContent: m[2] } : null;
+              return null;
+            },
+          })),
+      };
+    }
+  };
+
+  const requestedUrls = [];
+  globalThis.fetch = async (url) => {
+    requestedUrls.push(String(url));
+    return new Response(
+      JSON.stringify({
+        url: "/about.html",
+        title: `Loaded from ${url}`,
+        terms: { about: { tf: 1, headings: [], positions: [0] } },
+      }),
+      { status: 200 }
+    );
+  };
+
+  try {
+    const db = new PageMeshDB();
+    const pagesMap = new Map();
+    const xml = `<urlset><url><loc>/about.html</loc><lastmod>2026-01-01</lastmod></url></urlset>`;
+
+    const first = await syncSitemapIndexes({ db, pagesMap, sitemapXml: xml });
+    assert.equal(first.updated, 1);
+    assert.equal(requestedUrls[0], "/pagemesh-indexes/about.html-pagemesh.json");
+    assert.equal((await db.getMeta("sync_state")).indexFolder, "/pagemesh-indexes");
+
+    // Switching indexFolder should NOT skip based on cached lastmod; it must re-fetch from the new folder
+    const second = await syncSitemapIndexes({
+      db,
+      pagesMap,
+      sitemapXml: xml,
+      indexFolder: "/_WOOSH_/site/indexes",
+    });
+    assert.equal(second.updated, 1);
+    assert.equal(second.skipped, 0);
+    assert.equal(requestedUrls[1], "/_WOOSH_/site/indexes/about.html-pagemesh.json");
+    assert.equal((await db.getMeta("sync_state")).indexFolder, "/_WOOSH_/site/indexes");
   } finally {
     globalThis.fetch = prevFetch;
     globalThis.DOMParser = prevDOMParser;

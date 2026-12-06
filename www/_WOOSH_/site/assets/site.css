@@ -876,3 +876,67 @@ table.woosh-ref-table th {
     grid-template-columns: 1fr;
   }
 }
+
+/* ── 10. OS Switcher Tabs & Copyable Code Blocks ── */
+
+.woosh-os-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding: 0.3rem;
+  background-color: var(--surface-color);
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  margin: 0.75rem 0 1.25rem;
+}
+
+.woosh-os-tab {
+  min-height: 40px;
+  padding: 0.45rem 0.95rem;
+  font-size: 0.92rem;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  border: 1px solid transparent;
+  background-color: transparent;
+  color: var(--text-color);
+  box-shadow: none;
+}
+
+.woosh-os-tab:hover {
+  background-color: var(--btn-bg);
+  border-color: var(--border-color);
+}
+
+.woosh-os-tab[aria-selected="true"] {
+  background-color: var(--btn-bg);
+  color: var(--heading-color);
+  border-color: var(--link-color);
+}
+
+.woosh-os-panel[hidden] {
+  display: none;
+}
+
+.woosh-code-wrap {
+  position: relative;
+  margin: 0.85rem 0 1.25rem;
+}
+
+.woosh-code-wrap pre {
+  margin: 0;
+  padding-right: 5.5rem;
+}
+
+.woosh-copy-btn {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  min-height: 32px;
+  padding: 0.25rem 0.65rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  z-index: 2;
+}

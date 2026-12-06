@@ -8,11 +8,13 @@
  *
  * @license AGPL-3.0-only
  */
-
 import { escapeHtml, testStorage } from "./utils.js";
 import { isSystemFolderPath } from "./sitemap-generator.js";
 import { saveFileSmart, downloadAsBlob } from "./fileIO.js";
 import { fetchWithRetry, runWithConcurrency } from "./net.js";
+
+/** Default root-relative folder for per-page PageMesh JSON search indexes. */
+export const INDEX_FOLDER = "/pagemesh-indexes";
 
 // ==========================================
 // 1. BROWSER CAPABILITY & SANITIZATION HELPERS
@@ -728,12 +730,16 @@ export function normalizePagePath(pageUrl) {
   return path;
 }
 
-export function getIndexUrlForPage(pageUrl, indexFolder = "/indexes") {
+function normalizeIndexFolder(indexFolder) {
+  if (indexFolder === null || indexFolder === undefined) {
+    return INDEX_FOLDER;
+  }
+  return String(indexFolder).trim().replace(/\/+$/, "");
+}
+
+export function getIndexUrlForPage(pageUrl, indexFolder = INDEX_FOLDER) {
   const path = normalizePagePath(pageUrl);
-  const folder =
-    indexFolder !== null && indexFolder !== undefined
-      ? indexFolder.trim().replace(/\/+$/, "")
-      : "/indexes";
+  const folder = normalizeIndexFolder(indexFolder);
 
   if (folder) {
     if (path.endsWith(".html") || path.endsWith(".htm")) {
@@ -744,12 +750,9 @@ export function getIndexUrlForPage(pageUrl, indexFolder = "/indexes") {
   return `${path}-pagemesh.json`;
 }
 
-export function getCandidateIndexUrls(pageUrl, indexFolder = "/indexes") {
+export function getCandidateIndexUrls(pageUrl, indexFolder = INDEX_FOLDER) {
   const path = normalizePagePath(pageUrl);
-  const folder =
-    indexFolder !== null && indexFolder !== undefined
-      ? indexFolder.trim().replace(/\/+$/, "")
-      : "/indexes";
+  const folder = normalizeIndexFolder(indexFolder);
 
   const urls = [];
   if (folder) {
@@ -947,7 +950,7 @@ export function buildPageIndex(options = {}) {
  */
 export async function savePageIndexFile({
   pageIndex,
-  indexFolder = "/indexes",
+  indexFolder = INDEX_FOLDER,
   pageUrl,
   downloadOnly = false,
 }) {
@@ -978,7 +981,7 @@ export async function syncSitemapIndexes({
   pagesMap,
   sitemapUrl = "/sitemap.xml",
   sitemapXml = null,
-  indexFolder = "/indexes",
+  indexFolder = INDEX_FOLDER,
   systemFolder = "_WOOSH_",
   force = false,
 }) {
@@ -997,6 +1000,15 @@ export async function syncSitemapIndexes({
     return { total: 0, updated: 0, skipped: 0, failed: 0, timestamp: Date.now(), empty: true };
   }
 
+  const normalizedIndexFolder = normalizeIndexFolder(indexFolder);
+  const prevMeta = await db.getMeta("sync_state").catch(() => null);
+  const scopeChanged = Boolean(
+    prevMeta &&
+      ((prevMeta.sitemapUrl && prevMeta.sitemapUrl !== sitemapUrl) ||
+        (prevMeta.indexFolder !== undefined && prevMeta.indexFolder !== normalizedIndexFolder))
+  );
+  const effectiveForce = Boolean(force || scopeChanged);
+
   let updatedCount = 0;
   let skippedCount = 0;
   let failedCount = 0;
@@ -1007,7 +1019,7 @@ export async function syncSitemapIndexes({
     const entry = sitemapEntries[i];
     activeUrls.add(entry.loc);
     const cached = pagesMap.get(entry.loc);
-    const needsFetch = force || !cached || !cached.lastmod || isNewerLastmod(entry.lastmod, cached.lastmod);
+    const needsFetch = effectiveForce || !cached || !cached.lastmod || isNewerLastmod(entry.lastmod, cached.lastmod);
     if (!needsFetch) {
       skippedCount++;
     } else {
@@ -1019,7 +1031,7 @@ export async function syncSitemapIndexes({
   for (let i = 0; i < sitemapEntries.length; i++) {
     const entry = sitemapEntries[i];
     const cached = pagesMap.get(entry.loc);
-    const needsFetch = force || !cached || !cached.lastmod || isNewerLastmod(entry.lastmod, cached.lastmod);
+    const needsFetch = effectiveForce || !cached || !cached.lastmod || isNewerLastmod(entry.lastmod, cached.lastmod);
     if (!needsFetch && cached) {
       orderedResults[i] = cached;
     }
@@ -1071,7 +1083,6 @@ export async function syncSitemapIndexes({
   }
 
   await db.savePagesAndRebuildInverted(freshPages, { replaceAll: true });
-  const prevMeta = await db.getMeta("sync_state").catch(() => null);
   const allFailed =
     entriesToFetch.length > 0 &&
     updatedCount === 0 &&
@@ -1084,6 +1095,7 @@ export async function syncSitemapIndexes({
     key: "sync_state",
     lastSync: effectiveLastSync,
     sitemapUrl,
+    indexFolder: normalizedIndexFolder,
     pagesCount: freshPages.length,
     lastUpdatedCount: updatedCount,
     lastSkippedCount: skippedCount,

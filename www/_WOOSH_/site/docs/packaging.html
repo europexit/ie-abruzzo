@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Packaging Guide (Win / macOS / Linux) - WOOSH CMS</title>
+    <meta name="description" content="Developer guide for creating OS-specific WOOSH CMS archives with portable Node.js, Wrangler, Cloudflare Workers Free-Tier Static Assets configuration, and preinstalled Chrome launchers.">
+    <link rel="canonical" href="http://localhost:3000/_WOOSH_/site/docs/packaging.html">
+    <link rel="up" href="/_WOOSH_/site/docs/index.html" title="Documentation">
+    <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Packaging Guide (Win / macOS / Linux) - WOOSH CMS",
+  "description": "Developer guide for creating OS-specific WOOSH CMS archives with portable Node.js, Wrangler, Cloudflare Workers Free-Tier Static Assets configuration, and preinstalled Chrome launchers.",
+  "datePublished": "2026-12-05",
+  "author": { "@type": "Organization", "name": "Woosh" }
+}
+    </script>
+    <link rel="icon" type="image/x-icon" href="/favicon.ico">
+    <link rel="icon" type="image/svg+xml" href="/favicon.ico">
+    <meta name="color-scheme" content="light dark">
+    <script>
+        try {
+            const store = JSON.parse(localStorage.getItem("site-theme") || "{}");
+            const t = store.theme || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+            if (t) document.documentElement.dataset.theme = t;
+        } catch(e) {}
+    </script>
+    <link rel="stylesheet" href="/_WOOSH_/site/blank/style.css">
+    <script type="module" src="/_WOOSH_/woosh.js"></script>
+</head>
+<body>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+    <header>
+        <a href="/_WOOSH_/site/index.html" class="logo" aria-label="WOOSH CMS Home"><img src="/_WOOSH_/site/blank/logo.svg" alt="Woosh Logo"></a>
+        <input class="menu-btn" type="checkbox" id="menu-btn">
+        <label class="menu-icon" for="menu-btn" aria-label="Toggle navigation menu"><span></span></label>
+        <nav>
+            <include-html src="/_WOOSH_/site/assets/nav.html" shadow="none"></include-html>
+            <noscript><a href="/_WOOSH_/sitemap.html">Static Navigation Map</a></noscript>
+        </nav>
+    </header>
+    <main id="main-content">
+        <section class="hero-section"><auto-page-title></auto-page-title></section>
+        <div class="content-layout">
+            <article>
+                <p><auto-breadcrumbs root-label="Home"></auto-breadcrumbs></p>
+                <block-editor id="woosh-editable-content">
+                    <div class="woosh-doc-nav">
+                        <a href="/_WOOSH_/site/docs/index.html">Docs Hub</a>
+                        <a href="/_WOOSH_/site/docs/design.html">General Design</a>
+                        <a href="/_WOOSH_/site/docs/manual.html">User Manual</a>
+                        <a href="/_WOOSH_/site/docs/components.html">Components Reference</a>
+                        <a href="/_WOOSH_/site/docs/packaging.html">Packaging Guide</a>
+                        <a href="/_WOOSH_/site/docs/client-guide.html">Client Guide</a>
+                    </div>
+
+                    <h2>1. Goal &amp; Target Architecture</h2>
+                    <p>
+                        This guide shows developers how to package a complete, zero-install <strong>WOOSH CMS</strong> site bundle for non-technical clients on <strong>Windows</strong>, <strong>macOS</strong>, or <strong>Linux</strong> who already have <strong>Google Chrome</strong> installed. The client extracts one OS-specific archive, runs a launcher script that starts local <code>node</code> + <code>_WOOSH_/server.js</code> and opens Chrome on <code>http://localhost:3000</code>, edits pages on disk via the File System Access API, and deploys directly to the <strong>Cloudflare Workers Static Assets Free Tier</strong> with bundled <code>wrangler</code>.
+                    </p>
+
+                    <div class="woosh-notice">
+                        <strong>Why <code>http://localhost:3000</code> &amp; Preinstalled Chrome Matter</strong>
+                        <p style="margin: 0.45rem 0 0;">
+                            Chrome restricts the File System Access API (<code>window.showDirectoryPicker()</code>) and Service Workers (<code>/woosh-sw.js</code>) to secure contexts (<code>https://</code> or <code>http://localhost</code>). Opening the site over <code>file://</code> or an unencrypted LAN IP disables direct folder writes. Running bundled portable Node + <code>_WOOSH_/server.js</code> on <code>localhost:3000</code> gives the client full read/write folder editing in their preinstalled Chrome with zero system-wide Node or npm installation.
+                        </p>
+                    </div>
+
+                    <h2>2. Required Archive Directory Layout</h2>
+                    <p>
+                        Assemble the bundle inside a single root folder (for example, <code>woosh-site-bundle/</code>). Place the entire WOOSH site root at <code>./public/</code> so three systems align automatically with zero path overrides:
+                    </p>
+                    <ul>
+                        <li><strong>Cloudflare Static Assets (<code>wrangler.toml</code>):</strong> <code>[assets] directory = "./public"</code> deploys <code>public/</code> directly as the website root (<code>/</code>).</li>
+                        <li><strong>WOOSH Local Server (<code>public/_WOOSH_/server.js</code>):</strong> Automatically defaults <code>rootDir</code> to the parent of <code>_WOOSH_</code>, which resolves cleanly to <code>./public/</code>.</li>
+                        <li><strong>Browser File System Access API:</strong> When the client selects <code>public/</code> in <a href="/_WOOSH_/CMS/config.html">Site Configuration</a>, <code>validateMasterDirectory()</code> verifies <code>_WOOSH_/sitemap.html</code> and <code>_WOOSH_/CMS/</code> directly inside that folder.</li>
+                    </ul>
+
+                    <div class="woosh-code-wrap">
+                        <pre><code>woosh-site-bundle/
+├── wrangler.toml                 # CF Workers Free-Tier Static Assets config (points to ./public)
+├── README.txt                    # Short 4-step handoff instructions for the client
+├── start-woosh.{bat|command|sh}  # Starts portable Node server &amp; opens preinstalled Chrome
+├── deploy-site.{bat|command|sh}  # Runs bundled Wrangler deploy from ./public
+├── runtime/
+│   └── node/                     # Official portable Node.js LTS binaries for target OS/CPU
+├── tools/
+│   └── wrangler/                 # Local npm install of wrangler + OS-matched workerd binary
+└── public/                       # &lt;-- WOOSH site root (client connects Chrome to THIS folder)
+    ├── .assetsignore             # Excludes _WOOSH_/CMS/, server.js, and OS junk from CF deploy
+    ├── index.html                # Built site entry page
+    ├── robots.txt
+    ├── sitemap.xml
+    ├── feed.xml
+    ├── woosh-sw.js               # Root-scoped Service Worker
+    ├── assets/                   # Shared site images, CSS, and partials
+    └── _WOOSH_/                  # Complete WOOSH installation (woosh.js, lib/, plugins/, CMS/, site/)</code></pre>
+                    </div>
+
+                    <h2>3. Configure Cloudflare Static Assets Free Tier</h2>
+                    <p>
+                        Cloudflare Workers Static Assets serves every file in <code>./public</code> directly from the edge cache with <strong>unlimited free static requests</strong> and <strong>0 ms Worker CPU</strong> on the Free plan. Choose one of the two <code>wrangler.toml</code> layouts below at the root of <code>woosh-site-bundle/</code>:
+                    </p>
+
+                    <h3>Option A: Pure Static Assets Worker (Recommended for Wrangler CLI Upload)</h3>
+                    <p>
+                        Use this minimal <code>wrangler.toml</code> when the client edits locally in Chrome and uploads the static site via <code>deploy-site</code> (<code>wrangler deploy</code>). No KV namespace, secrets, or Worker JavaScript are required.
+                    </p>
+                    <div class="woosh-code-wrap">
+                        <button type="button" class="woosh-copy-btn" data-copy-target="code-wrangler-static">Copy</button>
+                        <pre id="code-wrangler-static"><code>name = "my-woosh-site"
+compatibility_date = "2025-05-01"
+
+[assets]
+directory = "./public"
+not_found_handling = "404-page"
+
+# Optional custom domain (domain DNS must be managed in Cloudflare):
+# routes = [
+#   { pattern = "example.com/*", custom_domain = true },
+#   { pattern = "www.example.com/*", custom_domain = true }
+# ]</code></pre>
+                    </div>
+
+                    <h3>Option B: Static Assets + WOOSH CF Publisher Worker (<code>_WOOSH_/CMS/cf-worker</code>)</h3>
+                    <p>
+                        If you also want in-browser publishing (<code>/_woosh_publish</code>) and KV storage for assets over 1 MiB, copy <code>public/_WOOSH_/CMS/cf-worker/src/</code> to <code>woosh-site-bundle/src/</code> and use the full Worker config from <a href="/_WOOSH_/CMS/cf-worker.html">CF Worker Configuration</a>:
+                    </p>
+                    <div class="woosh-code-wrap">
+                        <button type="button" class="woosh-copy-btn" data-copy-target="code-wrangler-kv">Copy</button>
+                        <pre id="code-wrangler-kv"><code>name = "woosh-publisher"
+main = "src/index.js"
+compatibility_date = "2025-05-01"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = false
+not_found_handling = "none"
+
+[[kv_namespaces]]
+binding = "WOOSH_KV"
+id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
+
+[vars]
+ASSET_SIZE_THRESHOLD_BYTES = "1048576"
+BACKUP_RETENTION_DAYS = "30"
+SITE_ORIGIN = "https://example.com"
+ALLOWED_ORIGINS = "http://localhost:3000"</code></pre>
+                    </div>
+
+                    <h3>Exclude Authoring Files with <code>public/.assetsignore</code></h3>
+                    <p>
+                        Always place a <code>.assetsignore</code> file inside <code>public/</code> so <code>wrangler deploy</code> never uploads local-only CMS authoring tools, the Node dev server, or OS thumbnail caches to your public Cloudflare edge. Because <code>/_WOOSH_/woosh.js</code> skips missing <code>CMS/</code> files cleanly, public built-site Web Components, fonts, icons, and search indexes continue working normally.
+                    </p>
+                    <div class="woosh-code-wrap">
+                        <button type="button" class="woosh-copy-btn" data-copy-target="code-assetsignore">Copy</button>
+                        <pre id="code-assetsignore"><code>_WOOSH_/CMS/
+_WOOSH_/server.js
+_WOOSH_/server.test.js
+_WOOSH_/MASTER_PAGE_ARCHITECTURE.md
+_WOOSH_/PROJECT_CONTEXT_SUMMARY.md
+_WOOSH_/package.json
+.DS_Store
+Thumbs.db
+desktop.ini</code></pre>
+                    </div>
+
+                    <h3>Pre-Package Production Settings in <code>public/_WOOSH_/</code></h3>
+                    <ol>
+                        <li>Start the site locally and open <a href="/_WOOSH_/CMS/config.html"><code>/_WOOSH_/CMS/config.html</code></a>.</li>
+                        <li>Set <strong>Base URL</strong> (for example <code>https://example.com</code>) and <strong>Domain</strong> (<code>example.com</code>), then save Site Metadata so <code>public/_WOOSH_/sitemap.html</code>, <code>public/sitemap.xml</code>, and <code>public/feed.xml</code> emit production canonical URLs instead of <code>http://localhost:3000</code>.</li>
+                        <li>Click <strong>Regenerate /woosh-sw.js</strong> if you customized the startup precache path so <code>public/woosh-sw.js</code> is current.</li>
+                        <li>Verify <strong>Enable Edit Mode</strong> and <strong>Editor Mode (Safe)</strong> (or Admin Mode if the client needs raw HTML/CSS access) are documented for the client.</li>
+                    </ol>
+
+                    <h2>4. OS-Specific Packaging Instructions</h2>
+                    <p>
+                        Wrangler depends on platform-native <code>@cloudflare/workerd-*</code> binaries, and Node.js binaries are OS/architecture-specific. Build each target archive on the matching OS (or CI runner) using the tabs below.
+                    </p>
+
+                    <div class="woosh-os-tabs" role="tablist" aria-label="Target Operating System">
+                        <button type="button" class="woosh-os-tab" role="tab" data-os-tab="windows" aria-selected="true">Windows (x64)</button>
+                        <button type="button" class="woosh-os-tab" role="tab" data-os-tab="macos" aria-selected="false">macOS (Apple Silicon / Intel)</button>
+                        <button type="button" class="woosh-os-tab" role="tab" data-os-tab="linux" aria-selected="false">Linux (x64 / arm64)</button>
+                    </div>
+
+                    <!-- ═══ WINDOWS PACKAGING PANEL ═══ -->
+                    <section class="woosh-os-panel" data-os-panel="windows" role="tabpanel">
+                        <h3>Windows (win-x64) Bundle</h3>
+                        <ol>
+                            <li><strong>Download Portable Node.js LTS:</strong> Download the official Windows binary archive (<code>node-v22.x.x-win-x64.zip</code> from <code>nodejs.org/dist/</code>) and extract its inner folder so <code>node.exe</code> and <code>npm.cmd</code> sit directly inside <code>woosh-site-bundle\runtime\node\</code>.</li>
+                            <li><strong>Install Local Wrangler:</strong> Run the portable <code>npm.cmd</code> from PowerShell inside <code>woosh-site-bundle\</code> so Windows-native <code>workerd</code> binaries install locally into <code>tools\wrangler\</code>:
+                                <div class="woosh-code-wrap">
+                                    <button type="button" class="woosh-copy-btn" data-copy-target="code-win-wrangler">Copy</button>
+                                    <pre id="code-win-wrangler"><code>mkdir tools\wrangler
+.\runtime\node\npm.cmd install --prefix .\tools\wrangler wrangler --no-save</code></pre>
+                                </div>
+                            </li>
+                            <li><strong>Copy WOOSH Site into <code>.\public\</code>:</strong> Copy your built site root (including <code>index.html</code>, <code>_WOOSH_\</code>, <code>woosh-sw.js</code>, and <code>.assetsignore</code>) into <code>woosh-site-bundle\public\</code>.</li>
+                            <li><strong>Create <code>start-woosh.bat</code>:</strong> Starts portable Node running <code>public\_WOOSH_\server.js</code> on port <code>3000</code> and opens preinstalled Google Chrome to <code>http://localhost:3000/_WOOSH_/CMS/config.html</code>:
+                                <div class="woosh-code-wrap">
+                                    <button type="button" class="woosh-copy-btn" data-copy-target="code-win-start">Copy</button>
+                                    <pre id="code-win-start"><code>@echo off
+setlocal
+set "ROOT=%~dp0"
+set "NODE_EXE=%ROOT%runtime\node\node.exe"
+set "URL=http://localhost:3000/_WOOSH_/CMS/config.html"
+
+if not exist "%NODE_EXE%" (
+  echo Missing portable Node runtime at "%NODE_EXE%".
+  pause
+  exit /b 1
+)
+
+echo Starting local WOOSH CMS server on http://localhost:3000 ...
+start "WOOSH Local Server" cmd /k ""%NODE_EXE%" "%ROOT%public\_WOOSH_\server.js""
+
+powershell -NoProfile -Command "for($i=0;$i -lt 30;$i++){try{$r=Invoke-WebRequest -UseBasicParsing http://localhost:3000/ -TimeoutSec 1;exit 0}catch{Start-Sleep -Milliseconds 300}}"
+
+set "CHROME="
+if exist "%ProgramFiles%\Google\Chrome\Application\chrome.exe" set "CHROME=%ProgramFiles%\Google\Chrome\Application\chrome.exe"
+if not defined CHROME if exist "%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe" set "CHROME=%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe"
+if not defined CHROME if exist "%LocalAppData%\Google\Chrome\Application\chrome.exe" set "CHROME=%LocalAppData%\Google\Chrome\Application\chrome.exe"
+
+if defined CHROME (
+  start "" "%CHROME%" "%URL%"
+) else (
+  echo Chrome was not found in standard paths; attempting default launch...
+  start "" chrome "%URL%"
+)
+
+echo Keep the "WOOSH Local Server" window open while editing in Chrome.</code></pre>
+                                </div>
+                            </li>
+                            <li><strong>Create <code>deploy-site.bat</code>:</strong> Runs bundled Wrangler with portable Node in <code>PATH</code> (prompts Cloudflare login in Chrome if needed, then deploys <code>./public</code> via <code>wrangler.toml</code>):
+                                <div class="woosh-code-wrap">
+                                    <button type="button" class="woosh-copy-btn" data-copy-target="code-win-deploy">Copy</button>
+                                    <pre id="code-win-deploy"><code>@echo off
+setlocal
+set "ROOT=%~dp0"
+set "PATH=%ROOT%runtime\node;%PATH%"
+set "NODE_EXE=%ROOT%runtime\node\node.exe"
+set "WRANGLER_BIN=%ROOT%tools\wrangler\node_modules\wrangler\bin\wrangler.js"
+
+cd /d "%ROOT%"
+"%NODE_EXE%" "%WRANGLER_BIN%" whoami &gt;nul 2&gt;&amp;1
+if errorlevel 1 (
+  echo Opening Cloudflare login in Chrome...
+  "%NODE_EXE%" "%WRANGLER_BIN%" login
+  if errorlevel 1 (
+    echo Cloudflare login failed.
+    pause
+    exit /b 1
+  )
+)
+
+echo Uploading ./public to Cloudflare Workers Static Assets...
+"%NODE_EXE%" "%WRANGLER_BIN%" deploy
+echo.
+pause</code></pre>
+                                </div>
+                            </li>
+                            <li><strong>Create the Windows Archive:</strong>
+                                <div class="woosh-code-wrap">
+                                    <button type="button" class="woosh-copy-btn" data-copy-target="code-win-zip">Copy</button>
+                                    <pre id="code-win-zip"><code>Compress-Archive -Path .\woosh-site-bundle -DestinationPath .\woosh-site-win-x64.zip -Force</code></pre>
+                                </div>
+                            </li>
+                        </ol>
+                    </section>
+
+                    <!-- ═══ MACOS PACKAGING PANEL ═══ -->
+                    <section class="woosh-os-panel" data-os-panel="macos" role="tabpanel" hidden>
+                        <h3>macOS (darwin-arm64 / darwin-x64) Bundle</h3>
+                        <ol>
+                            <li><strong>Download Portable Node.js LTS:</strong> Download <code>node-v22.x.x-darwin-arm64.tar.gz</code> (Apple Silicon) or <code>darwin-x64.tar.gz</code> (Intel) from <code>nodejs.org/dist/</code> and extract into <code>woosh-site-bundle/runtime/node/</code> (strip top folder so <code>bin/node</code> sits at <code>runtime/node/bin/node</code>):
+                                <div class="woosh-code-wrap">
+                                    <button type="button" class="woosh-copy-btn" data-copy-target="code-mac-node">Copy</button>
+                                    <pre id="code-mac-node"><code>mkdir -p woosh-site-bundle/runtime/node woosh-site-bundle/tools/wrangler
+tar -xzf node-v22.14.0-darwin-arm64.tar.gz --strip-components=1 -C woosh-site-bundle/runtime/node
+./woosh-site-bundle/runtime/node/bin/npm install --prefix ./woosh-site-bundle/tools/wrangler wrangler --no-save</code></pre>
+                                </div>
+                            </li>
+                            <li><strong>Copy WOOSH Site into <code>./public/</code>:</strong> Place your website root (<code>index.html</code>, <code>_WOOSH_/</code>, <code>woosh-sw.js</code>, and <code>.assetsignore</code>) inside <code>woosh-site-bundle/public/</code>.</li>
+                            <li><strong>Create <code>Start-WOOSH.command</code>:</strong> Double-clicking a <code>.command</code> file in Finder launches Terminal automatically, starts local Node, and opens preinstalled Google Chrome:
+                                <div class="woosh-code-wrap">
+                                    <button type="button" class="woosh-copy-btn" data-copy-target="code-mac-start">Copy</button>
+                                    <pre id="code-mac-start"><code>#!/usr/bin/env bash
+set -euo pipefail
+DIR="$(cd "$(dirname "$0")" &amp;&amp; pwd)"
+NODE_BIN="$DIR/runtime/node/bin/node"
+URL="http://localhost:3000/_WOOSH_/CMS/config.html"
+
+if [ ! -x "$NODE_BIN" ]; then
+  echo "Missing portable Node at $NODE_BIN"
+  exit 1
+fi
+
+"$NODE_BIN" "$DIR/public/_WOOSH_/server.js" &amp;
+SERVER_PID=$!
+trap 'kill "$SERVER_PID" 2&gt;/dev/null || true' EXIT INT TERM
+
+for _ in $(seq 1 30); do
+  if curl -fsS http://localhost:3000/ &gt;/dev/null 2&gt;&amp;1; then
+    break
+  fi
+  sleep 0.25
+done
+
+if [ -d "/Applications/Google Chrome.app" ]; then
+  open -a "Google Chrome" "$URL"
+else
+  echo "Google Chrome not found in /Applications. Open $URL in Chrome manually."
+fi
+
+echo "WOOSH CMS running on http://localhost:3000 — keep this window open while editing."
+echo "Press Ctrl+C or close this window when finished."
+wait "$SERVER_PID"</code></pre>
+                                </div>
+                            </li>
+                            <li><strong>Create <code>Deploy-Site.command</code>:</strong>
+                                <div class="woosh-code-wrap">
+                                    <button type="button" class="woosh-copy-btn" data-copy-target="code-mac-deploy">Copy</button>
+                                    <pre id="code-mac-deploy"><code>#!/usr/bin/env bash
+set -euo pipefail
+DIR="$(cd "$(dirname "$0")" &amp;&amp; pwd)"
+export PATH="$DIR/runtime/node/bin:$PATH"
+NODE_BIN="$DIR/runtime/node/bin/node"
+WRANGLER_BIN="$DIR/tools/wrangler/node_modules/wrangler/bin/wrangler.js"
+
+cd "$DIR"
+if ! "$NODE_BIN" "$WRANGLER_BIN" whoami &gt;/dev/null 2&gt;&amp;1; then
+  echo "Opening Cloudflare login in Chrome..."
+  "$NODE_BIN" "$WRANGLER_BIN" login
+fi
+
+echo "Deploying ./public to Cloudflare Workers Static Assets..."
+"$NODE_BIN" "$WRANGLER_BIN" deploy
+read -r -p "Done. Press Enter to close..."</code></pre>
+                                </div>
+                            </li>
+                            <li><strong>Mark Executable &amp; Archive (Preserving Permissions):</strong> Use <code>ditto</code> or <code>tar</code> so <code>+x</code> bits stay intact on extraction. Mention in <code>README.txt</code> that on first launch from an internet download, macOS Gatekeeper asks the client to Right-Click &rarr; <strong>Open</strong> on <code>Start-WOOSH.command</code> (or run <code>xattr -dr com.apple.quarantine .</code>).
+                                <div class="woosh-code-wrap">
+                                    <button type="button" class="woosh-copy-btn" data-copy-target="code-mac-zip">Copy</button>
+                                    <pre id="code-mac-zip"><code>chmod +x woosh-site-bundle/Start-WOOSH.command woosh-site-bundle/Deploy-Site.command
+ditto -c -k --sequesterRsrc --keepParent woosh-site-bundle woosh-site-mac-arm64.zip</code></pre>
+                                </div>
+                            </li>
+                        </ol>
+                    </section>
+
+                    <!-- ═══ LINUX PACKAGING PANEL ═══ -->
+                    <section class="woosh-os-panel" data-os-panel="linux" role="tabpanel" hidden>
+                        <h3>Linux (linux-x64 / linux-arm64) Bundle</h3>
+                        <ol>
+                            <li><strong>Download Portable Node.js LTS:</strong> Download <code>node-v22.x.x-linux-x64.tar.xz</code> (or <code>linux-arm64.tar.xz</code>) from <code>nodejs.org/dist/</code> and extract into <code>woosh-site-bundle/runtime/node/</code>:
+                                <div class="woosh-code-wrap">
+                                    <button type="button" class="woosh-copy-btn" data-copy-target="code-linux-node">Copy</button>
+                                    <pre id="code-linux-node"><code>mkdir -p woosh-site-bundle/runtime/node woosh-site-bundle/tools/wrangler
+tar -xJf node-v22.14.0-linux-x64.tar.xz --strip-components=1 -C woosh-site-bundle/runtime/node
+./woosh-site-bundle/runtime/node/bin/npm install --prefix ./woosh-site-bundle/tools/wrangler wrangler --no-save</code></pre>
+                                </div>
+                            </li>
+                            <li><strong>Copy WOOSH Site into <code>./public/</code>:</strong> Copy your built site root (<code>index.html</code>, <code>_WOOSH_/</code>, <code>woosh-sw.js</code>, and <code>.assetsignore</code>) into <code>woosh-site-bundle/public/</code>.</li>
+                            <li><strong>Create <code>start-woosh.sh</code>:</strong> Starts local Node and opens preinstalled Google Chrome (checking <code>google-chrome</code> and <code>google-chrome-stable</code>):
+                                <div class="woosh-code-wrap">
+                                    <button type="button" class="woosh-copy-btn" data-copy-target="code-linux-start">Copy</button>
+                                    <pre id="code-linux-start"><code>#!/usr/bin/env bash
+set -euo pipefail
+DIR="$(cd "$(dirname "$0")" &amp;&amp; pwd)"
+NODE_BIN="$DIR/runtime/node/bin/node"
+URL="http://localhost:3000/_WOOSH_/CMS/config.html"
+
+"$NODE_BIN" "$DIR/public/_WOOSH_/server.js" &amp;
+SERVER_PID=$!
+trap 'kill "$SERVER_PID" 2&gt;/dev/null || true' EXIT INT TERM
+
+for _ in $(seq 1 30); do
+  if curl -fsS http://localhost:3000/ &gt;/dev/null 2&gt;&amp;1; then
+    break
+  fi
+  sleep 0.25
+done
+
+CHROME_BIN="$(command -v google-chrome || command -v google-chrome-stable || true)"
+if [ -n "$CHROME_BIN" ]; then
+  "$CHROME_BIN" "$URL" &gt;/dev/null 2&gt;&amp;1 &amp;
+else
+  echo "Google Chrome binary not found on PATH; open $URL in Chrome manually."
+fi
+
+echo "WOOSH CMS running on http://localhost:3000 (Ctrl+C to stop)"
+wait "$SERVER_PID"</code></pre>
+                                </div>
+                            </li>
+                            <li><strong>Create <code>deploy-site.sh</code>:</strong>
+                                <div class="woosh-code-wrap">
+                                    <button type="button" class="woosh-copy-btn" data-copy-target="code-linux-deploy">Copy</button>
+                                    <pre id="code-linux-deploy"><code>#!/usr/bin/env bash
+set -euo pipefail
+DIR="$(cd "$(dirname "$0")" &amp;&amp; pwd)"
+export PATH="$DIR/runtime/node/bin:$PATH"
+NODE_BIN="$DIR/runtime/node/bin/node"
+WRANGLER_BIN="$DIR/tools/wrangler/node_modules/wrangler/bin/wrangler.js"
+
+cd "$DIR"
+if ! "$NODE_BIN" "$WRANGLER_BIN" whoami &gt;/dev/null 2&gt;&amp;1; then
+  echo "Opening Cloudflare login in Chrome..."
+  "$NODE_BIN" "$WRANGLER_BIN" login
+fi
+
+echo "Deploying ./public to Cloudflare Workers Static Assets..."
+"$NODE_BIN" "$WRANGLER_BIN" deploy</code></pre>
+                                </div>
+                            </li>
+                            <li><strong>Mark Executable &amp; Archive (<code>tar.xz</code> or <code>tar.gz</code>):</strong>
+                                <div class="woosh-code-wrap">
+                                    <button type="button" class="woosh-copy-btn" data-copy-target="code-linux-tar">Copy</button>
+                                    <pre id="code-linux-tar"><code>chmod +x woosh-site-bundle/start-woosh.sh woosh-site-bundle/deploy-site.sh
+tar -cJf woosh-site-linux-x64.tar.xz woosh-site-bundle</code></pre>
+                                </div>
+                            </li>
+                        </ol>
+                    </section>
+
+                    <h2>5. OS Packaging Quick Reference</h2>
+                    <div class="woosh-table-wrap">
+                        <table class="woosh-ref-table">
+                            <thead>
+                                <tr>
+                                    <th>Target OS</th>
+                                    <th>Portable Node Binary</th>
+                                    <th>Start / Deploy Scripts</th>
+                                    <th>Recommended Archive</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>Windows (x64)</td>
+                                    <td><code>runtime\node\node.exe</code></td>
+                                    <td><code>start-woosh.bat</code> / <code>deploy-site.bat</code></td>
+                                    <td><code>.zip</code> (<code>Compress-Archive</code>)</td>
+                                </tr>
+                                <tr>
+                                    <td>macOS (arm64 / x64)</td>
+                                    <td><code>runtime/node/bin/node</code></td>
+                                    <td><code>Start-WOOSH.command</code> / <code>Deploy-Site.command</code></td>
+                                    <td><code>.zip</code> (<code>ditto -c -k</code>) or <code>.tar.gz</code></td>
+                                </tr>
+                                <tr>
+                                    <td>Linux (x64 / arm64)</td>
+                                    <td><code>runtime/node/bin/node</code></td>
+                                    <td><code>start-woosh.sh</code> / <code>deploy-site.sh</code></td>
+                                    <td><code>.tar.xz</code> or <code>.tar.gz</code></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <h2>6. Pre-Handoff Verification Checklist</h2>
+                    <ol>
+                        <li><strong>Test Server Path Resolution:</strong> Run portable Node on <code>public/_WOOSH_/server.js</code> and confirm <code>http://localhost:3000/</code> serves <code>public/index.html</code> and <code>http://localhost:3000/_WOOSH_/CMS/config.html</code> loads cleanly.</li>
+                        <li><strong>Verify Wrangler Dry-Run:</strong> Run <code>wrangler deploy --dry-run --outdir ./dist-check</code> inside <code>woosh-site-bundle/</code> (then remove <code>dist-check/</code>) to verify <code>wrangler.toml</code> syntax and confirm <code>public/.assetsignore</code> omits <code>_WOOSH_/CMS/</code> and <code>_WOOSH_/server.js</code>.</li>
+                        <li><strong>Check Browser Permissions:</strong> In Chrome, test connecting <code>public/</code> via <strong>Select Local Master Directory</strong> in <a href="/_WOOSH_/CMS/config.html">Site Configuration</a> and confirm zero directory warnings appear.</li>
+                        <li><strong>Include Client Instructions:</strong> Point the client to the <a href="/_WOOSH_/site/docs/client-guide.html">Client Guide</a> (or bundle an exported static copy inside <code>README.txt</code>).</li>
+                    </ol>
+                </block-editor>
+            </article>
+            <include-html src="/_WOOSH_/site/assets/sidebar.html" shadow="none"></include-html>
+        </div>
+    </main>
+    <footer><include-html src="/_WOOSH_/site/assets/footer.html"></include-html></footer>
+    <seo-auditor></seo-auditor>
+
+    <script>
+        (function () {
+            const tabs = Array.from(document.querySelectorAll("[data-os-tab]"));
+            const panels = Array.from(document.querySelectorAll("[data-os-panel]"));
+
+            function selectOs(os) {
+                tabs.forEach((tab) => {
+                    const active = tab.getAttribute("data-os-tab") === os;
+                    tab.setAttribute("aria-selected", active ? "true" : "false");
+                });
+                panels.forEach((panel) => {
+                    const match = panel.getAttribute("data-os-panel") === os;
+                    panel.hidden = !match;
+                });
+            }
+
+            tabs.forEach((tab) => {
+                tab.addEventListener("click", () => selectOs(tab.getAttribute("data-os-tab")));
+            });
+
+            const ua = (navigator.userAgent || "").toLowerCase();
+            if (ua.includes("mac")) selectOs("macos");
+            else if (ua.includes("linux") && !ua.includes("android")) selectOs("linux");
+            else selectOs("windows");
+
+            document.querySelectorAll("[data-copy-target]").forEach((btn) => {
+                btn.addEventListener("click", async () => {
+                    const targetId = btn.getAttribute("data-copy-target");
+                    const pre = targetId ? document.getElementById(targetId) : null;
+                    if (!pre) return;
+                    try {
+                        await navigator.clipboard.writeText(pre.textContent.trim());
+                        btn.textContent = "Copied";
+                        setTimeout(() => { btn.textContent = "Copy"; }, 1600);
+                    } catch {
+                        btn.textContent = "Failed";
+                        setTimeout(() => { btn.textContent = "Copy"; }, 1600);
+                    }
+                });
+            });
+        })();
+    </script>
+</body>
+</html>

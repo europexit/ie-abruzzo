@@ -52,19 +52,21 @@
                         <a href="/_WOOSH_/site/docs/design.html">General Design</a>
                         <a href="/_WOOSH_/site/docs/manual.html">User Manual</a>
                         <a href="/_WOOSH_/site/docs/components.html">Components Reference</a>
+                        <a href="/_WOOSH_/site/docs/packaging.html">Packaging Guide</a>
+                        <a href="/_WOOSH_/site/docs/client-guide.html">Client Guide</a>
                     </div>
 
                     <h2>1. Installation, Setup &amp; Roles</h2>
                     <ol>
                         <li><strong>Install:</strong> Copy <code>_WOOSH_/</code> into your website root and add <code>&lt;script type="module" src="/_WOOSH_/woosh.js"&gt;&lt;/script&gt;</code> to your pages (or start from <code>/_WOOSH_/site/blank/index.html</code>).</li>
-                        <li><strong>Serve:</strong> Run <code>node _WOOSH_/server.js</code> (supports <code>PORT=8080</code> and <code>--root</code>, plus local Worker test sandboxes), or point any plain static HTTP host at your site directory.</li>
+                        <li><strong>Serve:</strong> Run <code>node _WOOSH_/server.js</code> (supports <code>PORT=8080</code> and <code>--root</code>, plus local Worker test sandboxes), or point any plain static HTTP host at your site directory. For distributing a self-contained bundle with portable Node, Wrangler, and preinstalled Chrome launchers, see the <a href="/_WOOSH_/site/docs/packaging.html">Packaging Guide</a> and <a href="/_WOOSH_/site/docs/client-guide.html">Client Guide</a>.</li>
                         <li><strong>Configure (<a href="/_WOOSH_/CMS/config.html"><code>/_WOOSH_/CMS/config.html</code></a>):</strong>
                             <ul>
                                 <li>Turn on <strong>Enable Edit Mode</strong> and pick your <strong>Authoring Role</strong>: <strong>Editor Mode</strong> (safe block, form &amp; page metadata editing) or <strong>Admin Mode</strong> (full <code>&lt;head&gt;</code>, <code>&lt;body&gt;</code>, CSS, fragments &amp; site file access).</li>
                                 <li>Connect a <strong>Local Master Directory</strong> for direct disk writes, optionally regenerate root-scoped <code>/woosh-sw.js</code> for local preview caching, and save your site-wide metadata and Global JSON-LD into <code>_WOOSH_/sitemap.html</code>.</li>
                             </ul>
                         </li>
-                        <li><strong>Production Deployment:</strong> Delete <code>_WOOSH_/CMS/</code> on read-only production hosts if desired; <code>woosh.js</code> and <code>server.js</code> skip missing CMS files cleanly.</li>
+                        <li><strong>Production Deployment:</strong> Delete <code>_WOOSH_/CMS/</code> on read-only production hosts if desired (or exclude it with <code>.assetsignore</code> on Cloudflare Static Assets); <code>woosh.js</code> and <code>server.js</code> skip missing CMS files cleanly.</li>
                     </ol>
 
                     <h2>2. Floating Toolbar Controls</h2>

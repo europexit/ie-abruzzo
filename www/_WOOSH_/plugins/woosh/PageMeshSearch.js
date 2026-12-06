@@ -28,6 +28,7 @@ import {
   WOOSH_EVENTS,
 } from "../../lib/engine.js";
 import {
+  INDEX_FOLDER,
   PageMeshDB,
   checkBrowserSupport,
   sanitizeHref,
@@ -274,7 +275,7 @@ export class PageMeshSearch extends HTMLElement {
   }
 
   get indexFolder() {
-    return this.hasAttribute("index-folder") ? this.getAttribute("index-folder") : "/indexes";
+    return this.hasAttribute("index-folder") ? this.getAttribute("index-folder") : INDEX_FOLDER;
   }
   set indexFolder(val) {
     if (val !== undefined && val !== null) this.setAttribute("index-folder", String(val));
@@ -558,8 +559,17 @@ export class PageMeshSearch extends HTMLElement {
       }, 30000);
 
       const now = Date.now();
-      if (!this.lastSyncTimestamp || now - this.lastSyncTimestamp > this.reindexIntervalMs) {
-        await this.syncWithSitemap(false);
+      const normalizedFolder =
+        this.indexFolder !== null && this.indexFolder !== undefined
+          ? String(this.indexFolder).trim().replace(/\/+$/, "")
+          : INDEX_FOLDER;
+      const scopeChanged = Boolean(
+        meta &&
+          ((meta.sitemapUrl && meta.sitemapUrl !== this.sitemapUrl) ||
+            (meta.indexFolder !== undefined && meta.indexFolder !== normalizedFolder))
+      );
+      if (!this.lastSyncTimestamp || scopeChanged || now - this.lastSyncTimestamp > this.reindexIntervalMs) {
+        await this.syncWithSitemap(scopeChanged);
       } else {
         this.updateAgeDisplay();
       }
@@ -772,7 +782,7 @@ export class PageMeshSearch extends HTMLElement {
 
   /**
    * Builds and saves the current page's JSON index via Woosh fileIO
-   * (direct File System write to /indexes/... if connected, else file picker / download).
+   * (direct File System write to INDEX_FOLDER when connected, else file picker / download).
    */
   async saveCurrentPageIndex(options = {}) {
     const data = this.reindexCurrentPage(options);
@@ -862,7 +872,7 @@ if (typeof document !== "undefined") {
       const pageIndex = buildCurrentPageIndex("search-indexable", lang, { url: pageUrl });
       await savePageIndexFile({
         pageIndex,
-        indexFolder: "/indexes",
+        indexFolder: INDEX_FOLDER,
         pageUrl,
       });
     },
@@ -870,6 +880,7 @@ if (typeof document !== "undefined") {
 }
 
 export {
+  INDEX_FOLDER,
   PageMeshDB,
   buildCurrentPageIndex,
   buildPageIndex,

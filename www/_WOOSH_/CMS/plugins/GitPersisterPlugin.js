@@ -54,13 +54,15 @@ export class GitPersisterPlugin extends HTMLElement {
         const targets = e.detail?.targets;
         if (!Array.isArray(targets)) return;
         const gitPrefs = loadGitWorkerPrefs();
-        const ready = Boolean(gitPrefs.enabled && gitPrefs.endpoint);
+        const enabled = Boolean(gitPrefs.enabled);
+        const ready = Boolean(enabled && gitPrefs.endpoint);
         targets.push({
           id: "git",
           label: "Git Repo (1 atomic commit)",
+          enabled,
           ready,
           supportsCommitMessage: true,
-          summaryLine: gitPrefs.enabled
+          summaryLine: enabled
             ? `Git Repo: ${gitPrefs.provider} (${gitPrefs.repo || gitPrefs.endpoint || "configured"} @ ${gitPrefs.branch})`
             : "Git Repo: Disabled (enable in Git Worker Prefs)",
         });
@@ -90,7 +92,7 @@ export class GitPersisterPlugin extends HTMLElement {
               });
               const cfPrefs = loadCfWorkerPrefs();
               const cfWillAutoRun = Boolean(
-                cfPrefs.useAsDefaultSave && cfPrefs.endpoint && getStoredKeypairInfo()
+                cfPrefs.enabled && cfPrefs.useAsDefaultSave && cfPrefs.endpoint && getStoredKeypairInfo()
               );
               if (!cfWillAutoRun) {
                 await removePendingChanges(committedPaths);

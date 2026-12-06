@@ -779,10 +779,24 @@ export async function ensureUnlockedKeypair({
  */
 export function saveCfWorkerPrefs(prefs) {
   const store = getStore();
+  const rawExisting = store.getItem(PREFS_KEY);
   const current = loadCfWorkerPrefs();
+  const nextEndpoint = String(
+    prefs?.endpoint !== undefined ? prefs.endpoint || "" : current.endpoint || ""
+  )
+    .trim()
+    .replace(/\/+$/, "");
+  const nextEnabled =
+    prefs?.enabled !== undefined
+      ? Boolean(prefs.enabled)
+      : rawExisting && rawExisting.enabled !== undefined
+      ? Boolean(rawExisting.enabled)
+      : nextEndpoint.length > 0;
   const next = {
     ...current,
-    ...prefs,
+    ...(prefs || {}),
+    enabled: nextEnabled,
+    endpoint: nextEndpoint,
   };
   store.setItem(PREFS_KEY, next);
   return next;
@@ -790,12 +804,15 @@ export function saveCfWorkerPrefs(prefs) {
 
 /**
  * Loads CF Worker preferences with safe defaults.
- * @returns {{ endpoint: string, useAsDefaultSave: boolean, sizeThresholdBytes: number, backupRetentionDays: number }}
+ * @returns {{ enabled: boolean, endpoint: string, useAsDefaultSave: boolean, sizeThresholdBytes: number, backupRetentionDays: number }}
  */
 export function loadCfWorkerPrefs() {
   const raw = getStore().getItem(PREFS_KEY) || {};
+  const endpoint = typeof raw.endpoint === "string" ? raw.endpoint.trim() : "";
+  const enabled = raw.enabled !== undefined ? Boolean(raw.enabled) : endpoint.length > 0;
   return {
-    endpoint: typeof raw.endpoint === "string" ? raw.endpoint.trim() : "",
+    enabled,
+    endpoint,
     useAsDefaultSave: Boolean(raw.useAsDefaultSave),
     sizeThresholdBytes: Number(raw.sizeThresholdBytes) > 0 ? Number(raw.sizeThresholdBytes) : 1048576,
     backupRetentionDays: Number(raw.backupRetentionDays) > 0 ? Number(raw.backupRetentionDays) : 30,
