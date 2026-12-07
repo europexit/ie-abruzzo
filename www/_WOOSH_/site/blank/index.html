@@ -35,10 +35,26 @@
         <script type="application/ld+json" id="woosh-jsonld-graph">
 {
   "@context": "https://schema.org",
-  "@type": "WebPage",
-  "headline": "",
-  "description": "",
-  "inLanguage": "en"
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "/_WOOSH_/site/blank/index.html#webpage",
+      "url": "/_WOOSH_/site/blank/index.html",
+      "headline": "Blank Page",
+      "description": "",
+      "inLanguage": "en",
+      "breadcrumb": { "@id": "/_WOOSH_/site/blank/index.html#breadcrumb" }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "/_WOOSH_/site/blank/index.html#breadcrumb",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Home", "item": "/" },
+        { "@type": "ListItem", "position": 2, "name": "WOOSH CMS", "item": "/_WOOSH_/site/index.html" },
+        { "@type": "ListItem", "position": 3, "name": "Blank Page", "item": "/_WOOSH_/site/blank/index.html" }
+      ]
+    }
+  ]
 }
         </script>
         <link rel="icon" type="image/x-icon" href="/favicon.ico">
@@ -81,7 +97,7 @@
             <div class="content-layout">
                 <article>
                     <p>
-                        <auto-breadcrumbs root-label="Home"></auto-breadcrumbs>
+                        <jsonld-breadcrumblist></jsonld-breadcrumblist>
                     </p>
                     <block-editor id="woosh-editable-content"></block-editor>
                 </article>

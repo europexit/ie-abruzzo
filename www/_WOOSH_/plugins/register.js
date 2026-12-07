@@ -16,6 +16,7 @@
 import "./site/ThemeSwitcher.js";
 import "./site/SiteMenu.js";
 import "./site/Breadcrumbs.js";
+import "./site/JsonLdBreadcrumbs.js";
 import "./site/PageTitle.js";
 import "./site/SvgIcon.js";
 import "./site/SlideShow.js";
@@ -26,6 +27,7 @@ import "./site/CopyableField.js";
 import "./site/FlashMsg.js";
 import "./site/DoubleTap.js";
 import "./site/SeoAuditor.js";
+import "./site/I18nProvider.js";
 
 // ── Tier 2: WOOSH Hybrid & Adapter Web Components ───────────────────────────
 import "./woosh/IncludeHtml.js";

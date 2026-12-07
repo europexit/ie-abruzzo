@@ -4,7 +4,55 @@ import assert from "node:assert/strict";
 import {
   isPublicHttpUrl,
   getLighthouseGuidance,
+  runSeoAudit,
 } from "./SeoAuditor.js";
+
+function makeSeoMockDoc({ scripts = [], links = [] } = {}) {
+  const makeEl = (tag, attrs = {}, text = "") => ({
+    tagName: tag.toUpperCase(),
+    textContent: text,
+    getAttribute(k) {
+      return k in attrs ? attrs[k] : null;
+    },
+    hasAttribute(k) {
+      return k in attrs;
+    },
+  });
+
+  const titleEl = makeEl("title", {}, "Optimal Length Page Title For Audit Testing");
+  const descEl = makeEl("meta", {
+    name: "description",
+    content: "This is an optimal length meta description used exclusively inside unit tests for SEO auditor verification checks.",
+  });
+  const h1El = makeEl("h1", {}, "Primary Test Heading");
+  const vpEl = makeEl("meta", { name: "viewport", content: "width=device-width, initial-scale=1.0" });
+
+  return {
+    title: titleEl.textContent,
+    documentElement: {
+      getAttribute: (k) => (k === "lang" ? "en" : null),
+    },
+    querySelector(sel) {
+      if (sel === "title") return titleEl;
+      if (sel === 'meta[name="description"]') return descEl;
+      if (sel === 'meta[name="viewport"]') return vpEl;
+      if (sel === 'link[rel="canonical"]') return makeEl("link", { rel: "canonical", href: "https://example.com/page.html" });
+      if (sel === 'link[rel~="up"][href]') {
+        return links.find((l) => String(l.rel || "").split(/\s+/).includes("up") && l.href)
+          ? makeEl("link", links.find((l) => String(l.rel || "").split(/\s+/).includes("up") && l.href))
+          : null;
+      }
+      return null;
+    },
+    querySelectorAll(sel) {
+      if (sel === 'script[type="application/ld+json"]') {
+        return scripts.map((s) => makeEl("script", { type: "application/ld+json" }, s));
+      }
+      if (sel === "h1") return [h1El];
+      return [];
+    },
+  };
+}
 
 test("isPublicHttpUrl distinguishes public URLs from local/private origins", () => {
   assert.equal(isPublicHttpUrl("https://example.com/about/"), true);
@@ -59,4 +107,40 @@ test("getLighthouseGuidance adapts instructions for Chromium vs Firefox and publ
   assert.equal(firefoxPublic.badgeText, "External / CLI");
   assert.equal(firefoxPublic.isPublicUrl, true);
   assert.ok(firefoxPublic.psiUrl.includes("pagespeed.web.dev"));
+});
+
+test("runSeoAudit validates BreadcrumbList inside JSON-LD @graph and warns when rel=up lacks BreadcrumbList", () => {
+  const passAudit = runSeoAudit(
+    makeSeoMockDoc({
+      links: [{ rel: "up", href: "/docs/index.html" }],
+      scripts: [
+        JSON.stringify({
+          "@context": "https://schema.org",
+          "@graph": [
+            { "@type": "WebPage", name: "Guide" },
+            {
+              "@type": "BreadcrumbList",
+              itemListElement: [
+                { "@type": "ListItem", position: 1, name: "Home", item: "/" },
+                { "@type": "ListItem", position: 2, name: "Guide", item: "/docs/guide.html" },
+              ],
+            },
+          ],
+        }),
+      ],
+    })
+  );
+  const bcPass = passAudit.checks.find((c) => c.name === "BreadcrumbList (JSON-LD)");
+  assert.equal(bcPass.status, "pass");
+  assert.ok(bcPass.detail.includes("2 item(s)"));
+
+  const warnAudit = runSeoAudit(
+    makeSeoMockDoc({
+      links: [{ rel: "up", href: "/docs/index.html" }],
+      scripts: [JSON.stringify({ "@context": "https://schema.org", "@type": "WebPage", name: "Guide" })],
+    })
+  );
+  const bcWarn = warnAudit.checks.find((c) => c.name === "BreadcrumbList (JSON-LD)");
+  assert.equal(bcWarn.status, "warn");
+  assert.ok(warnAudit.suggestions.some((s) => s.text.includes("BreadcrumbList")));
 });

@@ -6,6 +6,30 @@
         <title>Site Configuration - WOOSH CMS</title>
         <meta name="description" content="Global configuration for the WOOSH CMS installation" />
         <link rel="up" href="/" title="Home" />
+        <script type="application/ld+json" id="woosh-jsonld-graph">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "/_WOOSH_/CMS/config.html#webpage",
+      "url": "/_WOOSH_/CMS/config.html",
+      "headline": "Site Configuration - WOOSH CMS",
+      "description": "Global configuration for the WOOSH CMS installation",
+      "mainEntityOfPage": "/_WOOSH_/CMS/config.html",
+      "breadcrumb": { "@id": "/_WOOSH_/CMS/config.html#breadcrumb" }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "/_WOOSH_/CMS/config.html#breadcrumb",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Home", "item": "/" },
+        { "@type": "ListItem", "position": 2, "name": "Site Configuration", "item": "/_WOOSH_/CMS/config.html" }
+      ]
+    }
+  ]
+}
+        </script>
         <link rel="icon" href="/favicon.ico" />
         <meta name="color-scheme" content="light dark" />
         <script>
@@ -46,7 +70,7 @@
             <div class="content-layout">
                 <article>
                     <p>
-                        <auto-breadcrumbs root-label="Home"></auto-breadcrumbs>
+                        <jsonld-breadcrumblist></jsonld-breadcrumblist>
                     </p>
                     <div class="woosh-config-page">
                         <h2 class="config-lead-title">
@@ -118,6 +142,44 @@
                                 <div id="admin-mode-warning" class="woosh-warning-alert role-mode-warning" role="alert">
                                     <strong>Admin Mode Active:</strong> Structural, stylesheet, or script changes can break site-wide layout and behavior if mistyped.
                                 </div>
+                            </div>
+
+                            <div class="role-mode-section" id="cms-language-section">
+                                <div class="role-mode-header">
+                                    <h4>
+                                        <svg-icon src="../ionicons/svg/globe-outline.svg" class="icon"></svg-icon>
+                                        <span data-cms-i18n="config.lang.heading">CMS Interface Language</span>
+                                    </h4>
+                                </div>
+                                <p class="woosh-help-text" style="margin-top: 0; margin-bottom: 0.75rem;" data-cms-i18n="config.lang.desc">Choose the language used by the WOOSH CMS toolbar, Social Mode composer, and Social CMS dialogs. Auto detects an Italian browser automatically.</p>
+
+                                <div class="role-mode-grid" role="radiogroup" aria-label="CMS Interface Language" data-cms-i18n-aria-label="config.lang.heading">
+                                    <label class="role-mode-card is-selected" id="lang-card-auto">
+                                        <input type="radio" name="cms-language-pref" id="lang-auto-radio" value="auto" checked />
+                                        <div>
+                                            <div class="role-mode-card-title" data-cms-i18n="config.lang.autoTitle">Auto (Browser)</div>
+                                            <div class="role-mode-card-desc" data-cms-i18n="config.lang.autoDesc">Use Italian automatically when your browser prefers Italian; otherwise English.</div>
+                                        </div>
+                                    </label>
+
+                                    <label class="role-mode-card" id="lang-card-en">
+                                        <input type="radio" name="cms-language-pref" id="lang-en-radio" value="en" />
+                                        <div>
+                                            <div class="role-mode-card-title" data-cms-i18n="config.lang.enTitle">English</div>
+                                            <div class="role-mode-card-desc" data-cms-i18n="config.lang.enDesc">Always display the CMS authoring interface in English.</div>
+                                        </div>
+                                    </label>
+
+                                    <label class="role-mode-card role-mode-card--social" id="lang-card-it">
+                                        <input type="radio" name="cms-language-pref" id="lang-it-radio" value="it" />
+                                        <div>
+                                            <div class="role-mode-card-title" data-cms-i18n="config.lang.itTitle">Italiano (Social Mode)</div>
+                                            <div class="role-mode-card-desc" data-cms-i18n="config.lang.itDesc">Display the CMS toolbar, Social post composer, and Social dialogs in Italian.</div>
+                                        </div>
+                                    </label>
+                                </div>
+
+                                <div class="status-text" id="cms-lang-status" style="margin-top: 0.65rem;"></div>
                             </div>
 
                             <div class="orig-mode-section" id="orig-mode-section">
@@ -648,6 +710,15 @@
         <script type="module">
             import { createNSStore } from "../lib/nsstore.js";
             import { getEditRole, setEditRole, getOrigSetting, setOrigSetting } from "../lib/engine.js";
+            import {
+                getCmsLanguagePref,
+                setCmsLanguagePref,
+                getEffectiveCmsLocale,
+                syncCmsLocaleFromStorage,
+                onCmsLocaleChange,
+                applyCmsTranslationsToRoot,
+                cmt,
+            } from "./lib/cmsI18n.js";
             import { loadSiteConfig, saveSiteConfig } from "../lib/siteConfigStore.js";
             import { reindexSitemapFromXml } from "../lib/sitemap-generator.js";
             import { getStoredDirHandle, storeDirHandle, clearStoredDirHandle, verifyDirPermission, validateMasterDirectory } from "../lib/dirStore.js";
@@ -1136,6 +1207,55 @@
                 });
             });
 
+            // ── CMS Interface Language Selector (Auto / English / Italiano) ──
+            const cmsLangSection = document.getElementById("cms-language-section");
+            const langAutoRadio = document.getElementById("lang-auto-radio");
+            const langEnRadio = document.getElementById("lang-en-radio");
+            const langItRadio = document.getElementById("lang-it-radio");
+            const langCardAuto = document.getElementById("lang-card-auto");
+            const langCardEn = document.getElementById("lang-card-en");
+            const langCardIt = document.getElementById("lang-card-it");
+            const cmsLangStatusEl = document.getElementById("cms-lang-status");
+
+            function syncCmsLanguageUi() {
+                const pref = getCmsLanguagePref();
+                const effective = getEffectiveCmsLocale();
+                if (langAutoRadio) langAutoRadio.checked = pref === "auto";
+                if (langEnRadio) langEnRadio.checked = pref === "en";
+                if (langItRadio) langItRadio.checked = pref === "it";
+                langCardAuto?.classList.toggle("is-selected", pref === "auto");
+                langCardEn?.classList.toggle("is-selected", pref === "en");
+                langCardIt?.classList.toggle("is-selected", pref === "it");
+                if (cmsLangSection) {
+                    applyCmsTranslationsToRoot(cmsLangSection);
+                }
+                if (cmsLangStatusEl) {
+                    const langName = effective === "it" ? cmt("config.lang.nameIt") : cmt("config.lang.nameEn");
+                    cmsLangStatusEl.textContent =
+                        pref === "auto"
+                            ? cmt("config.lang.statusAuto", { lang: langName })
+                            : cmt("config.lang.statusFixed", { lang: langName });
+                    cmsLangStatusEl.className = "status-text status-text--enabled";
+                }
+            }
+
+            syncCmsLocaleFromStorage();
+            syncCmsLanguageUi();
+
+            onCmsLocaleChange(() => {
+                syncCmsLanguageUi();
+            });
+
+            [langAutoRadio, langEnRadio, langItRadio].forEach((radio) => {
+                radio?.addEventListener("change", (e) => {
+                    if (!e.target.checked) return;
+                    const { locale } = setCmsLanguagePref(e.target.value);
+                    syncCmsLanguageUi();
+                    const langName = locale === "it" ? cmt("config.lang.nameIt") : cmt("config.lang.nameEn");
+                    showSuccess(cmt("config.lang.saved", { lang: langName }));
+                });
+            });
+
             // ── Orig (Preserve Original Dynamic Markup) Toggle & Backup Warning ──
             const origToggle = document.getElementById("config-orig-toggle");
             const origStatusEl = document.getElementById("config-orig-status");
@@ -1173,6 +1293,9 @@
                     syncOrigUi(getOrigSetting());
                 } else if (e.key === "woosh.editRole") {
                     syncRoleUi(getEditRole());
+                } else if (e.key === "woosh" || e.key === "woosh.cmsLocale" || e.key === null) {
+                    syncCmsLocaleFromStorage();
+                    syncCmsLanguageUi();
                 }
             });
 

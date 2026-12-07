@@ -7,14 +7,31 @@
     <meta name="description" content="Developer guide for creating OS-specific WOOSH CMS archives with portable Node.js, Wrangler, Cloudflare Workers Free-Tier Static Assets configuration, and preinstalled Chrome launchers.">
     <link rel="canonical" href="http://localhost:3000/_WOOSH_/site/docs/packaging.html">
     <link rel="up" href="/_WOOSH_/site/docs/index.html" title="Documentation">
-    <script type="application/ld+json">
+    <script type="application/ld+json" id="woosh-jsonld-graph">
 {
   "@context": "https://schema.org",
-  "@type": "TechArticle",
-  "headline": "Packaging Guide (Win / macOS / Linux) - WOOSH CMS",
-  "description": "Developer guide for creating OS-specific WOOSH CMS archives with portable Node.js, Wrangler, Cloudflare Workers Free-Tier Static Assets configuration, and preinstalled Chrome launchers.",
-  "datePublished": "2026-12-05",
-  "author": { "@type": "Organization", "name": "Woosh" }
+  "@graph": [
+    {
+      "@type": "TechArticle",
+      "@id": "/_WOOSH_/site/docs/packaging.html#webpage",
+      "url": "/_WOOSH_/site/docs/packaging.html",
+      "headline": "Packaging Guide (Win / macOS / Linux) - WOOSH CMS",
+      "description": "Developer guide for creating OS-specific WOOSH CMS archives with portable Node.js, Wrangler, Cloudflare Workers Free-Tier Static Assets configuration, and preinstalled Chrome launchers.",
+      "datePublished": "2026-12-05",
+      "author": { "@type": "Organization", "name": "Woosh" },
+      "mainEntityOfPage": "/_WOOSH_/site/docs/packaging.html",
+      "breadcrumb": { "@id": "/_WOOSH_/site/docs/packaging.html#breadcrumb" }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "/_WOOSH_/site/docs/packaging.html#breadcrumb",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Home", "item": "/" },
+        { "@type": "ListItem", "position": 2, "name": "Documentation", "item": "/_WOOSH_/site/docs/index.html" },
+        { "@type": "ListItem", "position": 3, "name": "Packaging Guide", "item": "/_WOOSH_/site/docs/packaging.html" }
+      ]
+    }
+  ]
 }
     </script>
     <link rel="icon" type="image/x-icon" href="/favicon.ico">
@@ -45,7 +62,7 @@
         <section class="hero-section"><auto-page-title></auto-page-title></section>
         <div class="content-layout">
             <article>
-                <p><auto-breadcrumbs root-label="Home"></auto-breadcrumbs></p>
+                <p><jsonld-breadcrumblist></jsonld-breadcrumblist></p>
                 <block-editor id="woosh-editable-content">
                     <div class="woosh-doc-nav">
                         <a href="/_WOOSH_/site/docs/index.html">Docs Hub</a>

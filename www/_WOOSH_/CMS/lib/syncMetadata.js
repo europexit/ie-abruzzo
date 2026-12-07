@@ -11,6 +11,11 @@
  */
 
 import { resolveBaseUrl } from "../../lib/utils.js";
+import {
+  extractBreadcrumbItems,
+  buildBreadcrumbListNode,
+  normalizeBreadcrumbItems,
+} from "./breadcrumbJsonLd.js";
 
 // ── Shared Helpers ─────────────────────────────────────────────────────────
 
@@ -65,8 +70,13 @@ export function isRuntimeHeadArtifact(el) {
  * @returns {string} The href value, or "".
  */
 function getLinkRelHref(rel, doc = document) {
-  const el = doc.head.querySelector(`link[rel="${rel}"]`);
+  const el = doc.head.querySelector(`link[rel~="${rel}"]`);
   return el ? el.getAttribute("href") || "" : "";
+}
+
+function getLinkRelTitle(rel, doc = document) {
+  const el = doc.head.querySelector(`link[rel~="${rel}"]`);
+  return el ? el.getAttribute("title") || "" : "";
 }
 
 // ── syncMetadata ───────────────────────────────────────────────────────────
@@ -139,6 +149,7 @@ export function parseJsonLd(doc = document) {
     publisherName: "",
     datePublished: "",
     inLanguage: "",
+    breadcrumbList: [],
     _extra: {},
   };
 
@@ -150,29 +161,41 @@ export function parseJsonLd(doc = document) {
   try {
     const raw = JSON.parse(scriptEl.textContent.trim());
     const result = { ...empty };
+    result.breadcrumbList = extractBreadcrumbItems(raw);
 
     let pageNode = null;
     let websiteNode = null;
     let orgNode = null;
 
+    const isType = (node, name) => {
+      const t = node?.["@type"];
+      return Array.isArray(t) ? t.includes(name) : t === name;
+    };
+
     if (raw && Array.isArray(raw["@graph"])) {
-      // Find the page-specific node in the graph (any entity other than WebSite and Organization)
+      // Find the page-specific node in the graph (any entity other than WebSite, Organization, BreadcrumbList)
       pageNode = raw["@graph"].find(
-        (node) => node && node["@type"] !== "WebSite" && node["@type"] !== "Organization",
+        (node) =>
+          node &&
+          !isType(node, "WebSite") &&
+          !isType(node, "Organization") &&
+          !isType(node, "BreadcrumbList"),
       );
       // Fallback: If not found, look for WebPage or WebSite
       if (!pageNode) {
-        pageNode = raw["@graph"].find((node) => node && node["@type"] === "WebPage") ||
-                   raw["@graph"].find((node) => node && node["@type"] === "WebSite") ||
-                   raw["@graph"][0];
+        pageNode =
+          raw["@graph"].find((node) => node && isType(node, "WebPage")) ||
+          raw["@graph"].find((node) => node && isType(node, "WebSite")) ||
+          raw["@graph"].find((node) => node && !isType(node, "BreadcrumbList")) ||
+          raw["@graph"][0];
       }
-      websiteNode = raw["@graph"].find((node) => node && node["@type"] === "WebSite");
-      orgNode = raw["@graph"].find((node) => node && node["@type"] === "Organization");
-    } else if (raw && typeof raw === "object") {
+      websiteNode = raw["@graph"].find((node) => node && isType(node, "WebSite"));
+      orgNode = raw["@graph"].find((node) => node && isType(node, "Organization"));
+    } else if (raw && typeof raw === "object" && !isType(raw, "BreadcrumbList")) {
       pageNode = raw;
     }
 
-    if (!pageNode) return empty;
+    if (!pageNode) return result;
 
     result.type = pageNode["@type"] || "WebPage";
     result.headline = pageNode.headline || pageNode.name || "";
@@ -219,6 +242,7 @@ export function parseJsonLd(doc = document) {
       "inLanguage",
       "url",
       "mainEntityOfPage",
+      "breadcrumb",
     ]);
     const extra = {};
     for (const [key, value] of Object.entries(pageNode)) {
@@ -347,13 +371,25 @@ export function buildUnifiedSchemaGraph(meta, siteConfig = null) {
     }
   }
 
+  const rawBreadcrumbs = Array.isArray(meta.breadcrumbList)
+    ? meta.breadcrumbList
+    : Array.isArray(meta.jsonLd?.breadcrumbList)
+      ? meta.jsonLd.breadcrumbList
+      : [];
+  const normalizedBreadcrumbs = normalizeBreadcrumbItems(rawBreadcrumbs);
+  const breadcrumbNode = buildBreadcrumbListNode(normalizedBreadcrumbs, canonicalUrl);
+
+  const graph = [websiteNode, orgNode, pageNode];
+  if (breadcrumbNode) {
+    pageNode.breadcrumb = { "@id": breadcrumbNode["@id"] };
+    graph.push(breadcrumbNode);
+  } else {
+    delete pageNode.breadcrumb;
+  }
+
   return {
     "@context": "https://schema.org",
-    "@graph": [
-      websiteNode,
-      orgNode,
-      pageNode,
-    ],
+    "@graph": graph,
   };
 }
 
@@ -429,6 +465,8 @@ export function readPageMeta() {
     twTitle,
     twDesc,
     up: getLinkRelHref("up"),
+    upTitle: getLinkRelTitle("up"),
+    breadcrumbList: jsonLd.breadcrumbList || [],
     customMeta,
     jsonLd,
   };
@@ -461,8 +499,8 @@ export function applyPageMeta(v, siteConfig = null) {
     }
   };
 
-  const updateLinkRel = (rel, href) => {
-    let link = document.head.querySelector(`link[rel="${rel}"]`);
+  const updateLinkRel = (rel, href, title = undefined) => {
+    let link = document.head.querySelector(`link[rel~="${rel}"]`) || document.head.querySelector(`link[rel="${rel}"]`);
     if (href && href.trim()) {
       if (!link) {
         link = document.createElement("link");
@@ -470,6 +508,10 @@ export function applyPageMeta(v, siteConfig = null) {
         document.head.appendChild(link);
       }
       link.setAttribute("href", href.trim());
+      if (typeof title === "string") {
+        if (title.trim()) link.setAttribute("title", title.trim());
+        else link.removeAttribute("title");
+      }
     } else if (link) {
       link.remove();
     }
@@ -518,7 +560,7 @@ export function applyPageMeta(v, siteConfig = null) {
 
   // Navigation Links (canonical, up) - Page order is inferred by Sitemap position
   updateLinkRel("canonical", v.canonical || "");
-  updateLinkRel("up", v.up || "");
+  updateLinkRel("up", v.up || "", v.upTitle);
 
   // Build & inject Unified Schema.org @graph
   const graphData = buildUnifiedSchemaGraph(v, siteConfig);

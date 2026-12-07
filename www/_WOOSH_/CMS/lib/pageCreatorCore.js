@@ -7,6 +7,8 @@
  * @license AGPL-3.0-only
  */
 
+import { mergeBreadcrumbListIntoJsonLd } from "./breadcrumbJsonLd.js";
+
 const BLOCKED_SEGMENTS = new Set([".git", "node_modules", ".playwright-cli"]);
 
 /**
@@ -297,7 +299,10 @@ export function rewriteUrlPathname(rawUrl, targetPath) {
  * @param {string} [opts.relUpTitle=""]
  * @returns {Document}
  */
-export function applyNewPageMetadataToDoc(doc, { targetPath, relUpHref = "", relUpTitle = "" }) {
+export function applyNewPageMetadataToDoc(
+  doc,
+  { targetPath, relUpHref = "", relUpTitle = "", breadcrumbItems = null }
+) {
   if (!doc || !doc.head) return doc;
 
   // 1. Draft status meta
@@ -331,11 +336,13 @@ export function applyNewPageMetadataToDoc(doc, { targetPath, relUpHref = "", rel
   }
 
   // 3. Rewrite canonical / og:url / twitter:url if non-empty so copy doesn't masquerade as source
+  let resolvedCanonicalUrl = "";
   const canonical = doc.head.querySelector('link[rel="canonical"]');
   if (canonical) {
     const cur = canonical.getAttribute("href");
     if (cur && cur.trim()) {
-      canonical.setAttribute("href", rewriteUrlPathname(cur, targetPath));
+      resolvedCanonicalUrl = rewriteUrlPathname(cur, targetPath);
+      canonical.setAttribute("href", resolvedCanonicalUrl);
     }
   }
 
@@ -350,14 +357,22 @@ export function applyNewPageMetadataToDoc(doc, { targetPath, relUpHref = "", rel
   });
 
   // 4. Update page-level JSON-LD self-URLs when present
-  const ldScripts = doc.head.querySelectorAll(
-    'script[type="application/ld+json"]:not(#woosh-global-jsonld)'
+  const ldScripts = Array.from(
+    doc.head.querySelectorAll('script[type="application/ld+json"]:not(#woosh-global-jsonld)')
   );
+  const pageUrlForBreadcrumb = resolvedCanonicalUrl || targetPath;
+
+  const isType = (node, name) => {
+    const t = node?.["@type"];
+    return Array.isArray(t) ? t.includes(name) : t === name;
+  };
+
+  let mergedBreadcrumbs = false;
   ldScripts.forEach((scriptEl) => {
     const raw = (scriptEl.textContent || "").trim();
     if (!raw) return;
     try {
-      const parsed = JSON.parse(raw);
+      let parsed = JSON.parse(raw);
       const patchNode = (node) => {
         if (!node || typeof node !== "object") return;
         if (typeof node.url === "string" && node.url.trim()) {
@@ -372,22 +387,44 @@ export function applyNewPageMetadataToDoc(doc, { targetPath, relUpHref = "", rel
             node["@id"] = `${rewriteUrlPathname(basePart, targetPath)}#${hashPart}`;
           }
         }
+        if (node.breadcrumb && typeof node.breadcrumb === "object" && typeof node.breadcrumb["@id"] === "string") {
+          node.breadcrumb["@id"] = `${pageUrlForBreadcrumb}#breadcrumb`;
+        }
       };
 
       if (Array.isArray(parsed["@graph"])) {
         parsed["@graph"].forEach((node) => {
-          if (node && node["@type"] !== "WebSite" && node["@type"] !== "Organization") {
+          if (node && !isType(node, "WebSite") && !isType(node, "Organization")) {
             patchNode(node);
           }
         });
       } else {
         patchNode(parsed);
       }
+
+      if (Array.isArray(breadcrumbItems) && !mergedBreadcrumbs) {
+        parsed = mergeBreadcrumbListIntoJsonLd(parsed, breadcrumbItems, pageUrlForBreadcrumb);
+        mergedBreadcrumbs = true;
+      }
+
       scriptEl.textContent = "\n" + JSON.stringify(parsed, null, 2) + "\n";
     } catch {
       // Preserve malformed custom JSON-LD untouched rather than failing page creation
     }
   });
+
+  if (Array.isArray(breadcrumbItems) && breadcrumbItems.length > 0 && !mergedBreadcrumbs) {
+    const scriptEl = doc.createElement("script");
+    scriptEl.setAttribute("type", "application/ld+json");
+    scriptEl.id = "woosh-jsonld-graph";
+    const graphObj = mergeBreadcrumbListIntoJsonLd(
+      { "@context": "https://schema.org", "@graph": [] },
+      breadcrumbItems,
+      pageUrlForBreadcrumb
+    );
+    scriptEl.textContent = "\n" + JSON.stringify(graphObj, null, 2) + "\n";
+    doc.head.appendChild(scriptEl);
+  }
 
   return doc;
 }

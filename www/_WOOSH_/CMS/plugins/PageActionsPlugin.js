@@ -37,7 +37,16 @@ import {
   resolveNewPageTargetPath,
   resolveRelUpForNewPage,
   applyNewPageMetadataToDoc,
+  rewriteUrlPathname,
 } from "../lib/pageCreatorCore.js";
+import {
+  appendCurrentPageCrumb,
+  cleanBreadcrumbTitle,
+  extractBreadcrumbItemsFromHtml,
+  resolveBreadcrumbListFromRelUp,
+  resolvePageItemUrl,
+} from "../lib/breadcrumbJsonLd.js";
+import { loadSiteConfig } from "../../lib/siteConfigStore.js";
 import {
   WOOSH_EVENTS,
   emitWooshEvent,
@@ -50,6 +59,7 @@ import {
   getEditableContent,
   getSuggestedFilename as deriveSuggestedFilename,
 } from "../../lib/utils.js";
+import { cmt, onCmsLocaleChange, applyCmsTranslationsToRoot } from "../lib/cmsI18n.js";
 
 /**
  * Decoupled Page Actions Web Component (Create, Import, Download, Delete, Snapshots).
@@ -131,13 +141,15 @@ export class PageActionsPlugin extends HTMLElement {
 
   _flashOfferLoad(targetUrl, message) {
     if (targetUrl === window.location.pathname) {
-      emitWooshEvent(WOOSH_EVENTS.FLASH, { message: `${message} (Current Page)` });
+      emitWooshEvent(WOOSH_EVENTS.FLASH, {
+        message: cmt("pageActions.currentPageSuffix", { message }),
+      });
       return;
     }
     emitWooshEvent(WOOSH_EVENTS.FLASH, {
       message,
       action: {
-        label: "🚀 Load Page",
+        label: cmt("pageActions.loadPageBtn"),
         callback: () => {
           window.location.href = targetUrl;
         },
@@ -188,27 +200,27 @@ export class PageActionsPlugin extends HTMLElement {
       <div id="woosh-clone-overlay" hidden>
         <div id="woosh-clone-modal">
           <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.25rem;">
-            <h2 style="margin: 0;"><svg-icon src="/_WOOSH_/ionicons/svg/add-circle.svg" class="icon"></svg-icon> Create New Page</h2>
-            <button type="button" class="woosh-btn woosh-overlay-cancel" id="woosh-clone-close-btn" title="Close" aria-label="Close" style="min-height: 36px; min-width: 36px; padding: 4px 10px; font-size: 14px; border-radius: 8px;">✕</button>
+            <h2 style="margin: 0;"><svg-icon src="/_WOOSH_/ionicons/svg/add-circle.svg" class="icon"></svg-icon> <span data-cms-i18n="pageActions.clone.title">Create New Page</span></h2>
+            <button type="button" class="woosh-btn woosh-overlay-cancel" id="woosh-clone-close-btn" title="Close" aria-label="Close" data-cms-i18n-title="common.close" data-cms-i18n-aria-label="common.close" style="min-height: 36px; min-width: 36px; padding: 4px 10px; font-size: 14px; border-radius: 8px;">✕</button>
           </div>
           <div class="woosh-form-group">
-            <label for="woosh-clone-filename">Path / Filename</label>
-            <input type="text" id="woosh-clone-filename" placeholder="e.g. /docs/new-page or new-page.html">
+            <label for="woosh-clone-filename" data-cms-i18n="pageActions.clone.pathLabel">Path / Filename</label>
+            <input type="text" id="woosh-clone-filename" placeholder="e.g. /docs/new-page or new-page.html" data-cms-i18n-placeholder="pageActions.clone.pathPlaceholder">
             <div id="woosh-clone-target-hint" class="woosh-clone-hint"></div>
           </div>
           <div class="woosh-form-group">
-            <label for="woosh-clone-relup">Parent Link (<code>link rel="up"</code>)</label>
+            <label for="woosh-clone-relup" data-cms-i18n-html="pageActions.clone.relupLabelHtml">Parent Link (<code>link rel="up"</code>)</label>
             <select id="woosh-clone-relup">
-              <option value="sibling">Same as current page (sibling)</option>
-              <option value="child">Current page (child)</option>
-              <option value="none">None (set manually later)</option>
+              <option value="sibling" data-cms-i18n="pageActions.clone.relupSibling">Same as current page (sibling)</option>
+              <option value="child" data-cms-i18n="pageActions.clone.relupChild">Current page (child)</option>
+              <option value="none" data-cms-i18n="pageActions.clone.relupNone">None (set manually later)</option>
             </select>
             <div id="woosh-clone-relup-info" class="woosh-clone-hint"></div>
           </div>
           <div id="woosh-clone-error" class="woosh-clone-error" hidden></div>
           <div id="woosh-clone-actions" style="margin-top: 20px; display: flex; gap: 10px; justify-content: flex-end;">
-            <button type="button" class="woosh-btn woosh-overlay-cancel" id="woosh-clone-cancel">Cancel</button>
-            <button type="button" class="woosh-btn active woosh-overlay-apply" id="woosh-clone-confirm">Create Draft Page</button>
+            <button type="button" class="woosh-btn woosh-overlay-cancel" id="woosh-clone-cancel" data-cms-i18n="common.cancel">Cancel</button>
+            <button type="button" class="woosh-btn active woosh-overlay-apply" id="woosh-clone-confirm" data-cms-i18n="pageActions.clone.confirm">Create Draft Page</button>
           </div>
         </div>
       </div>
@@ -217,16 +229,16 @@ export class PageActionsPlugin extends HTMLElement {
       <div id="woosh-snap-overlay" class="woosh-modal-backdrop" hidden style="position:fixed;inset:0;background:rgba(11,20,16,0.72);display:none;align-items:center;justify-content:center;z-index:10050;padding:16px;">
         <div id="woosh-snap-modal" style="background:var(--background-alt,#fff);color:var(--text-main,#23382b);border:1px solid var(--border,#cde2d3);border-radius:14px;padding:22px;width:min(440px,94vw);box-shadow:var(--shadow);">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
-            <h2 style="margin:0;font-size:1.15rem;"><svg-icon src="/_WOOSH_/ionicons/svg/camera.svg" class="icon"></svg-icon> Save Version Snapshot</h2>
-            <button type="button" class="woosh-btn" id="woosh-snap-close-btn" aria-label="Close" style="min-height:32px;min-width:32px;padding:4px 8px;">✕</button>
+            <h2 style="margin:0;font-size:1.15rem;"><svg-icon src="/_WOOSH_/ionicons/svg/camera.svg" class="icon"></svg-icon> <span data-cms-i18n="pageActions.snap.title">Save Version Snapshot</span></h2>
+            <button type="button" class="woosh-btn" id="woosh-snap-close-btn" aria-label="Close" data-cms-i18n-aria-label="common.close" style="min-height:32px;min-width:32px;padding:4px 8px;">✕</button>
           </div>
           <div class="woosh-form-group">
-            <label for="woosh-snap-label">Snapshot Label</label>
-            <input type="text" id="woosh-snap-label" placeholder="Version label">
+            <label for="woosh-snap-label" data-cms-i18n="pageActions.snap.label">Snapshot Label</label>
+            <input type="text" id="woosh-snap-label" placeholder="Version label" data-cms-i18n-placeholder="pageActions.snap.placeholder">
           </div>
           <div style="margin-top:16px;display:flex;gap:10px;justify-content:flex-end;">
-            <button type="button" class="woosh-btn" id="woosh-snap-cancel">Cancel</button>
-            <button type="button" class="woosh-btn active" id="woosh-snap-confirm">Save Snapshot</button>
+            <button type="button" class="woosh-btn" id="woosh-snap-cancel" data-cms-i18n="common.cancel">Cancel</button>
+            <button type="button" class="woosh-btn active" id="woosh-snap-confirm" data-cms-i18n="pageActions.snap.confirm">Save Snapshot</button>
           </div>
         </div>
       </div>
@@ -235,13 +247,13 @@ export class PageActionsPlugin extends HTMLElement {
       <div id="woosh-delete-overlay" hidden style="position:fixed;inset:0;background:rgba(11,20,16,0.72);display:none;align-items:center;justify-content:center;z-index:10050;padding:16px;">
         <div id="woosh-delete-modal" style="background:var(--background-alt,#fff);color:var(--text-main,#23382b);border:1px solid var(--border,#cde2d3);border-radius:14px;padding:22px;width:min(460px,94vw);box-shadow:var(--shadow);">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
-            <h2 style="margin:0;font-size:1.15rem;color:var(--danger,#b91c1c);"><svg-icon src="/_WOOSH_/ionicons/svg/trash.svg" class="icon"></svg-icon> Mark Page for Deletion</h2>
-            <button type="button" class="woosh-btn" id="woosh-delete-close-btn" aria-label="Close" style="min-height:32px;min-width:32px;padding:4px 8px;">✕</button>
+            <h2 style="margin:0;font-size:1.15rem;color:var(--danger,#b91c1c);"><svg-icon src="/_WOOSH_/ionicons/svg/trash.svg" class="icon"></svg-icon> <span data-cms-i18n="pageActions.delete.title">Mark Page for Deletion</span></h2>
+            <button type="button" class="woosh-btn" id="woosh-delete-close-btn" aria-label="Close" data-cms-i18n-aria-label="common.close" style="min-height:32px;min-width:32px;padding:4px 8px;">✕</button>
           </div>
           <p id="woosh-delete-prompt" style="margin:0 0 18px 0;font-size:0.92rem;line-height:1.5;"></p>
           <div style="display:flex;gap:10px;justify-content:flex-end;">
-            <button type="button" class="woosh-btn" id="woosh-delete-cancel">Cancel</button>
-            <button type="button" class="woosh-btn woosh-delete-btn" id="woosh-delete-confirm">Mark for Deletion</button>
+            <button type="button" class="woosh-btn" id="woosh-delete-cancel" data-cms-i18n="common.cancel">Cancel</button>
+            <button type="button" class="woosh-btn woosh-delete-btn" id="woosh-delete-confirm" data-cms-i18n="pageActions.delete.confirm">Mark for Deletion</button>
           </div>
         </div>
       </div>
@@ -250,17 +262,18 @@ export class PageActionsPlugin extends HTMLElement {
       <div id="woosh-social-import-overlay" hidden style="position:fixed;inset:0;background:rgba(11,20,16,0.72);display:none;align-items:center;justify-content:center;z-index:10050;padding:16px;">
         <div id="woosh-social-import-modal" role="dialog" aria-modal="true" aria-labelledby="woosh-social-import-title" style="background:var(--background-alt,#fff);color:var(--text-main,#23382b);border:1px solid var(--border,#cde2d3);border-radius:14px;padding:22px;width:min(480px,94vw);box-shadow:var(--shadow);">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
-            <h2 id="woosh-social-import-title" style="margin:0;font-size:1.15rem;color:var(--warning,#b45309);display:flex;align-items:center;gap:8px;"><svg-icon src="/_WOOSH_/ionicons/svg/warning.svg" class="icon"></svg-icon> Replace Content with Import</h2>
-            <button type="button" class="woosh-btn" id="woosh-social-import-close-btn" aria-label="Close" style="min-height:36px;min-width:36px;padding:4px 8px;">✕</button>
+            <h2 id="woosh-social-import-title" style="margin:0;font-size:1.15rem;color:var(--warning,#b45309);display:flex;align-items:center;gap:8px;"><svg-icon src="/_WOOSH_/ionicons/svg/warning.svg" class="icon"></svg-icon> <span data-cms-i18n="pageActions.socialImport.title">Replace Content with Import</span></h2>
+            <button type="button" class="woosh-btn" id="woosh-social-import-close-btn" aria-label="Close" data-cms-i18n-aria-label="common.close" style="min-height:36px;min-width:36px;padding:4px 8px;">✕</button>
           </div>
-          <p style="margin:0 0 18px 0;font-size:0.92rem;line-height:1.55;">Importing an HTML file will <strong>substitute the entire content</strong> of this post (body, top image, and attachments) with the imported document. You can undo immediately afterward if needed.</p>
+          <p style="margin:0 0 18px 0;font-size:0.92rem;line-height:1.55;" data-cms-i18n-html="pageActions.socialImport.bodyHtml">Importing an HTML file will <strong>substitute the entire content</strong> of this post (body, top image, and attachments) with the imported document. You can undo immediately afterward if needed.</p>
           <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;">
-            <button type="button" class="woosh-btn" id="woosh-social-import-cancel">Cancel</button>
-            <button type="button" class="woosh-btn active" id="woosh-social-import-confirm">Proceed &amp; Choose File</button>
+            <button type="button" class="woosh-btn" id="woosh-social-import-cancel" data-cms-i18n="common.cancel">Cancel</button>
+            <button type="button" class="woosh-btn active" id="woosh-social-import-confirm" data-cms-i18n="pageActions.socialImport.confirm">Proceed &amp; Choose File</button>
           </div>
         </div>
       </div>
     `;
+    applyCmsTranslationsToRoot(this.shadowRoot);
   }
 
   _bindEvents() {
@@ -311,7 +324,9 @@ export class PageActionsPlugin extends HTMLElement {
 
       if (cloneTargetHint) {
         if (resolvedPath.ok) {
-          cloneTargetHint.textContent = `Target file: ${resolvedPath.targetPath}`;
+          cloneTargetHint.textContent = cmt("pageActions.clone.targetHint", {
+            path: resolvedPath.targetPath,
+          });
           cloneTargetHint.style.color = "";
         } else {
           cloneTargetHint.textContent = resolvedPath.error || "";
@@ -333,10 +348,17 @@ export class PageActionsPlugin extends HTMLElement {
 
         if (upInfo.warning) {
           cloneRelUpInfo.className = "woosh-clone-warning";
-          cloneRelUpInfo.textContent = `⚠️ ${upInfo.warning}`;
+          const warningText =
+            relUpMode === "none"
+              ? cmt("pageActions.clone.relupWarnNone")
+              : cmt("pageActions.clone.relupWarnMissing");
+          cloneRelUpInfo.textContent = `⚠️ ${warningText}`;
         } else {
           cloneRelUpInfo.className = "woosh-clone-hint";
-          cloneRelUpInfo.textContent = `Will set: <link rel="up" href="${upInfo.href}"${upInfo.title ? ` title="${upInfo.title}"` : ""}>`;
+          cloneRelUpInfo.textContent = cmt("pageActions.clone.relupWillSet", {
+            href: upInfo.href,
+            titleAttr: upInfo.title ? ` title="${upInfo.title}"` : "",
+          });
         }
       }
     };
@@ -381,7 +403,7 @@ export class PageActionsPlugin extends HTMLElement {
           location.pathname
         );
         if (!resolved.ok) {
-          showCloneError(resolved.error || "Invalid page path.");
+          showCloneError(resolved.error || cmt("pageActions.clone.invalidPath"));
           cloneFilename?.focus();
           return false;
         }
@@ -409,12 +431,12 @@ export class PageActionsPlugin extends HTMLElement {
       this._pendingSnapTarget = target || this._getEditableContent();
       if (!this._pendingSnapTarget?.saveVersion) {
         emitWooshEvent(WOOSH_EVENTS.FLASH, {
-          message: "No <block-editor> found to snapshot.",
+          message: cmt("pageActions.snap.noEditor"),
           isError: true,
         });
         return;
       }
-      if (snapInput) snapInput.value = `Version ${new Date().toLocaleString()}`;
+      if (snapInput) snapInput.value = `${cmt("pageActions.snap.defaultPrefix")} ${new Date().toLocaleString()}`;
       if (snapOverlay) {
         snapOverlay.removeAttribute("hidden");
         snapOverlay.style.display = "flex";
@@ -427,10 +449,13 @@ export class PageActionsPlugin extends HTMLElement {
       if (e.target === snapOverlay) closeSnap();
     });
     id("woosh-snap-confirm")?.addEventListener("click", () => {
-      const label = snapInput?.value?.trim() || `Version ${new Date().toLocaleString()}`;
+      const label =
+        snapInput?.value?.trim() || `${cmt("pageActions.snap.defaultPrefix")} ${new Date().toLocaleString()}`;
       this._pendingSnapTarget?.saveVersion?.(label);
       closeSnap();
-      emitWooshEvent(WOOSH_EVENTS.FLASH, { message: `📸 Snapshot saved: "${label}"` });
+      emitWooshEvent(WOOSH_EVENTS.FLASH, {
+        message: cmt("pageActions.snap.saved", { label }),
+      });
     });
 
     // ── Delete Confirmation Modal ──
@@ -447,7 +472,7 @@ export class PageActionsPlugin extends HTMLElement {
       const currentName = detail?.suggestedFilename || this._getSuggestedFilename();
       this._pendingDeleteDetail = { currentName, renderOriginal: detail?.renderOriginal ?? true };
       if (deletePrompt) {
-        deletePrompt.textContent = `Are you sure you want to mark "${currentName}" for deletion? This creates a -todelete marker file without destroying source history.`;
+        deletePrompt.textContent = cmt("pageActions.delete.prompt", { name: currentName });
       }
       if (deleteOverlay) {
         deleteOverlay.removeAttribute("hidden");
@@ -528,14 +553,14 @@ export class PageActionsPlugin extends HTMLElement {
         emitWooshEvent(WOOSH_EVENTS.FLASH, {
           message:
             beforeImport.warnings.length > 0
-              ? `⚠️ HTML imported with ${beforeImport.warnings.length} warning(s) (see console).`
-              : "✅ HTML document imported and cleaned.",
+              ? cmt("pageActions.import.warn", { count: beforeImport.warnings.length })
+              : cmt("pageActions.import.ok"),
           isError: beforeImport.warnings.length > 0,
         });
       } catch (err) {
         console.error("Import error:", err);
         emitWooshEvent(WOOSH_EVENTS.FLASH, {
-          message: "Import failed: " + err.message,
+          message: cmt("pageActions.import.failed", { error: err.message }),
           isError: true,
         });
       } finally {
@@ -560,6 +585,17 @@ export class PageActionsPlugin extends HTMLElement {
         closeSnap();
         closeDelete();
         closeSocialImport();
+      }),
+      onCmsLocaleChange(() => {
+        applyCmsTranslationsToRoot(this.shadowRoot);
+        if (cloneOverlay && !cloneOverlay.hidden) {
+          updateClonePreview();
+        }
+        if (deleteOverlay && !deleteOverlay.hidden && this._pendingDeleteDetail && deletePrompt) {
+          deletePrompt.textContent = cmt("pageActions.delete.prompt", {
+            name: this._pendingDeleteDetail.currentName,
+          });
+        }
       })
     );
   }
@@ -589,12 +625,15 @@ export class PageActionsPlugin extends HTMLElement {
 
       const downloadMsg =
         beforeDownload.warnings.length > 0
-          ? `⚠️ Downloaded ${filename} with ${beforeDownload.warnings.length} component warning(s).`
-          : `📥 Downloaded: ${filename}`;
+          ? cmt("pageActions.download.warn", {
+              filename,
+              count: beforeDownload.warnings.length,
+            })
+          : cmt("pageActions.download.ok", { filename });
       this._flashOfferLoad(filename, downloadMsg);
     } catch (err) {
       emitWooshEvent(WOOSH_EVENTS.FLASH, {
-        message: "Download failed: " + err.message,
+        message: cmt("pageActions.download.failed", { error: err.message }),
         isError: true,
       });
     }
@@ -658,10 +697,62 @@ export class PageActionsPlugin extends HTMLElement {
       if (!notCanceled) return false;
 
       const doc = new DOMParser().parseFromString(templateHtml, "text/html");
+      const siteConfig = await loadSiteConfig().catch(() => null);
+      const existingCanonical = doc.head.querySelector('link[rel="canonical"]')?.getAttribute("href") || "";
+      const targetPageUrl = resolvePageItemUrl({
+        canonical: existingCanonical ? rewriteUrlPathname(existingCanonical, targetPath) : "",
+        siteConfig,
+        pathname: targetPath,
+      });
+      const draftTitle =
+        cleanBreadcrumbTitle(doc.title || currentTitle) ||
+        targetPath.split("/").pop().replace(/\.[^./]+$/, "") ||
+        "New Page";
+
+      let breadcrumbItems = null;
+      let breadcrumbWarning = "";
+      if (relUpMode === "none") {
+        breadcrumbItems = [];
+      } else if (relUpMode === "child") {
+        const liveItems = extractBreadcrumbItemsFromHtml(
+          Array.from(document.head.querySelectorAll('script[type="application/ld+json"]:not(#woosh-global-jsonld)'))
+            .map((s) => `<script type="application/ld+json">${s.textContent || ""}</script>`)
+            .join("\n")
+        );
+        if (liveItems.length > 0) {
+          breadcrumbItems = appendCurrentPageCrumb(liveItems, {
+            currentTitle: draftTitle,
+            currentUrl: targetPageUrl,
+            currentOrigin: window.location.origin,
+          });
+        } else {
+          breadcrumbItems = [];
+          breadcrumbWarning = cmt("pageActions.clone.breadcrumbWarnCurrentMissing");
+        }
+      } else if (relUpInfo.href) {
+        const res = await resolveBreadcrumbListFromRelUp({
+          upHref: relUpInfo.href,
+          upTitle: relUpInfo.title,
+          currentTitle: draftTitle,
+          currentUrl: targetPageUrl,
+          currentPathname: targetPath,
+          currentOrigin: window.location.origin,
+        });
+        if (res.ok) {
+          breadcrumbItems = res.items;
+        } else {
+          breadcrumbItems = [];
+        }
+        if (res.warning) {
+          breadcrumbWarning = res.warning;
+        }
+      }
+
       applyNewPageMetadataToDoc(doc, {
         targetPath,
         relUpHref: relUpInfo.href,
         relUpTitle: relUpInfo.title,
+        breadcrumbItems,
       });
 
       const finalTitle = doc.title?.trim() || currentTitle;
@@ -689,23 +780,32 @@ export class PageActionsPlugin extends HTMLElement {
         html: finalHtml,
       });
 
-      const manualUpReminder =
+      const manualUpReminder = [
         relUpMode === "none"
-          ? " — ⚠️ Remember to set link[rel=\"up\"] manually!"
+          ? cmt("pageActions.clone.manualUpNoneReminder")
           : relUpInfo.warning
-            ? " — ⚠️ No link[rel=\"up\"] set."
-            : "";
+            ? cmt("pageActions.clone.manualUpMissingReminder")
+            : "",
+        breadcrumbWarning ? ` — ⚠️ ${breadcrumbWarning}` : "",
+      ].join("");
 
       const canLoad = await this._canLoadTargetLocally(targetPath, saveRes?.targets || []);
       if (canLoad) {
         this._flashOfferLoad(
           targetPath,
-          `🚀 Draft page created: ${targetPath}${manualUpReminder}`
+          cmt("pageActions.clone.createdLoadable", {
+            path: targetPath,
+            reminder: manualUpReminder,
+          })
         );
       } else {
-        const targetsLabel = (saveRes?.targets || []).join(", ") || "local store";
+        const targetsLabel = (saveRes?.targets || []).join(", ") || cmt("flash.localStore");
         emitWooshEvent(WOOSH_EVENTS.FLASH, {
-          message: `📥 Draft page saved (${targetsLabel}) & staged for Publish: ${targetPath}${manualUpReminder}`,
+          message: cmt("pageActions.clone.createdStaged", {
+            targets: targetsLabel,
+            path: targetPath,
+            reminder: manualUpReminder,
+          }),
         });
       }
       return true;
@@ -714,7 +814,7 @@ export class PageActionsPlugin extends HTMLElement {
         return false;
       }
       console.error("Create page error:", err);
-      const errMsg = "Failed to create page: " + (err?.message || err);
+      const errMsg = cmt("pageActions.clone.failed", { error: err?.message || err });
       if (typeof onError === "function") onError(errMsg);
       emitWooshEvent(WOOSH_EVENTS.FLASH, {
         message: errMsg,
@@ -756,12 +856,12 @@ export class PageActionsPlugin extends HTMLElement {
         renderOriginal,
       });
       emitWooshEvent(WOOSH_EVENTS.FLASH, {
-        message: `✅ Page marked for deletion as "${newName}".`,
+        message: cmt("pageActions.delete.marked", { name: newName }),
       });
     } catch (err) {
       if (err?.name !== "AbortError") {
         emitWooshEvent(WOOSH_EVENTS.FLASH, {
-          message: "Deletion failed: " + err.message,
+          message: cmt("pageActions.delete.failed", { error: err.message }),
           isError: true,
         });
       }

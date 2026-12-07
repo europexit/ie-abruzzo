@@ -408,7 +408,7 @@ export async function gatherSiteHeadSnapshots({ forceRescan = false, maxFetch = 
 
   if (typeof document !== "undefined") {
     const linkEls = document.querySelectorAll(
-      'nav a, header a, footer a, .woosh-dynamic-indexer-list a, auto-breadcrumbs a, block-editor a[href$=".html"], link[rel="up"], link[rel="prev"], link[rel="next"], link[rel="alternate"]'
+      'nav a, header a, footer a, .woosh-dynamic-indexer-list a, jsonld-breadcrumblist a, auto-breadcrumbs a, block-editor a[href$=".html"], link[rel="up"], link[rel="prev"], link[rel="next"], link[rel="alternate"]'
     );
     linkEls.forEach((el) => {
       const norm = normalizeInternalPagePath(el.getAttribute("href"));

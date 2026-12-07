@@ -33,6 +33,11 @@ import {
   autofillMeta,
   resolveBaseUrl,
 } from "../lib/syncMetadata.js";
+import {
+  resolveBreadcrumbListFromRelUp,
+  resolvePageItemUrl,
+  normalizeBreadcrumbItems,
+} from "../lib/breadcrumbJsonLd.js";
 import { gatherSiteHeadSnapshots } from "../lib/siteScanner.js";
 import { loadSiteConfig } from "../../lib/siteConfigStore.js";
 import { OverlayManager } from "../../lib/OverlayManager.js";
@@ -59,6 +64,7 @@ export class MetaPlugin extends HTMLElement {
     this._activeMode = "editor"; // "editor" | "admin"
     this._preservedCustomMeta = [];
     this._preservedJsonLdExtra = {};
+    this._breadcrumbList = [];
     this._siteConfig = null;
     this._sitePagesCache = null;
   }
@@ -194,8 +200,51 @@ export class MetaPlugin extends HTMLElement {
           color: var(--text-alt);
           flex-shrink: 0;
         }
+        .wsm-breadcrumb-box {
+          border: 1px solid var(--border);
+          border-radius: 10px;
+          background: var(--background-main);
+          padding: 10px 12px;
+          margin-bottom: 14px;
+        }
+        .wsm-breadcrumb-head {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+          flex-wrap: wrap;
+          margin-bottom: 8px;
+        }
+        .wsm-breadcrumb-warning {
+          padding: 8px 10px;
+          border-radius: 8px;
+          border: 1px solid var(--warning, #b45309);
+          background: rgba(245, 158, 11, 0.12);
+          color: var(--text-main);
+          font-size: 0.78rem;
+          line-height: 1.45;
+          margin-bottom: 8px;
+        }
+        .wsm-breadcrumb-rows {
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+        }
+        .wsm-breadcrumb-row {
+          display: grid;
+          grid-template-columns: minmax(100px, 1fr) minmax(130px, 1.4fr) auto auto;
+          gap: 6px;
+          align-items: center;
+        }
+        .wsm-breadcrumb-row input {
+          padding: 6px 8px;
+          font-size: 0.8rem;
+        }
         @media (max-width: 680px) {
           .wsm-grid-2 {
+            grid-template-columns: 1fr;
+          }
+          .wsm-breadcrumb-row {
             grid-template-columns: 1fr;
           }
         }
@@ -319,12 +368,31 @@ export class MetaPlugin extends HTMLElement {
               </div>
             </div>
 
-            <div class="woosh-form-group">
-              <label for="wsm-image">Featured / Social Image URL</label>
-              <div class="wsm-input-with-btn">
-                <input type="text" id="wsm-image" placeholder="/_WOOSH_/site/blank/logo.svg" />
-                <button type="button" class="woosh-btn wsm-autofill-btn" data-autofill-field="image" title="Scan page images">Autofill</button>
+            <div class="wsm-grid-2">
+              <div class="woosh-form-group">
+                <label for="wsm-up-title">Parent Title (<code>rel="up" title</code>, for cross-site)</label>
+                <input type="text" id="wsm-up-title" placeholder="Optional parent label for external rel=&quot;up&quot;" />
               </div>
+
+              <div class="woosh-form-group">
+                <label for="wsm-image">Featured / Social Image URL</label>
+                <div class="wsm-input-with-btn">
+                  <input type="text" id="wsm-image" placeholder="/_WOOSH_/site/blank/logo.svg" />
+                  <button type="button" class="woosh-btn wsm-autofill-btn" data-autofill-field="image" title="Scan page images">Autofill</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="wsm-breadcrumb-box">
+              <div class="wsm-breadcrumb-head">
+                <span style="font-size: 0.84rem; font-weight: 700;">BreadcrumbList (JSON-LD <code>@graph</code>)</span>
+                <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                  <button type="button" class="woosh-btn" id="wsm-breadcrumb-autofill-btn" style="min-height: 28px; padding: 3px 9px; font-size: 0.76rem;">Auto-populate from rel="up"</button>
+                  <button type="button" class="woosh-btn" id="wsm-breadcrumb-add-btn" style="min-height: 28px; padding: 3px 9px; font-size: 0.76rem;">+ Add Crumb</button>
+                </div>
+              </div>
+              <div id="wsm-breadcrumb-warning" class="wsm-breadcrumb-warning" hidden></div>
+              <div id="wsm-breadcrumb-list" class="wsm-breadcrumb-rows"></div>
             </div>
 
             <details class="woosh-meta-section">
@@ -483,6 +551,7 @@ export class MetaPlugin extends HTMLElement {
     setVal("wsm-date", v.date || "");
     setVal("wsm-canonical", v.canonical || "");
     setVal("wsm-up", v.up || "");
+    setVal("wsm-up-title", v.upTitle || "");
     setVal("wsm-image", v.image || "");
     setVal("wsm-og-title", v.ogTitle || "");
     setVal("wsm-og-desc", v.ogDesc || "");
@@ -491,8 +560,117 @@ export class MetaPlugin extends HTMLElement {
     setVal("wsm-tw-title", v.twTitle || "");
     setVal("wsm-tw-desc", v.twDesc || "");
 
+    this._breadcrumbList = normalizeBreadcrumbItems(v.breadcrumbList || []);
+    this._setBreadcrumbWarning("");
+    this._renderBreadcrumbRows();
+
     const drawer = this._id("wsm-autofill-drawer");
     if (drawer) drawer.setAttribute("hidden", "");
+  }
+
+  _setBreadcrumbWarning(msg) {
+    const warnEl = this._id("wsm-breadcrumb-warning");
+    if (!warnEl) return;
+    if (msg) {
+      warnEl.textContent = `⚠️ ${msg}`;
+      warnEl.removeAttribute("hidden");
+    } else {
+      warnEl.textContent = "";
+      warnEl.setAttribute("hidden", "");
+    }
+  }
+
+  _renderBreadcrumbRows() {
+    const listEl = this._id("wsm-breadcrumb-list");
+    if (!listEl) return;
+    listEl.innerHTML = "";
+
+    if (!this._breadcrumbList || this._breadcrumbList.length === 0) {
+      const empty = document.createElement("div");
+      empty.style.cssText = "font-size:0.78rem;color:var(--text-alt);font-style:italic;";
+      empty.textContent = 'No BreadcrumbList items yet. Click Auto-populate from rel="up" or add manually.';
+      listEl.appendChild(empty);
+      return;
+    }
+
+    this._breadcrumbList.forEach((crumb, idx) => {
+      const row = document.createElement("div");
+      row.className = "wsm-breadcrumb-row";
+
+      const nameInput = document.createElement("input");
+      nameInput.type = "text";
+      nameInput.value = crumb.name || "";
+      nameInput.placeholder = `Label #${idx + 1}`;
+      nameInput.setAttribute("aria-label", `Breadcrumb ${idx + 1} label`);
+      nameInput.addEventListener("input", () => {
+        this._breadcrumbList[idx].name = nameInput.value;
+      });
+
+      const urlInput = document.createElement("input");
+      urlInput.type = "text";
+      urlInput.value = crumb.item || "";
+      urlInput.placeholder = "/path/ or https://...";
+      urlInput.setAttribute("aria-label", `Breadcrumb ${idx + 1} URL`);
+      urlInput.addEventListener("input", () => {
+        this._breadcrumbList[idx].item = urlInput.value;
+      });
+
+      const upBtn = document.createElement("button");
+      upBtn.type = "button";
+      upBtn.className = "woosh-btn";
+      upBtn.style.cssText = "min-height:28px;min-width:28px;padding:2px 6px;font-size:0.76rem;";
+      upBtn.textContent = "↑";
+      upBtn.title = "Move crumb up";
+      upBtn.disabled = idx === 0;
+      upBtn.addEventListener("click", () => {
+        if (idx <= 0) return;
+        const [item] = this._breadcrumbList.splice(idx, 1);
+        this._breadcrumbList.splice(idx - 1, 0, item);
+        this._renderBreadcrumbRows();
+      });
+
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "woosh-btn woosh-delete-btn";
+      delBtn.style.cssText = "min-height:28px;min-width:28px;padding:2px 6px;font-size:0.76rem;";
+      delBtn.textContent = "✕";
+      delBtn.title = "Remove breadcrumb item";
+      delBtn.addEventListener("click", () => {
+        this._breadcrumbList.splice(idx, 1);
+        this._renderBreadcrumbRows();
+      });
+
+      row.append(nameInput, urlInput, upBtn, delBtn);
+      listEl.appendChild(row);
+    });
+  }
+
+  async _autoPopulateBreadcrumbsFromRelUp() {
+    const val = (id) => (this._id(id)?.value ?? "").trim();
+    const currentUrl = resolvePageItemUrl({
+      canonical: val("wsm-canonical"),
+      siteConfig: this._siteConfig,
+      pathname: typeof window !== "undefined" ? window.location.pathname : "/",
+    });
+
+    const res = await resolveBreadcrumbListFromRelUp({
+      upHref: val("wsm-up"),
+      upTitle: val("wsm-up-title"),
+      currentTitle: val("wsm-title") || (typeof document !== "undefined" ? document.title : ""),
+      currentUrl,
+      currentPathname: typeof window !== "undefined" ? window.location.pathname : "/",
+      currentOrigin: typeof window !== "undefined" ? window.location.origin : "",
+    });
+
+    if (!res.ok) {
+      this._setBreadcrumbWarning(res.warning || 'Could not auto-populate BreadcrumbList from rel="up".');
+      return false;
+    }
+
+    this._breadcrumbList = normalizeBreadcrumbItems(res.items);
+    this._renderBreadcrumbRows();
+    this._setBreadcrumbWarning(res.warning || "");
+    return true;
   }
 
   _collectSafeMetaValues() {
@@ -513,6 +691,7 @@ export class MetaPlugin extends HTMLElement {
       date: val("wsm-date"),
       canonical: val("wsm-canonical"),
       up: val("wsm-up"),
+      upTitle: val("wsm-up-title"),
       image: val("wsm-image"),
       ogTitle: val("wsm-og-title"),
       ogDesc: val("wsm-og-desc"),
@@ -520,6 +699,7 @@ export class MetaPlugin extends HTMLElement {
       twCard: val("wsm-tw-card"),
       twTitle: val("wsm-tw-title"),
       twDesc: val("wsm-tw-desc"),
+      breadcrumbList: normalizeBreadcrumbItems(this._breadcrumbList),
       customMeta,
       jsonLd: { _extra: this._preservedJsonLdExtra },
     };
@@ -636,7 +816,19 @@ export class MetaPlugin extends HTMLElement {
       });
     });
 
-    id("wsm-fill-defaults-btn")?.addEventListener("click", () => {
+    id("wsm-breadcrumb-autofill-btn")?.addEventListener("click", () => {
+      this._autoPopulateBreadcrumbsFromRelUp();
+    });
+
+    id("wsm-breadcrumb-add-btn")?.addEventListener("click", () => {
+      this._breadcrumbList = [
+        ...(this._breadcrumbList || []),
+        { position: (this._breadcrumbList?.length || 0) + 1, name: "", item: "/" },
+      ];
+      this._renderBreadcrumbRows();
+    });
+
+    id("wsm-fill-defaults-btn")?.addEventListener("click", async () => {
       const vals = this._collectSafeMetaValues();
       const baseUrl = resolveBaseUrl(this._siteConfig);
       autofillMeta(vals, baseUrl);
@@ -644,6 +836,9 @@ export class MetaPlugin extends HTMLElement {
       if (id("wsm-date")) id("wsm-date").value = vals.date || "";
       if (id("wsm-type")) id("wsm-type").value = vals.type || "WebPage";
       if (id("wsm-tw-card")) id("wsm-tw-card").value = vals.twCard || "";
+      if (!this._breadcrumbList || this._breadcrumbList.length === 0) {
+        await this._autoPopulateBreadcrumbsFromRelUp();
+      }
     });
 
     this._metaManager = new OverlayManager(metaOverlay, {

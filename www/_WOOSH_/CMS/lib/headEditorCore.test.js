@@ -294,6 +294,30 @@ test("mergeHeadValuesIntoJsonLd enriches valid JSON-LD and builds @graph when em
     })
   );
   assert.ok(Array.isArray(built["@graph"]));
+
+  const preservedGraph = JSON.parse(
+    mergeHeadValuesIntoJsonLd(
+      JSON.stringify({
+        "@context": "https://schema.org",
+        "@graph": [
+          { "@type": "WebSite", "@id": "https://example.com/#website" },
+          {
+            "@type": "BreadcrumbList",
+            "@id": "https://example.com/about.html#breadcrumb",
+            itemListElement: [
+              { "@type": "ListItem", position: 1, name: "Home", item: "https://example.com/" },
+              { "@type": "ListItem", position: 2, name: "About Us", item: "https://example.com/about.html" },
+            ],
+          },
+        ],
+      }),
+      blocks,
+      "en"
+    )
+  );
+  const bc = preservedGraph["@graph"].find((n) => n["@type"] === "BreadcrumbList");
+  assert.equal(bc.itemListElement.length, 2);
+  assert.equal(bc.headline, undefined);
 });
 
 test("scanAutofillCandidates scans current head, JSON-LD, page content, site config, and peer pages", () => {

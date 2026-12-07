@@ -41,9 +41,16 @@ import {
 import {
   WOOSH_EVENTS,
   emitWooshEvent,
+  isSocialMode,
   onWooshEvent,
   registerWooshPlugin,
 } from "../../lib/engine.js";
+import {
+  cmt,
+  getEffectiveCmsLocale,
+  onCmsLocaleChange,
+  applyCmsTranslationsToRoot,
+} from "../lib/cmsI18n.js";
 
 /**
  * Writes an arbitrary File/Blob/bytes payload directly to the exact path under `rootDirHandle`
@@ -112,6 +119,7 @@ export class AssetUploaderPlugin extends HTMLElement {
     this._phase = "form"; // "form" | "uploading" | "complete"
     this._copyResetTimer = null;
     this._backdropDownTarget = null;
+    this._lastUploadResult = null;
   }
 
   connectedCallback() {
@@ -496,9 +504,9 @@ export class AssetUploaderPlugin extends HTMLElement {
           <div class="wau-header">
             <h2 id="wau-modal-title">
               <svg-icon src="/_WOOSH_/ionicons/svg/push.svg" class="icon"></svg-icon>
-              <span id="wau-title-text">Upload Asset</span>
+              <span id="wau-title-text" data-cms-i18n="uploader.titleUpload">Upload Asset</span>
             </h2>
-            <button type="button" class="woosh-btn wau-close-btn" id="wau-close-btn" title="Close" aria-label="Close">✕</button>
+            <button type="button" class="woosh-btn wau-close-btn" id="wau-close-btn" data-cms-i18n-title="common.close" data-cms-i18n-aria-label="common.close" title="Close" aria-label="Close">✕</button>
           </div>
 
           <div class="wau-context-line" id="wau-context-line"></div>
@@ -506,18 +514,18 @@ export class AssetUploaderPlugin extends HTMLElement {
           <!-- PHASE 1: FORM VIEW -->
           <div id="wau-form-view">
             <div class="wau-dropzone" id="wau-dropzone">
-              <label for="wau-file-input">Select File (or drag &amp; drop here)</label>
+              <label for="wau-file-input" data-cms-i18n="uploader.dropzoneLabel">Select File (or drag &amp; drop here)</label>
               <input type="file" id="wau-file-input">
               <div class="wau-file-meta" id="wau-file-meta" hidden></div>
             </div>
 
             <div class="wau-path-grid">
               <div class="woosh-form-group" style="margin-bottom: 0;">
-                <label for="wau-dir-input">Destination Folder</label>
+                <label for="wau-dir-input" data-cms-i18n="uploader.dirLabel">Destination Folder</label>
                 <input type="text" id="wau-dir-input" placeholder="/assets/2026/">
               </div>
               <div class="woosh-form-group" style="margin-bottom: 0;">
-                <label for="wau-name-input">Filename</label>
+                <label for="wau-name-input" data-cms-i18n="uploader.nameLabel">Filename</label>
                 <input type="text" id="wau-name-input" placeholder="asset-file.webp">
               </div>
             </div>
@@ -527,17 +535,17 @@ export class AssetUploaderPlugin extends HTMLElement {
             <div class="wau-warning-list" id="wau-warning-list" hidden role="status" aria-live="polite"></div>
 
             <div class="woosh-form-group">
-              <label id="wau-targets-label">Enabled Persistence Targets</label>
+              <label id="wau-targets-label" data-cms-i18n="uploader.targetsLabel">Enabled Persistence Targets</label>
               <div class="wau-targets-box" id="wau-targets-box"></div>
             </div>
 
             <div class="wau-error-banner" id="wau-error-banner" role="alert" hidden></div>
 
             <div class="wau-actions">
-              <button type="button" class="woosh-btn" id="wau-cancel-btn">Cancel</button>
+              <button type="button" class="woosh-btn" id="wau-cancel-btn" data-cms-i18n="common.cancel">Cancel</button>
               <button type="button" class="woosh-btn woosh-publish-btn" id="wau-submit-btn" disabled>
                 <svg-icon src="/_WOOSH_/ionicons/svg/push.svg" class="icon"></svg-icon>
-                <span id="wau-submit-label">Upload Asset</span>
+                <span id="wau-submit-label" data-cms-i18n="uploader.submit">Upload Asset</span>
               </button>
             </div>
           </div>
@@ -547,12 +555,12 @@ export class AssetUploaderPlugin extends HTMLElement {
             <div class="wau-result-status" id="wau-result-status"></div>
 
             <div class="woosh-form-group">
-              <label for="wau-result-uri">Uploaded Asset URI</label>
+              <label for="wau-result-uri" data-cms-i18n="uploader.resultUriLabel">Uploaded Asset URI</label>
               <div class="wau-uri-copy-row">
-                <input type="text" id="wau-result-uri" readonly aria-label="Uploaded Asset URI">
+                <input type="text" id="wau-result-uri" readonly data-cms-i18n-aria-label="uploader.resultUriLabel" aria-label="Uploaded Asset URI">
                 <button type="button" class="woosh-btn woosh-publish-btn" id="wau-copy-uri-btn">
                   <svg-icon src="/_WOOSH_/ionicons/svg/copy.svg" class="icon" id="wau-copy-icon"></svg-icon>
-                  <span id="wau-copy-label">Copy URI</span>
+                  <span id="wau-copy-label" data-cms-i18n="uploader.copyUri">Copy URI</span>
                 </button>
               </div>
             </div>
@@ -560,13 +568,14 @@ export class AssetUploaderPlugin extends HTMLElement {
             <div class="wau-result-targets" id="wau-result-targets"></div>
 
             <div class="wau-actions">
-              <button type="button" class="woosh-btn" id="wau-another-btn">Upload Another</button>
-              <button type="button" class="woosh-btn woosh-save-btn" id="wau-done-btn">Done</button>
+              <button type="button" class="woosh-btn" id="wau-another-btn" data-cms-i18n="uploader.uploadAnother">Upload Another</button>
+              <button type="button" class="woosh-btn woosh-save-btn" id="wau-done-btn" data-cms-i18n="uploader.done">Done</button>
             </div>
           </div>
         </div>
       </div>
     `;
+    applyCmsTranslationsToRoot(this.shadowRoot);
   }
 
   _bindEvents() {
@@ -602,16 +611,16 @@ export class AssetUploaderPlugin extends HTMLElement {
 
       const ok = await copyTextSafe(uri, uriInput);
       if (ok && copyLabel) {
-        copyLabel.textContent = "Copied";
+        copyLabel.textContent = cmt("uploader.copied");
         copyIcon?.setAttribute("src", "/_WOOSH_/ionicons/svg/checkmark.svg");
         if (this._copyResetTimer) clearTimeout(this._copyResetTimer);
         this._copyResetTimer = setTimeout(() => {
-          copyLabel.textContent = "Copy URI";
+          copyLabel.textContent = cmt("uploader.copyUri");
           copyIcon?.setAttribute("src", "/_WOOSH_/ionicons/svg/copy.svg");
         }, 2000);
       } else {
         emitWooshEvent(WOOSH_EVENTS.FLASH, {
-          message: "Select the URI field and press Ctrl/Cmd+C to copy.",
+          message: cmt("uploader.copyFallbackFlash"),
           isError: false,
         });
       }
@@ -678,6 +687,20 @@ export class AssetUploaderPlugin extends HTMLElement {
         if (this._isOpen && this._phase === "form") {
           this._refreshAvailability();
         }
+      }),
+      onCmsLocaleChange(() => {
+        applyCmsTranslationsToRoot(this.shadowRoot);
+        if (this._phase === "complete" && this._lastUploadResult) {
+          this._setPhaseView("complete");
+          this._renderCompletionView(
+            this._lastUploadResult.uri,
+            this._lastUploadResult.results
+          );
+        } else {
+          this._setPhaseView(this._phase === "uploading" ? "uploading" : "form");
+          this._renderTargetsBox();
+          this._refreshFormState();
+        }
       })
     );
   }
@@ -740,6 +763,7 @@ export class AssetUploaderPlugin extends HTMLElement {
 
   _resetForAnotherUpload() {
     this._selectedFile = null;
+    this._lastUploadResult = null;
     this._phase = "form";
     const fileInput = this._id("wau-file-input");
     const nameInput = this._id("wau-name-input");
@@ -761,11 +785,11 @@ export class AssetUploaderPlugin extends HTMLElement {
     if (phase === "complete") {
       formView?.setAttribute("hidden", "");
       resultView?.removeAttribute("hidden");
-      if (titleText) titleText.textContent = "Asset Uploaded";
+      if (titleText) titleText.textContent = cmt("uploader.titleDone");
     } else {
       resultView?.setAttribute("hidden", "");
       formView?.removeAttribute("hidden");
-      if (titleText) titleText.textContent = "Upload Asset";
+      if (titleText) titleText.textContent = cmt("uploader.titleUpload");
     }
   }
 
@@ -812,7 +836,7 @@ export class AssetUploaderPlugin extends HTMLElement {
     if (enabledTargets.length === 0) {
       box.innerHTML = `
         <div class="wau-target-row is-unavailable">
-          <span>No asset upload targets are currently enabled. Enable File System API, CF Worker, or Git Worker in <a href="/_WOOSH_/CMS/config.html" style="color: var(--text-link, var(--accent)); font-weight: 600;">Site Configuration</a>.</span>
+          <span>${cmt("uploader.noTargetsBoxHtml")}</span>
         </div>
       `;
       return;
@@ -857,7 +881,12 @@ export class AssetUploaderPlugin extends HTMLElement {
     const submitBtn = this._id("wau-submit-btn");
     const submitLabel = this._id("wau-submit-label");
 
-    const sourceLabel = this._source === "block-editor" ? "Block Editor" : "WOOSH Toolbar";
+    const sourceLabel =
+      this._source === "block-editor"
+        ? isSocialMode()
+          ? cmt("uploader.originSocial")
+          : cmt("uploader.originBlockEditor")
+        : cmt("uploader.originToolbar");
     const dirVal = this._id("wau-dir-input")?.value ?? this._defaultDir;
     const nameVal = this._id("wau-name-input")?.value ?? "";
     const file = this._selectedFile;
@@ -865,9 +894,12 @@ export class AssetUploaderPlugin extends HTMLElement {
     if (contextLine) {
       contextLine.textContent = "";
       const parts = [
-        `Origin: ${sourceLabel}`,
-        `Default Folder: ${this._defaultDir}`,
-        `Limits: Image ${formatBytes(IMAGE_WARNING_BYTES)} · CF KV ${formatBytes(CF_KV_LIMIT_BYTES)}`,
+        cmt("uploader.contextOrigin", { source: sourceLabel }),
+        cmt("uploader.contextFolder", { folder: this._defaultDir }),
+        cmt("uploader.contextLimits", {
+          imgLimit: formatBytes(IMAGE_WARNING_BYTES),
+          kvLimit: formatBytes(CF_KV_LIMIT_BYTES),
+        }),
       ];
       parts.forEach((p, idx) => {
         if (idx > 0) {
@@ -895,15 +927,15 @@ export class AssetUploaderPlugin extends HTMLElement {
 
     const pathResult = nameVal.trim()
       ? buildAssetTargetPath(dirVal, nameVal)
-      : { ok: false, error: file ? "Enter a target filename." : "" };
+      : { ok: false, error: file ? cmt("uploader.enterFilename") : "" };
 
     if (uriPreview) {
       if (pathResult.ok) {
-        uriPreview.innerHTML = `Destination URI: <strong>${escapeHtml(pathResult.uri)}</strong>`;
+        uriPreview.innerHTML = `${escapeHtml(cmt("uploader.destUri"))} <strong>${escapeHtml(pathResult.uri)}</strong>`;
       } else if (pathResult.error) {
         uriPreview.innerHTML = `<span style="color: var(--danger);">${escapeHtml(pathResult.error)}</span>`;
       } else {
-        uriPreview.innerHTML = `Destination Folder: <strong>${escapeHtml(dirVal || this._defaultDir)}</strong>`;
+        uriPreview.innerHTML = `${escapeHtml(cmt("uploader.destFolder"))} <strong>${escapeHtml(dirVal || this._defaultDir)}</strong>`;
       }
     }
 
@@ -917,19 +949,43 @@ export class AssetUploaderPlugin extends HTMLElement {
 
     if (warningList) {
       if (warnings.length > 0) {
+        const rawFilename = String(nameVal.trim() || file.name || "");
+        const dotPos = rawFilename.lastIndexOf(".");
+        const extLabel =
+          dotPos > 0 && dotPos < rawFilename.length - 1
+            ? `.${rawFilename.slice(dotPos + 1).toLowerCase()}`
+            : getEffectiveCmsLocale() === "it"
+            ? "nessuna estensione"
+            : "no extension";
+        const sizeLabel = formatBytes(file.size);
         warningList.removeAttribute("hidden");
         warningList.innerHTML = warnings
-          .map(
-            (w) => `
+          .map((w) => {
+            const titleKey = `uploader.warn.${w.code}.title`;
+            const detailKey = `uploader.warn.${w.code}.detail`;
+            const params = { ext: extLabel, size: sizeLabel };
+            const titleText =
+              w.code === "NON_STANDARD_EXTENSION" ||
+              w.code === "IMAGE_TOO_LARGE" ||
+              w.code === "CF_KV_LIMIT_EXCEEDED"
+                ? cmt(titleKey, params)
+                : w.title;
+            const detailText =
+              w.code === "NON_STANDARD_EXTENSION" ||
+              w.code === "IMAGE_TOO_LARGE" ||
+              w.code === "CF_KV_LIMIT_EXCEEDED"
+                ? cmt(detailKey, params)
+                : w.detail;
+            return `
               <div class="wau-warning-item">
                 <svg-icon src="/_WOOSH_/ionicons/svg/warning.svg" class="icon"></svg-icon>
                 <div>
-                  <div class="wau-warning-title">${escapeHtml(w.title)}</div>
-                  <div class="wau-warning-detail">${escapeHtml(w.detail)}</div>
+                  <div class="wau-warning-title">${escapeHtml(titleText)}</div>
+                  <div class="wau-warning-detail">${escapeHtml(detailText)}</div>
                 </div>
               </div>
-            `
-          )
+            `;
+          })
           .join("");
       } else {
         warningList.setAttribute("hidden", "");
@@ -943,9 +999,7 @@ export class AssetUploaderPlugin extends HTMLElement {
 
     const hasActiveTargets = Boolean(this._availability?.hasAnyActive);
     if (!hasActiveTargets && this._availability) {
-      this._showError(
-        "No active upload persistence targets available. Connect a Master Directory (File System API), enable Git Worker, or enable Cloudflare Worker API in Site Configuration."
-      );
+      this._showError(cmt("uploader.noActiveErr"), "no-targets");
     } else if (this._phase === "form" && this._id("wau-error-banner")?.dataset?.source === "no-targets") {
       this._clearError();
     }
@@ -961,7 +1015,8 @@ export class AssetUploaderPlugin extends HTMLElement {
     }
 
     if (submitLabel) {
-      submitLabel.textContent = this._phase === "uploading" ? "Uploading..." : "Upload Asset";
+      submitLabel.textContent =
+        this._phase === "uploading" ? cmt("uploader.uploading") : cmt("uploader.submit");
     }
   }
 
@@ -990,7 +1045,7 @@ export class AssetUploaderPlugin extends HTMLElement {
 
     const file = this._selectedFile;
     if (!file) {
-      this._showError("Please choose a file to upload.");
+      this._showError(cmt("uploader.chooseFileErr"));
       return;
     }
 
@@ -1009,7 +1064,7 @@ export class AssetUploaderPlugin extends HTMLElement {
       (id) => avail.targets[id]?.available && this._selectedTargets[id]
     );
     if (chosenTargets.length === 0) {
-      this._showError("Select at least one active persistence target before uploading.");
+      this._showError(cmt("uploader.selectTargetErr"));
       return;
     }
 
@@ -1023,13 +1078,13 @@ export class AssetUploaderPlugin extends HTMLElement {
     try {
       if (needsKeypair) {
         activeKeypair = await ensureUnlockedKeypair({
-          promptTitle: "Unlock Publisher Keypair to Upload Asset",
+          promptTitle: cmt("uploader.unlockPrompt"),
         });
       }
     } catch (err) {
       this._phase = "form";
       this._refreshFormState();
-      this._showError(err?.message || "Keypair unlock canceled or failed.");
+      this._showError(err?.message || cmt("uploader.unlockErr"));
       return;
     }
 
@@ -1113,11 +1168,14 @@ export class AssetUploaderPlugin extends HTMLElement {
       this._phase = "form";
       this._refreshFormState();
       this._showError(
-        `Upload failed: ${results.map((r) => `${r.label}: ${r.detail}`).join(" | ")}`
+        cmt("uploader.uploadFailed", {
+          details: results.map((r) => `${r.label}: ${r.detail}`).join(" | "),
+        })
       );
       return;
     }
 
+    this._lastUploadResult = { uri: targetPath.uri, results };
     this._renderCompletionView(targetPath.uri, results);
     this._setPhaseView("complete");
 
@@ -1137,8 +1195,12 @@ export class AssetUploaderPlugin extends HTMLElement {
     emitWooshEvent(WOOSH_EVENTS.FLASH, {
       message:
         successCount === results.length
-          ? `Asset uploaded to ${targetPath.uri}`
-          : `Asset uploaded to ${targetPath.uri} (${successCount}/${results.length} targets succeeded)`,
+          ? cmt("uploader.flashOk", { uri: targetPath.uri })
+          : cmt("uploader.flashPartial", {
+              uri: targetPath.uri,
+              ok: successCount,
+              total: results.length,
+            }),
       isError: successCount < results.length,
     });
 
@@ -1161,16 +1223,16 @@ export class AssetUploaderPlugin extends HTMLElement {
       statusBox.className = `wau-result-status${allOk ? "" : " is-partial"}`;
       statusBox.innerHTML = allOk
         ? `<svg-icon src="/_WOOSH_/ionicons/svg/checkmark-circle.svg" class="icon" style="color:var(--success);"></svg-icon>
-           <span>Asset uploaded cleanly and ready to reference.</span>`
+           <span>${escapeHtml(cmt("uploader.completeClean"))}</span>`
         : `<svg-icon src="/_WOOSH_/ionicons/svg/warning.svg" class="icon" style="color:var(--warning);"></svg-icon>
-           <span>Uploaded with partial target failures. Review target status below.</span>`;
+           <span>${escapeHtml(cmt("uploader.completePartial"))}</span>`;
     }
 
     if (uriInput) {
       uriInput.value = uri;
     }
     if (copyLabel) {
-      copyLabel.textContent = "Copy URI";
+      copyLabel.textContent = cmt("uploader.copyUri");
     }
     if (copyIcon) {
       copyIcon.setAttribute("src", "/_WOOSH_/ionicons/svg/copy.svg");
@@ -1183,7 +1245,9 @@ export class AssetUploaderPlugin extends HTMLElement {
             <div class="wau-result-target-row">
               <span>${escapeHtml(r.label)}</span>
               <span class="${r.ok ? "wau-status-ok" : "wau-status-err"}">${escapeHtml(
-            r.ok ? `OK · ${r.detail}` : `Error · ${r.detail}`
+            r.ok
+              ? cmt("uploader.statusOk", { detail: r.detail })
+              : cmt("uploader.statusErr", { detail: r.detail })
           )}</span>
             </div>
           `

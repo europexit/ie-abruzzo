@@ -95,8 +95,12 @@ export function applyMetaFallbacks() {
         try {
             const ld = JSON.parse(ldScript.textContent);
             if (ld && Array.isArray(ld['@graph'])) {
-                const pageNode = ld['@graph'].find(n => n && n['@type'] !== 'WebSite' && n['@type'] !== 'Organization')
-                              || ld['@graph'].find(n => n && n['@type'] === 'WebPage');
+                const isGraphType = (node, type) => {
+                    const t = node && node['@type'];
+                    return Array.isArray(t) ? t.includes(type) : t === type;
+                };
+                const pageNode = ld['@graph'].find(n => n && !isGraphType(n, 'WebSite') && !isGraphType(n, 'Organization') && !isGraphType(n, 'BreadcrumbList'))
+                              || ld['@graph'].find(n => n && isGraphType(n, 'WebPage'));
                 if (pageNode) {
                     if (!pageNode.headline && !pageNode.name) pageNode.headline = pageTitle;
                     if (!pageNode.description) pageNode.description = pageDescription;

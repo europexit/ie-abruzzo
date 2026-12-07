@@ -3,8 +3,9 @@
  * @description Modular zero-dependency offline-first search engine for WOOSH CMS.
  * Provides pure ES module functions for tokenization, 6-language stemming,
  * DOM page index extraction, IndexedDB inverted-index persistence (with in-memory
- * fallback), sitemap-driven incremental syncing, query ranking, and file saving
- * integrated with Woosh's fileIO and sitemap-generator infrastructure.
+ * fallback), sitemap-driven incremental syncing, query ranking with AbortSignal
+ * cancellation and pre-normalized page caching, canonical URL resolution, and
+ * file saving integrated with Woosh's fileIO and sitemap-generator infrastructure.
  *
  * @license AGPL-3.0-only
  */
@@ -269,8 +270,9 @@ export function porterStemmerEn(w) {
 export function stemWesternEuropean(word, lang) {
   if (!word || word.length < 3) return normalizeText(word);
   const w = normalizeText(word);
+  const baseLang = typeof lang === "string" && lang.trim() ? lang.split("-")[0].toLowerCase() : "en";
 
-  switch (lang) {
+  switch (baseLang) {
     case "es":
       return w.replace(/(aciones|acion|idades|idad|abamos|ieron|iendo|ieras|asteis|ando|aban|abas|aron|aste|ados|adas|idos|idas|mente|osos|osas|ezas|aba|ado|ada|ido|ida|eza|oso|osa)$/i, "");
     case "fr":
@@ -347,6 +349,7 @@ export class PageMeshDB {
     this.fallbackReason = null;
     this.memMeta = new Map();
     this.memPages = new Map();
+    this.memCanonicalPages = new Map();
     this.memInverted = new Map();
   }
 
@@ -422,12 +425,14 @@ export class PageMeshDB {
     this.memInverted.clear();
     pagesList.forEach((page) => {
       if (!page || !page.terms) return;
+      const canonicalUrl = canonicalizeUrlKey(page.url);
       for (const [stem, termData] of Object.entries(page.terms)) {
         if (!this.memInverted.has(stem)) {
           this.memInverted.set(stem, { stem, postings: [] });
         }
         this.memInverted.get(stem).postings.push({
           url: page.url,
+          canonicalUrl,
           tf: termData.tf || 1,
           headings: termData.headings || [],
           positions: termData.positions || [],
@@ -472,17 +477,29 @@ export class PageMeshDB {
   }
 
   async getPage(url) {
+    const canonical = canonicalizeUrlKey(url);
     const db = await this.open();
-    if (!db) return this.memPages.get(url) || null;
+    if (!db) return this.memPages.get(url) || this.memCanonicalPages.get(canonical) || null;
     return new Promise((resolve) => {
       try {
         const tx = db.transaction("pages", "readonly");
-        const req = tx.objectStore("pages").get(url);
-        req.onsuccess = () => resolve(req.result || null);
-        req.onerror = () => resolve(this.memPages.get(url) || null);
-        tx.onabort = () => resolve(this.memPages.get(url) || null);
+        const store = tx.objectStore("pages");
+        const req = store.get(url);
+        req.onsuccess = () => {
+          if (req.result) {
+            resolve(req.result);
+          } else if (canonical && canonical !== url) {
+            const req2 = store.get(canonical);
+            req2.onsuccess = () => resolve(req2.result || this.memCanonicalPages.get(canonical) || null);
+            req2.onerror = () => resolve(this.memCanonicalPages.get(canonical) || null);
+          } else {
+            resolve(this.memCanonicalPages.get(canonical) || null);
+          }
+        };
+        req.onerror = () => resolve(this.memPages.get(url) || this.memCanonicalPages.get(canonical) || null);
+        tx.onabort = () => resolve(this.memPages.get(url) || this.memCanonicalPages.get(canonical) || null);
       } catch {
-        resolve(this.memPages.get(url) || null);
+        resolve(this.memPages.get(url) || this.memCanonicalPages.get(canonical) || null);
       }
     });
   }
@@ -507,8 +524,12 @@ export class PageMeshDB {
     const safePages = Array.isArray(pagesList) ? pagesList.filter((p) => p && p.url) : [];
     if (replaceAll) {
       this.memPages.clear();
+      this.memCanonicalPages.clear();
     }
-    safePages.forEach((p) => this.memPages.set(p.url, p));
+    safePages.forEach((p) => {
+      this.memPages.set(p.url, p);
+      this.memCanonicalPages.set(canonicalizeUrlKey(p.url), p);
+    });
     const allPagesForIndex = Array.from(this.memPages.values());
     this._rebuildMemInverted(allPagesForIndex);
 
@@ -649,6 +670,7 @@ export class PageMeshDB {
   async clearAll() {
     this.memMeta.clear();
     this.memPages.clear();
+    this.memCanonicalPages.clear();
     this.memInverted.clear();
 
     const db = await this.open();
@@ -714,19 +736,28 @@ export function isNewerLastmod(remoteLastmod, cachedLastmod) {
   return String(remoteLastmod) > String(cachedLastmod);
 }
 
-export function normalizePagePath(pageUrl) {
-  let path = pageUrl || "/";
-  if (path.startsWith("http://") || path.startsWith("https://")) {
+/**
+ * Canonicalizes absolute (https://...) and relative (/...) URLs to a consistent pathname key
+ * so sitemap <loc> entries and per-page JSON index URLs always resolve identically.
+ */
+export function canonicalizeUrlKey(pageUrl) {
+  let path = String(pageUrl || "/").trim();
+  if (/^https?:\/\//i.test(path)) {
     try {
-      path = new URL(pageUrl).pathname;
+      path = new URL(path).pathname;
     } catch {}
   }
   path = path.split("?")[0].split("#")[0];
   if (!path.startsWith("/")) path = "/" + path;
-  if (path === "/") return "/index";
   if (path.length > 1 && path.endsWith("/")) {
     path = path.slice(0, -1);
   }
+  return path || "/";
+}
+
+export function normalizePagePath(pageUrl) {
+  const path = canonicalizeUrlKey(pageUrl);
+  if (path === "/") return "/index";
   return path;
 }
 
@@ -884,6 +915,7 @@ export function buildCurrentPageIndex(indexClass = "search-indexable", lang = "e
       if (headings.length > 0) {
         headings.forEach((h, idx) => {
           const headingText = h.textContent.trim();
+          if (!headingText) return;
           const headingId = h.id || `section-${idx + 1}`;
           recordHeadingTokens(headingText);
           let snippet = "";
@@ -973,8 +1005,60 @@ export async function savePageIndexFile({
 }
 
 // ==========================================
-// 6. SITEMAP SYNC & QUERY EXECUTION
+// 6. SITEMAP SYNC, NORMALIZED CACHE & QUERY EXECUTION
 // ==========================================
+
+const normalizedPageWeakCache = new WeakMap();
+
+export function getNormalizedPageView(page) {
+  if (!page || typeof page !== "object") {
+    return { title: "", desc: "", url: "", sections: [] };
+  }
+  const cached = normalizedPageWeakCache.get(page);
+  if (cached && cached.lastmod === page.lastmod && cached.titleRaw === page.title) {
+    return cached.view;
+  }
+  const view = {
+    title: normalizeText(page.title || ""),
+    desc: normalizeText(page.description || ""),
+    url: normalizeText(page.url || ""),
+    sections: Array.isArray(page.sections)
+      ? page.sections.map((sec) => ({
+          heading: normalizeText(sec.heading || ""),
+          text: normalizeText(sec.text || ""),
+        }))
+      : [],
+  };
+  normalizedPageWeakCache.set(page, {
+    lastmod: page.lastmod,
+    titleRaw: page.title,
+    view,
+  });
+  return view;
+}
+
+function buildCanonicalPagesLookup(pagesMap) {
+  const canonicalLookup = new Map();
+  for (const [key, page] of pagesMap.entries()) {
+    if (!page) continue;
+    if (page.url) canonicalLookup.set(canonicalizeUrlKey(page.url), page);
+    canonicalLookup.set(canonicalizeUrlKey(key), page);
+  }
+  return canonicalLookup;
+}
+
+function throwIfAborted(signal) {
+  if (!signal || !signal.aborted) return;
+  if (typeof signal.throwIfAborted === "function") {
+    signal.throwIfAborted();
+  }
+  if (typeof DOMException === "function") {
+    throw new DOMException("The search operation was aborted.", "AbortError");
+  }
+  const err = new Error("The search operation was aborted.");
+  err.name = "AbortError";
+  throw err;
+}
 
 export async function syncSitemapIndexes({
   db,
@@ -1009,31 +1093,27 @@ export async function syncSitemapIndexes({
   );
   const effectiveForce = Boolean(force || scopeChanged);
 
+  const canonicalLookup = buildCanonicalPagesLookup(pagesMap);
+
   let updatedCount = 0;
   let skippedCount = 0;
   let failedCount = 0;
-  const activeUrls = new Set();
+  const activeCanonicalUrls = new Set();
   const entriesToFetch = [];
-
-  for (let i = 0; i < sitemapEntries.length; i++) {
-    const entry = sitemapEntries[i];
-    activeUrls.add(entry.loc);
-    const cached = pagesMap.get(entry.loc);
-    const needsFetch = effectiveForce || !cached || !cached.lastmod || isNewerLastmod(entry.lastmod, cached.lastmod);
-    if (!needsFetch) {
-      skippedCount++;
-    } else {
-      entriesToFetch.push({ entry, cached, index: i });
-    }
-  }
-
   const orderedResults = new Array(sitemapEntries.length).fill(null);
+
   for (let i = 0; i < sitemapEntries.length; i++) {
     const entry = sitemapEntries[i];
-    const cached = pagesMap.get(entry.loc);
+    const canonicalLoc = canonicalizeUrlKey(entry.loc);
+    activeCanonicalUrls.add(canonicalLoc);
+
+    const cached = pagesMap.get(entry.loc) || canonicalLookup.get(canonicalLoc);
     const needsFetch = effectiveForce || !cached || !cached.lastmod || isNewerLastmod(entry.lastmod, cached.lastmod);
     if (!needsFetch && cached) {
       orderedResults[i] = cached;
+      skippedCount++;
+    } else {
+      entriesToFetch.push({ entry, cached, index: i });
     }
   }
 
@@ -1064,6 +1144,11 @@ export async function syncSitemapIndexes({
         pageIndexData.url = pageIndexData.url || entry.loc;
         orderedResults[index] = pageIndexData;
         pagesMap.set(entry.loc, pageIndexData);
+        if (pageIndexData.url !== entry.loc) {
+          pagesMap.set(pageIndexData.url, pageIndexData);
+        }
+        // Prime pre-normalized search cache immediately upon fetch
+        getNormalizedPageView(pageIndexData);
         updatedCount++;
       } else {
         failedCount++;
@@ -1077,7 +1162,7 @@ export async function syncSitemapIndexes({
 
   // Prune pages removed from sitemap
   for (const key of Array.from(pagesMap.keys())) {
-    if (!activeUrls.has(key)) {
+    if (!activeCanonicalUrls.has(canonicalizeUrlKey(key))) {
       pagesMap.delete(key);
     }
   }
@@ -1114,7 +1199,10 @@ export async function syncSitemapIndexes({
 }
 
 export function extractSnippet(page, queryWords, queryTokens = [], fallbackLang = "en") {
+  const pageLang = page.lang || fallbackLang;
+  const baseLang = String(pageLang).split("-")[0].toLowerCase();
   const stemsSet = new Set(queryTokens.map((t) => t.stem));
+  const pageStemsSet = new Set(queryWords.map((qw) => stemWesternEuropean(qw, baseLang)));
   const wordsSet = new Set(queryWords);
 
   if (page.sections && page.sections.length > 0) {
@@ -1123,11 +1211,12 @@ export function extractSnippet(page, queryWords, queryTokens = [], fallbackLang 
       const words = text.split(/\s+/);
       for (let i = 0; i < words.length; i++) {
         const clean = normalizeText(words[i]);
-        const stem = stemWesternEuropean(clean, page.lang || fallbackLang);
+        const stem = stemWesternEuropean(clean, baseLang);
 
         const matches =
           wordsSet.has(clean) ||
           stemsSet.has(stem) ||
+          pageStemsSet.has(stem) ||
           queryWords.some((qw) => clean.startsWith(qw) || clean.includes(qw));
 
         if (matches) {
@@ -1151,7 +1240,11 @@ export function extractSnippet(page, queryWords, queryTokens = [], fallbackLang 
 
 export function highlightMatches(text, queryWords, queryTokens = [], lang = "en") {
   if (!text) return "";
-  const stems = queryTokens.map((t) => t.stem);
+  const baseLang = String(lang || "en").split("-")[0].toLowerCase();
+  const stems = new Set([
+    ...queryTokens.map((t) => t.stem),
+    ...queryWords.map((qw) => stemWesternEuropean(qw, baseLang)),
+  ]);
   const words = String(text).split(/(\s+|[.,;!?()[\]{}])/);
 
   return words
@@ -1160,9 +1253,9 @@ export function highlightMatches(text, queryWords, queryTokens = [], lang = "en"
       const clean = normalizeText(chunk);
       if (!clean) return escaped;
 
-      const stem = stemWesternEuropean(clean, lang);
+      const stem = stemWesternEuropean(clean, baseLang);
       const isMatch =
-        stems.includes(stem) ||
+        stems.has(stem) ||
         queryWords.some((qw) => clean.startsWith(qw) || clean.includes(qw));
 
       if (isMatch) {
@@ -1173,13 +1266,20 @@ export function highlightMatches(text, queryWords, queryTokens = [], lang = "en"
     .join("");
 }
 
+/**
+ * Searches IndexedDB postings and pre-normalized in-memory pages.
+ * Supports optional AbortSignal for cancelling stale in-flight queries.
+ */
 export async function searchIndex({
   db,
   pagesMap,
   query,
   lang = "en",
   limit = 8,
+  signal = null,
 }) {
+  throwIfAborted(signal);
+
   if (!query || !query.trim()) {
     return { results: [], queryWords: [], queryTokens: [] };
   }
@@ -1200,6 +1300,9 @@ export async function searchIndex({
   const prefixes = queryWords;
 
   const postingsList = await db.searchPostings(stems, prefixes);
+  throwIfAborted(signal);
+
+  const canonicalLookup = buildCanonicalPagesLookup(pagesMap);
   const scores = new Map();
 
   postingsList.forEach((entry) => {
@@ -1208,39 +1311,37 @@ export async function searchIndex({
     const weightMult = isExact ? 1.0 : 0.7;
 
     (entry.postings || []).forEach((p) => {
+      const canonicalKey = p.canonicalUrl || canonicalizeUrlKey(p.url);
       let score = Math.min(p.tf || 1, 20) * weightMult;
       if (p.headings && p.headings.length > 0) score += 6.0;
 
-      const prev = scores.get(p.url) || 0;
-      scores.set(p.url, prev + score);
+      const prev = scores.get(canonicalKey) || 0;
+      scores.set(canonicalKey, prev + score);
     });
   });
 
-  for (const [url, page] of pagesMap.entries()) {
-    const cleanTitle = normalizeText(page.title || "");
-    const cleanDesc = normalizeText(page.description || "");
-    const cleanUrl = normalizeText(page.url || "");
+  for (const [canonicalUrl, page] of canonicalLookup.entries()) {
+    throwIfAborted(signal);
+    const norm = getNormalizedPageView(page);
 
     let pageBoost = 0;
 
     for (const qw of queryWords) {
-      if (cleanTitle.includes(qw)) {
+      if (norm.title.includes(qw)) {
         pageBoost += 25;
-        if (cleanTitle.split(/\s+/).some((w) => w.startsWith(qw))) {
+        if (norm.title.split(/\s+/).some((w) => w.startsWith(qw))) {
           pageBoost += 15;
         }
       }
-      if (cleanUrl.includes(qw)) pageBoost += 15;
-      if (cleanDesc.includes(qw)) pageBoost += 10;
+      if (norm.url.includes(qw)) pageBoost += 15;
+      if (norm.desc.includes(qw)) pageBoost += 10;
 
-      if (page.sections && page.sections.length > 0) {
+      if (norm.sections.length > 0) {
         let bestSectionBoost = 0;
-        for (const sec of page.sections) {
-          const cleanHeading = normalizeText(sec.heading || "");
-          const cleanText = normalizeText(sec.text || "");
-          if (cleanHeading.includes(qw)) {
+        for (const sec of norm.sections) {
+          if (sec.heading.includes(qw)) {
             bestSectionBoost = Math.max(bestSectionBoost, 20);
-          } else if (cleanText.includes(qw)) {
+          } else if (sec.text.includes(qw)) {
             bestSectionBoost = Math.max(bestSectionBoost, 8);
           }
         }
@@ -1249,20 +1350,22 @@ export async function searchIndex({
     }
 
     if (pageBoost > 0) {
-      const prev = scores.get(url) || 0;
-      scores.set(url, prev + pageBoost);
+      const prev = scores.get(canonicalUrl) || 0;
+      scores.set(canonicalUrl, prev + pageBoost);
     }
   }
 
   const results = [];
-  for (const [url, score] of scores.entries()) {
-    const page = pagesMap.get(url);
+  for (const [canonicalUrl, score] of scores.entries()) {
+    const page = canonicalLookup.get(canonicalUrl) || pagesMap.get(canonicalUrl);
     if (page && score > 0) {
+      const pageLang = page.lang || lang;
       const snippet = extractSnippet(page, queryWords, queryTokens, lang);
       results.push({
         url: page.url,
-        title: page.title || url,
+        title: page.title || page.url,
         description: page.description || "",
+        lang: pageLang,
         score,
         snippet,
         sections: page.sections || [],

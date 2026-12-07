@@ -293,6 +293,11 @@ test("applyNewPageMetadataToDoc sets draft status, updates/removes rel=up, and r
     targetPath: "/docs/manual_copy.html",
     relUpHref: "/docs/manual.html",
     relUpTitle: "Manual",
+    breadcrumbItems: [
+      { position: 1, name: "Home", item: "/" },
+      { position: 2, name: "Manual", item: "/docs/manual.html" },
+      { position: 3, name: "Manual Copy", item: "https://example.com/docs/manual_copy.html" },
+    ],
   });
 
   assert.equal(doc.head.querySelector('meta[name="woosh-status"]').getAttribute("content"), "draft");
@@ -317,13 +322,21 @@ test("applyNewPageMetadataToDoc sets draft status, updates/removes rel=up, and r
   assert.equal(ld["@graph"][1].url, "https://example.com/docs/manual_copy.html");
   assert.equal(ld["@graph"][1]["@id"], "https://example.com/docs/manual_copy.html#webpage");
   assert.equal(ld["@graph"][1].mainEntityOfPage, "https://example.com/docs/manual_copy.html");
+  assert.deepEqual(ld["@graph"][1].breadcrumb, { "@id": "https://example.com/docs/manual_copy.html#breadcrumb" });
+  const bcNode = ld["@graph"].find((n) => n["@type"] === "BreadcrumbList");
+  assert.equal(bcNode.itemListElement.length, 3);
+  assert.equal(bcNode.itemListElement[2].name, "Manual Copy");
 
-  // Switching to none removes link[rel="up"] completely
+  // Switching to none removes link[rel="up"] and clears BreadcrumbList when [] is passed
   applyNewPageMetadataToDoc(doc, {
     targetPath: "/docs/manual_copy.html",
     relUpHref: "",
     relUpTitle: "",
+    breadcrumbItems: [],
   });
   assert.equal(doc.head.querySelectorAll('link[rel~="up"]').length, 0);
+  const clearedLd = JSON.parse(doc.head.querySelector('script[type="application/ld+json"]:not(#woosh-global-jsonld)').textContent);
+  assert.equal(clearedLd["@graph"].some((n) => n["@type"] === "BreadcrumbList"), false);
+  assert.equal("breadcrumb" in clearedLd["@graph"].find((n) => n["@type"] === "WebPage"), false);
   assert.equal(rewriteUrlPathname("", "/foo.html"), "");
 });

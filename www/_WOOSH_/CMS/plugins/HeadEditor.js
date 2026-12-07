@@ -32,6 +32,11 @@ import {
   scanAutofillCandidates,
 } from "../lib/headEditorCore.js";
 import { buildUnifiedSchemaGraph } from "../lib/syncMetadata.js";
+import {
+  mergeBreadcrumbListIntoJsonLd,
+  resolveBreadcrumbListFromRelUp,
+  resolvePageItemUrl,
+} from "../lib/breadcrumbJsonLd.js";
 import { gatherSiteHeadSnapshots } from "../lib/siteScanner.js";
 import { loadSiteConfig } from "../../lib/siteConfigStore.js";
 import { escapeHtml } from "../../lib/utils.js";
@@ -725,6 +730,15 @@ export class HeadEditor extends HTMLElement {
           flex-wrap: wrap;
           gap: 6px;
         }
+        .he-jsonld-warning {
+          padding: 8px 10px;
+          border-radius: 6px;
+          border: 1px solid var(--warning, #b45309);
+          background: rgba(245, 158, 11, 0.12);
+          color: var(--text-main, #23382b);
+          font-size: 12px;
+          line-height: 1.45;
+        }
 
         .he-textarea {
           min-height: 170px;
@@ -1056,9 +1070,11 @@ export class HeadEditor extends HTMLElement {
                     <div class="he-jsonld-actions">
                       <button type="button" class="woosh-btn he-btn-xs" id="he-jsonld-format-btn">Format JSON</button>
                       <button type="button" class="woosh-btn he-btn-xs" id="he-jsonld-graph-btn">Build @graph</button>
+                      <button type="button" class="woosh-btn he-btn-xs" id="he-jsonld-breadcrumb-btn" title="Auto-populate BreadcrumbList from link[rel=up]">Populate Breadcrumbs</button>
                       <button type="button" class="woosh-btn he-btn-xs he-btn-autofill" id="he-jsonld-autofill-btn">Autofill JSON-LD</button>
                     </div>
                   </div>
+                  <div class="he-jsonld-warning" id="he-jsonld-warning" hidden></div>
                   <textarea id="he-inner-textarea" class="he-textarea" spellcheck="false" placeholder="Element innerHTML or raw text..."></textarea>
                 </div>
               </div>
@@ -1229,10 +1245,59 @@ export class HeadEditor extends HTMLElement {
       const graphObj = buildUnifiedSchemaGraph(summary, this._siteConfig);
       block.innerHTML = JSON.stringify(graphObj, null, 2);
       if (innerArea) innerArea.value = block.innerHTML;
+      this._setJsonLdWarning("");
       this._updateJsonLdStatus(block);
       this._syncActiveOutlineRow();
       this._pushSnapshot();
       this._announce("Generated Schema.org @graph from current <head> metadata");
+    });
+
+    id("he-jsonld-breadcrumb-btn")?.addEventListener("click", async () => {
+      const block = this._getSelectedBlock();
+      if (!block || !isJsonLdBlock(block)) return;
+      this._flushActiveFieldEdits();
+
+      const summary = buildMetaSummaryFromBlocks(this._blocks, this._htmlLang);
+      const currentUrl = resolvePageItemUrl({
+        canonical: summary.canonical,
+        siteConfig: this._siteConfig,
+        pathname: typeof window !== "undefined" ? window.location.pathname : "/",
+      });
+
+      const res = await resolveBreadcrumbListFromRelUp({
+        upHref: summary.up,
+        upTitle: summary.upTitle,
+        currentTitle: summary.title,
+        currentUrl,
+        currentPathname: typeof window !== "undefined" ? window.location.pathname : "/",
+        currentOrigin: typeof window !== "undefined" ? window.location.origin : "",
+      });
+
+      if (!res.ok) {
+        const msg = res.warning || 'Could not auto-populate BreadcrumbList from <link rel="up">.';
+        this._setJsonLdWarning(msg);
+        this._announce(msg, true);
+        return;
+      }
+
+      const existingRes = validateJsonLdText(block.innerHTML);
+      const baseJsonLd =
+        existingRes.valid && existingRes.parsed
+          ? existingRes.parsed
+          : buildUnifiedSchemaGraph(summary, this._siteConfig);
+
+      const updated = mergeBreadcrumbListIntoJsonLd(baseJsonLd, res.items, currentUrl);
+      block.innerHTML = JSON.stringify(updated, null, 2);
+      if (innerArea) innerArea.value = block.innerHTML;
+      this._setJsonLdWarning(res.warning || "");
+      this._updateJsonLdStatus(block);
+      this._syncActiveOutlineRow();
+      this._pushSnapshot();
+      if (res.warning) {
+        this._announce(res.warning, true);
+      } else {
+        this._announce('Populated BreadcrumbList in JSON-LD @graph from rel="up"');
+      }
     });
 
     id("he-jsonld-autofill-btn")?.addEventListener("click", () => {
@@ -1640,6 +1705,7 @@ export class HeadEditor extends HTMLElement {
 
     const jsonLd = isJsonLdBlock(block);
     if (jsonLdBar) jsonLdBar.hidden = !jsonLd;
+    if (!jsonLd) this._setJsonLdWarning("");
     if (innerLabel) {
       innerLabel.textContent = jsonLd
         ? "JSON-LD Inner HTML Block (application/ld+json)"
@@ -1650,6 +1716,18 @@ export class HeadEditor extends HTMLElement {
     }
     if (jsonLd) {
       this._updateJsonLdStatus(block);
+    }
+  }
+
+  _setJsonLdWarning(msg) {
+    const warnEl = this._id("he-jsonld-warning");
+    if (!warnEl) return;
+    if (msg) {
+      warnEl.textContent = `⚠️ ${msg}`;
+      warnEl.removeAttribute("hidden");
+    } else {
+      warnEl.textContent = "";
+      warnEl.setAttribute("hidden", "");
     }
   }
 

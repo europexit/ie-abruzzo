@@ -30,6 +30,7 @@ import {
 import {
   INDEX_FOLDER,
   PageMeshDB,
+  canonicalizeUrlKey,
   checkBrowserSupport,
   sanitizeHref,
   parseTimeInterval,
@@ -38,6 +39,7 @@ import {
   buildPageIndex,
   getIndexUrlForPage,
   getCandidateIndexUrls,
+  getNormalizedPageView,
   savePageIndexFile,
   syncSitemapIndexes,
   searchIndex,
@@ -171,6 +173,7 @@ export class PageMeshSearch extends HTMLElement {
     this.currentResults = [];
     this.sitemapXmlOverride = null;
     this._searchSeq = 0;
+    this._searchAbortController = null;
     this._listenersBound = false;
     this._initialized = false;
     this._uid = "pms-" + Math.random().toString(36).slice(2, 8);
@@ -215,6 +218,10 @@ export class PageMeshSearch extends HTMLElement {
     if (this.debounceTimer) {
       clearTimeout(this.debounceTimer);
       this.debounceTimer = null;
+    }
+    if (this._searchAbortController) {
+      this._searchAbortController.abort();
+      this._searchAbortController = null;
     }
     if (this._onWindowKeydown) {
       window.removeEventListener("keydown", this._onWindowKeydown);
@@ -550,7 +557,10 @@ export class PageMeshSearch extends HTMLElement {
 
       const cachedPages = await this.db.getAllPages();
       cachedPages.forEach((p) => {
-        if (p && p.url) this.pagesMap.set(p.url, p);
+        if (p && p.url) {
+          this.pagesMap.set(p.url, p);
+          getNormalizedPageView(p);
+        }
       });
 
       if (this.ageTimer) clearInterval(this.ageTimer);
@@ -655,21 +665,39 @@ export class PageMeshSearch extends HTMLElement {
       return [];
     }
 
+    if (this._searchAbortController) {
+      this._searchAbortController.abort();
+    }
+    const controller = typeof AbortController === "function" ? new AbortController() : null;
+    this._searchAbortController = controller;
     const seq = ++this._searchSeq;
-    const { results, queryWords, queryTokens } = await searchIndex({
-      db: this.db,
-      pagesMap: this.pagesMap,
-      query,
-      lang: this.lang,
-      limit: this.resultsLimit,
-    });
 
-    if (seq !== this._searchSeq) return [];
+    try {
+      const { results, queryWords, queryTokens } = await searchIndex({
+        db: this.db,
+        pagesMap: this.pagesMap,
+        query,
+        lang: this.lang,
+        limit: this.resultsLimit,
+        signal: controller?.signal || null,
+      });
 
-    this.currentResults = results;
-    this.selectedResultIndex = -1;
-    this.renderResults(results, queryWords, queryTokens);
-    return results;
+      if (seq !== this._searchSeq || controller?.signal?.aborted) return [];
+
+      this.currentResults = results;
+      this.selectedResultIndex = -1;
+      this.renderResults(results, queryWords, queryTokens);
+      return results;
+    } catch (err) {
+      if (err?.name === "AbortError") {
+        return [];
+      }
+      throw err;
+    } finally {
+      if (this._searchAbortController === controller) {
+        this._searchAbortController = null;
+      }
+    }
   }
 
   renderResults(results, queryWords, queryTokens = []) {
@@ -691,13 +719,14 @@ export class PageMeshSearch extends HTMLElement {
 
     resultsList.innerHTML = results
       .map((r, i) => {
-        const highlightedTitle = highlightMatches(r.title, queryWords, queryTokens, this.lang);
-        const highlightedSnippet = highlightMatches(r.snippet.text, queryWords, queryTokens, this.lang);
+        const resultLang = r.lang || this.lang;
+        const highlightedTitle = highlightMatches(r.title, queryWords, queryTokens, resultLang);
+        const highlightedSnippet = highlightMatches(r.snippet.text, queryWords, queryTokens, resultLang);
         const safeHref = escapeHtml(sanitizeHref(r.url + (r.snippet.anchor || "")));
         const optionId = `${this._uid}-opt-${i}`;
 
         return `
-          <li id="${optionId}" class="pms-result-item" role="option" aria-selected="false" data-index="${i}">
+          <li id="${optionId}" class="pms-result-item" role="option" aria-selected="false" data-index="${i}" lang="${escapeHtml(resultLang)}">
             <a class="pms-result-link" href="${safeHref}">
               <div class="pms-result-title">${highlightedTitle}</div>
               <div class="pms-result-url">${escapeHtml(r.url)}</div>
@@ -725,6 +754,11 @@ export class PageMeshSearch extends HTMLElement {
   }
 
   hideResults() {
+    if (this._searchAbortController) {
+      this._searchAbortController.abort();
+      this._searchAbortController = null;
+    }
+    this._searchSeq++;
     const resultsList = this.querySelector(".pms-results");
     const input = this.querySelector(".pms-input");
     if (resultsList) {
@@ -882,10 +916,12 @@ if (typeof document !== "undefined") {
 export {
   INDEX_FOLDER,
   PageMeshDB,
+  canonicalizeUrlKey,
   buildCurrentPageIndex,
   buildPageIndex,
   getIndexUrlForPage,
   getCandidateIndexUrls,
+  getNormalizedPageView,
   savePageIndexFile,
   checkBrowserSupport,
 };

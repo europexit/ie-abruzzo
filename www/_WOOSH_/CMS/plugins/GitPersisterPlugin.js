@@ -23,6 +23,7 @@ import {
   onWooshEvent,
   registerWooshPlugin,
 } from "../../lib/engine.js";
+import { cmt } from "../lib/cmsI18n.js";
 
 /**
  * Headless Git Repository Persistence Web Component plugin.
@@ -58,13 +59,17 @@ export class GitPersisterPlugin extends HTMLElement {
         const ready = Boolean(enabled && gitPrefs.endpoint);
         targets.push({
           id: "git",
-          label: "Git Repo (1 atomic commit)",
+          label: cmt("publish.targetGit"),
           enabled,
           ready,
           supportsCommitMessage: true,
           summaryLine: enabled
-            ? `Git Repo: ${gitPrefs.provider} (${gitPrefs.repo || gitPrefs.endpoint || "configured"} @ ${gitPrefs.branch})`
-            : "Git Repo: Disabled (enable in Git Worker Prefs)",
+            ? cmt("git.summaryEnabled", {
+                provider: gitPrefs.provider,
+                target: gitPrefs.repo || gitPrefs.endpoint || "configured",
+                branch: gitPrefs.branch,
+              })
+            : cmt("git.summaryDisabled"),
         });
       }),
 
@@ -81,7 +86,7 @@ export class GitPersisterPlugin extends HTMLElement {
             const committedPaths = batchFiles.map((f) => normalizeSiteRelativePath(f.path));
             try {
               const activeKp = await ensureUnlockedKeypair({
-                promptTitle: "Unlock Keypair to Commit to Git",
+                promptTitle: cmt("git.unlockToCommit"),
               });
               const pagePath = normalizeSiteRelativePath(d.path || location.pathname);
               const verb = d.action === "promote-draft" ? "Publish draft" : "Update";

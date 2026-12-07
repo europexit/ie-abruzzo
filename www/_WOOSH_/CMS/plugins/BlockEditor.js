@@ -27,12 +27,19 @@ import { detectActiveAssetTargets, getDefaultAssetDir } from '../lib/assetUpload
 import { loadSiteConfig } from '../../lib/siteConfigStore.js';
 import { readPageMeta, applyPageMeta } from '../lib/syncMetadata.js';
 import {
+    appendCurrentPageCrumb,
+    normalizeBreadcrumbItems,
+    resolveBreadcrumbListFromRelUp,
+    resolvePageItemUrl,
+} from '../lib/breadcrumbJsonLd.js';
+import {
     parseSocialPostHtml,
     buildSocialPostHtml,
     deriveSocialMetaDefaults,
     isSocialImageAsset,
     deriveFileLabel,
 } from '../lib/socialPostCore.js';
+import { cmt, onCmsLocaleChange, applyCmsTranslationsToRoot } from '../lib/cmsI18n.js';
 
 const undoStore = createNSStore({ storage: localStorage, namespace: 'woosh-undo' });
 const versionStore = createNSStore({ storage: localStorage, namespace: 'woosh-versions' });
@@ -78,6 +85,8 @@ export class BlockEditor extends HTMLElement {
             date: false,
         };
         this._socialSiteConfig = null;
+        this._socialBreadcrumbList = [];
+        this._socialBreadcrumbWarning = '';
         this._socialSyncingDom = false;
         this._socialSnapshotTimer = null;
         this._socialPendingUploadRequest = null;
@@ -416,6 +425,11 @@ export class BlockEditor extends HTMLElement {
         window.removeEventListener('storage', this._onUploadRefresh);
         window.addEventListener('focus', this._onUploadRefresh);
         window.addEventListener('storage', this._onUploadRefresh);
+        this._unsubCmsLocale?.();
+        this._unsubCmsLocale = onCmsLocaleChange(() => {
+            this._applySocialTranslations();
+        });
+        this._applySocialTranslations();
         this.refreshUploadButtonState();
     }
 
@@ -508,6 +522,8 @@ export class BlockEditor extends HTMLElement {
         this._unsubInputDirty?.();
         this._unsubUploadKeypair?.();
         this._unsubUploadCmsReady?.();
+        this._unsubCmsLocale?.();
+        this._unsubCmsLocale = null;
         this.removeGlobalStyles();
         this.removeEditStyles();
     }
@@ -1422,6 +1438,36 @@ export class BlockEditor extends HTMLElement {
                 padding: 0.4rem 0.6rem;
                 font-size: 0.82rem;
             }
+            .social-breadcrumb-box {
+                margin-top: 0.75rem;
+                padding: 0.65rem 0.75rem;
+                border: 1px solid var(--sp-border-soft);
+                border-radius: 10px;
+                background: var(--sp-bg);
+                display: flex;
+                flex-direction: column;
+                gap: 0.4rem;
+            }
+            .social-breadcrumb-row {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 0.5rem;
+                flex-wrap: wrap;
+            }
+            .social-breadcrumb-trail {
+                font-size: 0.82rem;
+                color: var(--sp-muted);
+                word-break: break-word;
+            }
+            .social-breadcrumb-warning {
+                font-size: 0.8rem;
+                padding: 0.45rem 0.6rem;
+                border-radius: 6px;
+                border: 1px solid #b45309;
+                background: rgba(245, 158, 11, 0.12);
+                color: var(--sp-text);
+            }
             @media (max-width: 640px) {
                 .social-edit-panel {
                     padding: 1rem;
@@ -1476,59 +1522,66 @@ export class BlockEditor extends HTMLElement {
                 }
             </style>
 
-            <section class="social-edit-panel" id="social-edit-panel" data-woosh-artifact="true" aria-label="Social Post Composer" hidden>
+            <section class="social-edit-panel" id="social-edit-panel" data-woosh-artifact="true" aria-label="Social Post Composer" data-cms-i18n-aria-label="social.ariaLabel" hidden>
                 <div class="social-panel-header">
                     <div>
-                        <h2 class="social-panel-title">Social Post</h2>
-                        <p class="social-panel-subtitle">Single &lt;pre&gt; post · metadata syncs into &lt;head&gt; automatically</p>
+                        <h2 class="social-panel-title" data-cms-i18n="social.title">Social Post</h2>
+                        <p class="social-panel-subtitle" data-cms-i18n="social.subtitle">Single &lt;pre&gt; post · metadata syncs into &lt;head&gt; automatically</p>
                     </div>
-                    <button type="button" class="social-btn" id="social-done-btn">Done Editing</button>
+                    <button type="button" class="social-btn" id="social-done-btn" data-cms-i18n="social.doneBtn">Done Editing</button>
                 </div>
 
                 <div class="social-section">
                     <div class="social-section-head">
-                        <h3 class="social-section-title">Basic Metadata (&lt;head&gt;)</h3>
-                        <button type="button" class="social-btn social-btn-sm" id="social-meta-reset-btn">Auto-fill from post</button>
+                        <h3 class="social-section-title" data-cms-i18n="social.meta.heading">Basic Metadata (&lt;head&gt;)</h3>
+                        <button type="button" class="social-btn social-btn-sm" id="social-meta-reset-btn" data-cms-i18n="social.meta.resetBtn">Auto-fill from post</button>
                     </div>
                     <div class="social-meta-grid">
                         <div class="social-field social-meta-span-2">
-                            <label for="social-meta-title">Title</label>
-                            <input type="text" id="social-meta-title" class="social-input" placeholder="Auto-filled from first line of post...">
+                            <label for="social-meta-title" data-cms-i18n="social.meta.titleLabel">Title</label>
+                            <input type="text" id="social-meta-title" class="social-input" placeholder="Auto-filled from first line of post..." data-cms-i18n-placeholder="social.meta.titlePlaceholder">
                         </div>
                         <div class="social-field social-meta-span-2">
-                            <label for="social-meta-desc">Description</label>
-                            <input type="text" id="social-meta-desc" class="social-input" placeholder="Auto-filled from post content...">
+                            <label for="social-meta-desc" data-cms-i18n="social.meta.descLabel">Description</label>
+                            <input type="text" id="social-meta-desc" class="social-input" placeholder="Auto-filled from post content..." data-cms-i18n-placeholder="social.meta.descPlaceholder">
                         </div>
                         <div class="social-field">
-                            <label for="social-meta-author">Author</label>
-                            <input type="text" id="social-meta-author" class="social-input" placeholder="Auto-filled from site configuration...">
+                            <label for="social-meta-author" data-cms-i18n="social.meta.authorLabel">Author</label>
+                            <input type="text" id="social-meta-author" class="social-input" placeholder="Auto-filled from site configuration..." data-cms-i18n-placeholder="social.meta.authorPlaceholder">
                         </div>
                         <div class="social-field">
-                            <label for="social-meta-date">Date</label>
+                            <label for="social-meta-date" data-cms-i18n="social.meta.dateLabel">Date</label>
                             <input type="date" id="social-meta-date" class="social-input">
                         </div>
+                    </div>
+                    <div class="social-breadcrumb-box">
+                        <div class="social-breadcrumb-row">
+                            <span class="social-breadcrumb-trail"><strong data-cms-i18n="social.meta.breadcrumbLabel">BreadcrumbList (JSON-LD)</strong>: <span id="social-breadcrumb-trail"></span></span>
+                            <button type="button" class="social-btn social-btn-sm" id="social-breadcrumb-sync-btn" data-cms-i18n="social.meta.breadcrumbSyncBtn">Sync from rel="up"</button>
+                        </div>
+                        <div class="social-breadcrumb-warning" id="social-breadcrumb-warning" hidden></div>
                     </div>
                 </div>
 
                 <div class="social-section">
                     <div class="social-section-head">
-                        <h3 class="social-section-title">Top Image (Max 1)</h3>
-                        <button type="button" class="social-btn social-btn-primary social-btn-sm" id="social-top-upload-btn">Upload Image</button>
+                        <h3 class="social-section-title" data-cms-i18n="social.top.heading">Top Image (Max 1)</h3>
+                        <button type="button" class="social-btn social-btn-primary social-btn-sm" id="social-top-upload-btn" data-cms-i18n="social.top.uploadBtn">Upload Image</button>
                     </div>
                     <div class="social-row">
-                        <input type="text" id="social-top-url-input" class="social-input" placeholder="Image URL or /path/to/image.jpg" aria-label="Top image URL">
-                        <button type="button" class="social-btn social-btn-sm" id="social-top-set-btn">Set</button>
+                        <input type="text" id="social-top-url-input" class="social-input" placeholder="Image URL or /path/to/image.jpg" aria-label="Top image URL" data-cms-i18n-placeholder="social.top.urlPlaceholder" data-cms-i18n-aria-label="social.top.urlAria">
+                        <button type="button" class="social-btn social-btn-sm" id="social-top-set-btn" data-cms-i18n="social.top.setBtn">Set</button>
                     </div>
-                    <p class="social-hint" id="social-upload-hint" hidden>No upload targets active. Connect a Master Directory, Git Worker, or Cloudflare Worker in CMS Config to upload files, or paste a URL above.</p>
+                    <p class="social-hint" id="social-upload-hint" data-cms-i18n="social.top.uploadHint" hidden>No upload targets active. Connect a Master Directory, Git Worker, or Cloudflare Worker in CMS Config to upload files, or paste a URL above.</p>
                     <div class="social-top-preview" id="social-top-preview" hidden>
                         <img id="social-top-preview-img" src="" alt="">
                         <div style="display:flex;flex-direction:column;gap:0.5rem;">
                             <div class="social-field">
-                                <label for="social-top-alt-input">Alt text</label>
-                                <input type="text" id="social-top-alt-input" class="social-input" placeholder="Describe this image...">
+                                <label for="social-top-alt-input" data-cms-i18n="social.top.altLabel">Alt text</label>
+                                <input type="text" id="social-top-alt-input" class="social-input" placeholder="Describe this image..." data-cms-i18n-placeholder="social.top.altPlaceholder">
                             </div>
                             <div class="social-row">
-                                <button type="button" class="social-btn social-btn-danger social-btn-sm" id="social-top-remove-btn">Remove Top Image</button>
+                                <button type="button" class="social-btn social-btn-danger social-btn-sm" id="social-top-remove-btn" data-cms-i18n="social.top.removeBtn">Remove Top Image</button>
                             </div>
                         </div>
                     </div>
@@ -1536,30 +1589,30 @@ export class BlockEditor extends HTMLElement {
 
                 <div class="social-section">
                     <div class="social-section-head">
-                        <h3 class="social-section-title">Post Content (&lt;pre&gt;)</h3>
+                        <h3 class="social-section-title" data-cms-i18n="social.body.heading">Post Content (&lt;pre&gt;)</h3>
                     </div>
-                    <textarea id="social-body-textarea" class="social-body-textarea" rows="10" placeholder="Write your post... Press Enter for a new line."></textarea>
-                    <p class="social-hint">Press Enter for a line break (CR). Metadata auto-fills as you type.</p>
+                    <textarea id="social-body-textarea" class="social-body-textarea" rows="10" placeholder="Write your post... Press Enter for a new line." data-cms-i18n-placeholder="social.body.placeholder"></textarea>
+                    <p class="social-hint" data-cms-i18n="social.body.hint">Press Enter for a line break (CR). Metadata auto-fills as you type.</p>
                 </div>
 
                 <div class="social-section" style="margin-bottom:0;">
                     <div class="social-section-head">
-                        <h3 class="social-section-title">Bottom Attachments</h3>
-                        <button type="button" class="social-btn social-btn-primary social-btn-sm" id="social-attach-upload-btn">Upload &amp; Attach</button>
+                        <h3 class="social-section-title" data-cms-i18n="social.attach.heading">Bottom Attachments</h3>
+                        <button type="button" class="social-btn social-btn-primary social-btn-sm" id="social-attach-upload-btn" data-cms-i18n="social.attach.uploadBtn">Upload &amp; Attach</button>
                     </div>
                     <div class="social-row">
-                        <input type="text" id="social-attach-url-input" class="social-input" placeholder="Attachment URL (images show inline, files link)" aria-label="Attachment URL">
-                        <input type="text" id="social-attach-label-input" class="social-input" placeholder="Optional alt / link label" aria-label="Attachment label">
-                        <button type="button" class="social-btn social-btn-sm" id="social-attach-add-btn">Attach</button>
+                        <input type="text" id="social-attach-url-input" class="social-input" placeholder="Attachment URL (images show inline, files link)" aria-label="Attachment URL" data-cms-i18n-placeholder="social.attach.urlPlaceholder" data-cms-i18n-aria-label="social.attach.urlAria">
+                        <input type="text" id="social-attach-label-input" class="social-input" placeholder="Optional alt / link label" aria-label="Attachment label" data-cms-i18n-placeholder="social.attach.labelPlaceholder" data-cms-i18n-aria-label="social.attach.labelAria">
+                        <button type="button" class="social-btn social-btn-sm" id="social-attach-add-btn" data-cms-i18n="social.attach.addBtn">Attach</button>
                     </div>
 
                     <div class="social-attachments-group" id="social-bottom-images-group" hidden>
-                        <div class="social-attachments-label">Inline Images</div>
+                        <div class="social-attachments-label" data-cms-i18n="social.attach.imagesLabel">Inline Images</div>
                         <div class="social-image-grid" id="social-bottom-images-list"></div>
                     </div>
 
                     <div class="social-attachments-group" id="social-bottom-files-group" hidden>
-                        <div class="social-attachments-label">Linked Files</div>
+                        <div class="social-attachments-label" data-cms-i18n="social.attach.filesLabel">Linked Files</div>
                         <div class="social-file-list" id="social-bottom-files-list"></div>
                     </div>
                 </div>
@@ -1657,6 +1710,9 @@ export class BlockEditor extends HTMLElement {
         this.socialMetaAuthor = this.shadowRoot.getElementById('social-meta-author');
         this.socialMetaDate = this.shadowRoot.getElementById('social-meta-date');
         this.socialMetaResetBtn = this.shadowRoot.getElementById('social-meta-reset-btn');
+        this.socialBreadcrumbTrail = this.shadowRoot.getElementById('social-breadcrumb-trail');
+        this.socialBreadcrumbWarning = this.shadowRoot.getElementById('social-breadcrumb-warning');
+        this.socialBreadcrumbSyncBtn = this.shadowRoot.getElementById('social-breadcrumb-sync-btn');
         this.socialTopUploadBtn = this.shadowRoot.getElementById('social-top-upload-btn');
         this.socialTopUrlInput = this.shadowRoot.getElementById('social-top-url-input');
         this.socialTopSetBtn = this.shadowRoot.getElementById('social-top-set-btn');
@@ -1942,7 +1998,7 @@ export class BlockEditor extends HTMLElement {
         bindMetaInput(this.socialMetaAuthor, 'authorName');
         bindMetaInput(this.socialMetaDate, 'date');
 
-        this.socialMetaResetBtn?.addEventListener('click', () => {
+        this.socialMetaResetBtn?.addEventListener('click', async () => {
             this._socialMetaEdited = {
                 title: false,
                 desc: false,
@@ -1950,6 +2006,13 @@ export class BlockEditor extends HTMLElement {
                 date: false,
             };
             this._refreshSocialMetaInputs({ forceAutofill: true });
+            await this._resolveSocialBreadcrumbs({ forceRelUp: true });
+            this._applySocialHeadMeta();
+            this.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+
+        this.socialBreadcrumbSyncBtn?.addEventListener('click', async () => {
+            await this._resolveSocialBreadcrumbs({ forceRelUp: true });
             this._applySocialHeadMeta();
             this.dispatchEvent(new Event('input', { bubbles: true }));
         });
@@ -2056,6 +2119,7 @@ export class BlockEditor extends HTMLElement {
         try {
             this._socialSiteConfig = await loadSiteConfig();
             this._refreshSocialMetaInputs();
+            await this._resolveSocialBreadcrumbs({ forceRelUp: false });
             this._applySocialHeadMeta();
         } catch {}
     }
@@ -2072,6 +2136,72 @@ export class BlockEditor extends HTMLElement {
         if (this.slotWrapper) {
             this.slotWrapper.removeAttribute('hidden');
         }
+    }
+
+    _renderSocialBreadcrumbStatus() {
+        if (this.socialBreadcrumbTrail) {
+            const items = normalizeBreadcrumbItems(this._socialBreadcrumbList);
+            this.socialBreadcrumbTrail.textContent = items.length > 0
+                ? items.map((x) => x.name).join(' › ')
+                : cmt('social.meta.breadcrumbEmpty');
+        }
+        if (this.socialBreadcrumbWarning) {
+            if (this._socialBreadcrumbWarning) {
+                this.socialBreadcrumbWarning.textContent = `⚠️ ${this._socialBreadcrumbWarning}`;
+                this.socialBreadcrumbWarning.removeAttribute('hidden');
+            } else {
+                this.socialBreadcrumbWarning.textContent = '';
+                this.socialBreadcrumbWarning.setAttribute('hidden', '');
+            }
+        }
+    }
+
+    async _resolveSocialBreadcrumbs({ forceRelUp = false } = {}) {
+        const pageMeta = readPageMeta();
+        const existing = normalizeBreadcrumbItems(pageMeta.breadcrumbList || []);
+        const currentTitle = (this.socialMetaTitle?.value || pageMeta.title || document.title || '').trim();
+        const currentUrl = resolvePageItemUrl({
+            canonical: pageMeta.canonical,
+            siteConfig: this._socialSiteConfig,
+            pathname: window.location.pathname,
+        });
+
+        if (!forceRelUp && existing.length > 0) {
+            this._socialBreadcrumbList = appendCurrentPageCrumb(existing, {
+                currentTitle: currentTitle || existing[existing.length - 1].name,
+                currentUrl,
+                currentOrigin: window.location.origin,
+            });
+            this._socialBreadcrumbWarning = '';
+            this._renderSocialBreadcrumbStatus();
+            return;
+        }
+
+        if (!pageMeta.up) {
+            this._socialBreadcrumbList = existing;
+            this._socialBreadcrumbWarning = existing.length === 0
+                ? 'No <link rel="up"> is set on this page; BreadcrumbList was not auto-populated.'
+                : '';
+            this._renderSocialBreadcrumbStatus();
+            return;
+        }
+
+        const res = await resolveBreadcrumbListFromRelUp({
+            upHref: pageMeta.up,
+            upTitle: pageMeta.upTitle,
+            currentTitle,
+            currentUrl,
+            currentPathname: window.location.pathname,
+            currentOrigin: window.location.origin,
+        });
+
+        if (res.ok) {
+            this._socialBreadcrumbList = normalizeBreadcrumbItems(res.items);
+        } else {
+            this._socialBreadcrumbList = existing;
+        }
+        this._socialBreadcrumbWarning = res.warning || '';
+        this._renderSocialBreadcrumbStatus();
     }
 
     _hydrateSocialPanelFromDom({ forceMetaAutofill = false } = {}) {
@@ -2115,8 +2245,11 @@ export class BlockEditor extends HTMLElement {
         if (this.socialMetaAuthor) this.socialMetaAuthor.value = pageMeta.authorName || '';
         if (this.socialMetaDate) this.socialMetaDate.value = pageMeta.date || '';
 
+        this._socialBreadcrumbList = normalizeBreadcrumbItems(pageMeta.breadcrumbList || []);
+        this._socialBreadcrumbWarning = '';
         this._renderSocialMediaSections();
         this._refreshSocialMetaInputs({ forceAutofill: forceMetaAutofill });
+        this._renderSocialBreadcrumbStatus();
         this._applySocialHeadMeta();
     }
 
@@ -2185,6 +2318,25 @@ export class BlockEditor extends HTMLElement {
         nextValues.image = topSrc;
         nextValues.ogImage = topSrc;
         nextValues.twCard = topSrc ? 'summary_large_image' : 'summary';
+
+        const activeBreadcrumbs =
+            this._socialBreadcrumbList && this._socialBreadcrumbList.length > 0
+                ? this._socialBreadcrumbList
+                : pageMeta.breadcrumbList || [];
+        if (activeBreadcrumbs.length > 0) {
+            const resolvedUrl = resolvePageItemUrl({
+                canonical: nextValues.canonical || pageMeta.canonical,
+                siteConfig: this._socialSiteConfig,
+                pathname: window.location.pathname,
+            });
+            this._socialBreadcrumbList = appendCurrentPageCrumb(activeBreadcrumbs, {
+                currentTitle: nextValues.title || activeBreadcrumbs[activeBreadcrumbs.length - 1].name,
+                currentUrl: resolvedUrl,
+                currentOrigin: window.location.origin,
+            });
+            nextValues.breadcrumbList = this._socialBreadcrumbList;
+        }
+        this._renderSocialBreadcrumbStatus();
         applyPageMeta(nextValues, this._socialSiteConfig);
     }
 
@@ -2228,9 +2380,9 @@ export class BlockEditor extends HTMLElement {
                     const altInput = document.createElement('input');
                     altInput.type = 'text';
                     altInput.className = 'social-input';
-                    altInput.placeholder = 'Image alt text...';
+                    altInput.placeholder = cmt('social.attach.imgAltPlaceholder');
                     altInput.value = img.alt || '';
-                    altInput.setAttribute('aria-label', `Alt text for image ${idx + 1}`);
+                    altInput.setAttribute('aria-label', cmt('social.attach.imgAltAria', { num: idx + 1 }));
                     altInput.addEventListener('input', () => {
                         this._socialModel.bottomImages[idx].alt = altInput.value;
                         this._syncSocialToLightDom({ emitDirty: true, scheduleSnapshot: true });
@@ -2240,7 +2392,7 @@ export class BlockEditor extends HTMLElement {
                     const removeBtn = document.createElement('button');
                     removeBtn.type = 'button';
                     removeBtn.className = 'social-btn social-btn-danger social-btn-sm';
-                    removeBtn.textContent = 'Remove';
+                    removeBtn.textContent = cmt('social.attach.removeBtn');
                     removeBtn.addEventListener('click', () => {
                         this._socialModel.bottomImages.splice(idx, 1);
                         this._renderSocialMediaSections();
@@ -2277,9 +2429,9 @@ export class BlockEditor extends HTMLElement {
                     const labelInput = document.createElement('input');
                     labelInput.type = 'text';
                     labelInput.className = 'social-input';
-                    labelInput.placeholder = 'Link label...';
+                    labelInput.placeholder = cmt('social.attach.fileLabelPlaceholder');
                     labelInput.value = file.label || deriveFileLabel(file.href);
-                    labelInput.setAttribute('aria-label', `Label for attached file ${idx + 1}`);
+                    labelInput.setAttribute('aria-label', cmt('social.attach.fileLabelAria', { num: idx + 1 }));
                     labelInput.addEventListener('input', () => {
                         this._socialModel.bottomFiles[idx].label = labelInput.value;
                         this._syncSocialToLightDom({ emitDirty: true, scheduleSnapshot: true });
@@ -2289,7 +2441,7 @@ export class BlockEditor extends HTMLElement {
                     const removeBtn = document.createElement('button');
                     removeBtn.type = 'button';
                     removeBtn.className = 'social-btn social-btn-danger social-btn-sm';
-                    removeBtn.textContent = 'Remove';
+                    removeBtn.textContent = cmt('social.attach.removeBtn');
                     removeBtn.addEventListener('click', () => {
                         this._socialModel.bottomFiles.splice(idx, 1);
                         this._renderSocialMediaSections();
@@ -2300,6 +2452,15 @@ export class BlockEditor extends HTMLElement {
                     this.socialBottomFilesList.appendChild(row);
                 });
             }
+        }
+    }
+
+    _applySocialTranslations() {
+        if (this.socialPanel) {
+            applyCmsTranslationsToRoot(this.socialPanel);
+        }
+        if (this._isSocialEditActive()) {
+            this._renderSocialMediaSections();
         }
     }
 

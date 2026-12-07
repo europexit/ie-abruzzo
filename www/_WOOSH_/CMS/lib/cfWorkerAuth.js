@@ -482,16 +482,19 @@ export async function validateAndImportKeypair(jsonOrObj, password = null) {
  * @param {(password: string) => Promise<boolean|string|void>|boolean|string|void} [opts.onValidate]
  * @returns {Promise<{ confirmed: boolean, password: string, secondaryAction?: boolean }>}
  */
-export function promptPasswordModal({
+export async function promptPasswordModal({
   title,
   description = "",
-  confirmLabel = "Confirm",
-  cancelLabel = "Cancel",
+  confirmLabel,
+  cancelLabel,
   confirmTwice = false,
   allowEmpty = false,
   emptyActionLabel = "",
   onValidate = null,
 } = {}) {
+  const { cmt } = await import("./cmsI18n.js");
+  const resolvedConfirmLabel = confirmLabel || cmt("auth.confirm");
+  const resolvedCancelLabel = cancelLabel || cmt("common.cancel");
   if (typeof document === "undefined") {
     return Promise.resolve({ confirmed: false, password: "" });
   }
@@ -540,7 +543,7 @@ export function promptPasswordModal({
     ].join(";");
 
     const heading = document.createElement("h3");
-    heading.textContent = title || "Enter Password";
+    heading.textContent = title || cmt("auth.enterPasswordTitle");
     heading.style.cssText = "margin:0 0 8px 0;font-size:1.05rem;font-weight:700;";
 
     const desc = document.createElement("p");
@@ -552,7 +555,7 @@ export function promptPasswordModal({
 
     const passInput = document.createElement("input");
     passInput.type = "password";
-    passInput.placeholder = "Enter password...";
+    passInput.placeholder = cmt("auth.passwordPlaceholder");
     passInput.autocomplete = confirmTwice ? "new-password" : "current-password";
     passInput.style.cssText = [
       "width:100%",
@@ -569,7 +572,7 @@ export function promptPasswordModal({
 
     const confirmInput = document.createElement("input");
     confirmInput.type = "password";
-    confirmInput.placeholder = "Confirm password...";
+    confirmInput.placeholder = cmt("auth.confirmPlaceholder");
     confirmInput.autocomplete = "new-password";
     confirmInput.style.cssText = passInput.style.cssText + (confirmTwice ? "" : ";display:none;");
 
@@ -582,7 +585,7 @@ export function promptPasswordModal({
 
     const cancelBtn = document.createElement("button");
     cancelBtn.type = "button";
-    cancelBtn.textContent = cancelLabel;
+    cancelBtn.textContent = resolvedCancelLabel;
     cancelBtn.style.cssText = [
       "padding:8px 14px",
       "border-radius:4px",
@@ -604,7 +607,7 @@ export function promptPasswordModal({
 
     const submitBtn = document.createElement("button");
     submitBtn.type = "submit";
-    submitBtn.textContent = confirmLabel;
+    submitBtn.textContent = resolvedConfirmLabel;
     submitBtn.style.cssText = [
       "padding:8px 16px",
       "border-radius:4px",
@@ -664,12 +667,12 @@ export function promptPasswordModal({
       errorEl.textContent = "";
       const pwd = passInput.value;
       if (!allowEmpty && !pwd) {
-        errorEl.textContent = "Password is required.";
+        errorEl.textContent = cmt("auth.required");
         passInput.focus();
         return;
       }
       if (confirmTwice && pwd !== confirmInput.value) {
-        errorEl.textContent = "Passwords do not match.";
+        errorEl.textContent = cmt("auth.mismatch");
         confirmInput.focus();
         return;
       }
@@ -679,7 +682,7 @@ export function promptPasswordModal({
         try {
           const check = await onValidate(pwd);
           if (check === false) {
-            errorEl.textContent = "Invalid password.";
+            errorEl.textContent = cmt("auth.invalid");
             submitBtn.disabled = false;
             return;
           }
@@ -689,7 +692,7 @@ export function promptPasswordModal({
             return;
           }
         } catch (err) {
-          errorEl.textContent = err?.message || "Verification failed.";
+          errorEl.textContent = err?.message || cmt("auth.verifyFailed");
           submitBtn.disabled = false;
           passInput.focus();
           return;
@@ -716,7 +719,7 @@ let pendingUnlockPromise = null;
  * @returns {Promise<Object>} Unlocked keypair object containing privateKeyJwk
  */
 export async function ensureUnlockedKeypair({
-  promptTitle = "Unlock Publisher Keypair",
+  promptTitle = "",
   promptHint = "",
 } = {}) {
   const active = loadStoredKeypair();
@@ -742,11 +745,12 @@ export async function ensureUnlockedKeypair({
   }
 
   pendingUnlockPromise = (async () => {
-    const defaultHint = `Enter the password to unlock keypair "${info.keyId}" in memory for this session.`;
+    const { cmt } = await import("./cmsI18n.js");
+    const defaultHint = cmt("auth.unlockHint", { keyId: info.keyId });
     const res = await promptPasswordModal({
-      title: promptTitle,
+      title: promptTitle || cmt("auth.unlockTitle"),
       description: promptHint || defaultHint,
-      confirmLabel: "Unlock Keypair",
+      confirmLabel: cmt("auth.unlockConfirm"),
       onValidate: async (pwd) => {
         await unlockStoredKeypair(pwd);
         return true;

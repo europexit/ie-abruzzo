@@ -7,6 +7,7 @@
  */
 
 import { buildUnifiedSchemaGraph, resolveBaseUrl } from "./syncMetadata.js";
+import { extractBreadcrumbItems } from "./breadcrumbJsonLd.js";
 
 export const VOID_HEAD_TAGS = new Set([
   "meta",
@@ -899,18 +900,36 @@ export function buildMetaSummaryFromBlocks(blocks = [], htmlLang = "") {
 
   let type = ogType === "article" ? "Article" : "WebPage";
   let authorType = "Person";
+  let breadcrumbList = [];
+  const isType = (node, name) => {
+    const t = node?.["@type"];
+    return Array.isArray(t) ? t.includes(name) : t === name;
+  };
   const ldBlock = blocks.find((b) => isJsonLdBlock(b));
   if (ldBlock) {
     const { valid, parsed } = validateJsonLdText(ldBlock.innerHTML);
     if (valid && parsed) {
+      breadcrumbList = extractBreadcrumbItems(parsed);
       const pageNode = Array.isArray(parsed["@graph"])
-        ? parsed["@graph"].find((n) => n && n["@type"] !== "WebSite" && n["@type"] !== "Organization") ||
-          parsed["@graph"].find((n) => n && n["@type"] === "WebPage")
-        : parsed;
+        ? parsed["@graph"].find(
+            (n) =>
+              n &&
+              !isType(n, "WebSite") &&
+              !isType(n, "Organization") &&
+              !isType(n, "BreadcrumbList")
+          ) || parsed["@graph"].find((n) => n && isType(n, "WebPage"))
+        : isType(parsed, "BreadcrumbList")
+          ? null
+          : parsed;
       if (pageNode?.["@type"]) type = pageNode["@type"];
       if (pageNode?.author?.["@type"]) authorType = pageNode.author["@type"];
     }
   }
+
+  const upMatch = blocks.find(
+    (b) => b.tag === "link" && getBlockAttribute(b, "rel").toLowerCase().split(/\s+/).includes("up")
+  );
+  const upTitle = upMatch ? getBlockAttribute(upMatch, "title").trim() : "";
 
   return {
     title,
@@ -923,6 +942,8 @@ export function buildMetaSummaryFromBlocks(blocks = [], htmlLang = "") {
     lang: htmlLang || "en",
     canonical,
     up: getLink("up"),
+    upTitle,
+    breadcrumbList,
   };
 }
 
@@ -942,12 +963,22 @@ export function mergeHeadValuesIntoJsonLd(existingJsonText, blocks = [], htmlLan
     return JSON.stringify(buildUnifiedSchemaGraph(meta, siteConfig), null, 2);
   }
 
+  const isType = (node, name) => {
+    const t = node?.["@type"];
+    return Array.isArray(t) ? t.includes(name) : t === name;
+  };
   const clone = JSON.parse(JSON.stringify(parsed));
   let targetNode = clone;
   if (Array.isArray(clone["@graph"])) {
     targetNode =
-      clone["@graph"].find((n) => n && n["@type"] !== "WebSite" && n["@type"] !== "Organization") ||
-      clone["@graph"].find((n) => n && n["@type"] === "WebPage") ||
+      clone["@graph"].find(
+        (n) =>
+          n &&
+          !isType(n, "WebSite") &&
+          !isType(n, "Organization") &&
+          !isType(n, "BreadcrumbList")
+      ) ||
+      clone["@graph"].find((n) => n && isType(n, "WebPage")) ||
       clone["@graph"][0];
   }
 

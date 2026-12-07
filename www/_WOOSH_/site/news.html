@@ -7,14 +7,30 @@
     <meta name="description" content="News archive for WOOSH CMS.">
     <link rel="canonical" href="http://localhost:3000/_WOOSH_/site/news.html">
     <link rel="up" href="/" title="Home">
-    <script type="application/ld+json">
+    <script type="application/ld+json" id="woosh-jsonld-graph">
 {
   "@context": "https://schema.org",
-  "@type": "CollectionPage",
-  "headline": "News",
-  "description": "News archive for WOOSH CMS.",
-  "datePublished": "2026-11-03",
-  "author": { "@type": "Organization", "name": "Woosh" }
+  "@graph": [
+    {
+      "@type": "CollectionPage",
+      "@id": "/_WOOSH_/site/news.html#webpage",
+      "url": "/_WOOSH_/site/news.html",
+      "headline": "News",
+      "description": "News archive for WOOSH CMS.",
+      "datePublished": "2026-11-03",
+      "author": { "@type": "Organization", "name": "Woosh" },
+      "mainEntityOfPage": "/_WOOSH_/site/news.html",
+      "breadcrumb": { "@id": "/_WOOSH_/site/news.html#breadcrumb" }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "/_WOOSH_/site/news.html#breadcrumb",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Home", "item": "/" },
+        { "@type": "ListItem", "position": 2, "name": "News", "item": "/_WOOSH_/site/news.html" }
+      ]
+    }
+  ]
 }
     </script>
     <link rel="icon" type="image/x-icon" href="/favicon.ico">
@@ -45,7 +61,7 @@
         <section class="hero-section"><auto-page-title></auto-page-title></section>
         <div class="content-layout">
             <article>
-                <p><auto-breadcrumbs root-label="Home"></auto-breadcrumbs></p>
+                <p><jsonld-breadcrumblist></jsonld-breadcrumblist></p>
                 <block-editor id="woosh-editable-content"></block-editor>
             </article>
             <include-html src="/_WOOSH_/site/assets/sidebar.html" shadow="none"></include-html>

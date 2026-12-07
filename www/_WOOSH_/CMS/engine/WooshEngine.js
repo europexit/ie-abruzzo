@@ -80,6 +80,7 @@ import {
   getEditableContent,
   getSuggestedFilename as deriveSuggestedFilename,
 } from "../../lib/utils.js";
+import { cmt, onCmsLocaleChange, applyCmsTranslationsToRoot } from "../lib/cmsI18n.js";
 
 const wooshStore = createNSStore({ storage: localStorage, namespace: "woosh" });
 
@@ -253,7 +254,7 @@ export class WooshEngine extends HTMLElement {
         this._activeWarnings.push(...warnings);
       } else {
         this.showFlash(
-          `⚠️ ${warnings.length} component task(s) timed out or warned during ${eventName} (see console).`,
+          cmt("flash.lifecycleWarn", { count: warnings.length, phase: eventName }),
           true
         );
       }
@@ -290,11 +291,11 @@ export class WooshEngine extends HTMLElement {
       </style>
 
       <div id="woosh-toolbar">
-        <button class="woosh-btn" id="woosh-edit-btn" title="Toggle Edit Mode">
-          <svg-icon src="/_WOOSH_/ionicons/svg/pencil.svg" class="icon"></svg-icon> <span class="woosh-btn-label">Edit</span>
+        <button class="woosh-btn" id="woosh-edit-btn" title="Toggle Edit Mode" data-cms-i18n-title="toolbar.edit.title">
+          <svg-icon src="/_WOOSH_/ionicons/svg/pencil.svg" class="icon"></svg-icon> <span class="woosh-btn-label" data-cms-i18n="toolbar.edit.label">Edit</span>
         </button>
-        <button class="woosh-btn" id="woosh-import-btn" title="Import HTML Document">
-          <svg-icon src="/_WOOSH_/ionicons/svg/log-in.svg" class="icon"></svg-icon> <span class="woosh-btn-label">Import</span>
+        <button class="woosh-btn" id="woosh-import-btn" title="Import HTML Document" data-cms-i18n-title="toolbar.import.title">
+          <svg-icon src="/_WOOSH_/ionicons/svg/log-in.svg" class="icon"></svg-icon> <span class="woosh-btn-label" data-cms-i18n="toolbar.import.label">Import</span>
         </button>
         <button class="woosh-btn" id="woosh-meta-btn" title="Edit Page Metadata (Editor Mode)">
           <svg-icon src="/_WOOSH_/ionicons/svg/pricetag.svg" class="icon"></svg-icon> <span class="woosh-btn-label">Meta</span>
@@ -302,8 +303,8 @@ export class WooshEngine extends HTMLElement {
         <button class="woosh-btn woosh-admin-btn" id="woosh-source-btn" title="Admin Source Studio: Edit &lt;body&gt;, CSS, Fragments &amp; Site Files" hidden>
           <svg-icon src="/_WOOSH_/ionicons/svg/code-slash.svg" class="icon"></svg-icon> <span class="woosh-btn-label">Source</span>
         </button>
-        <button class="woosh-btn" id="woosh-sitemap-btn" title="Sitemap &amp; Order Re-arranger">
-          <svg-icon src="/_WOOSH_/ionicons/svg/map.svg" class="icon"></svg-icon> <span class="woosh-btn-label">Sitemap</span>
+        <button class="woosh-btn" id="woosh-sitemap-btn" title="Sitemap &amp; Order Re-arranger" data-cms-i18n-title="toolbar.sitemap.title">
+          <svg-icon src="/_WOOSH_/ionicons/svg/map.svg" class="icon"></svg-icon> <span class="woosh-btn-label" data-cms-i18n="toolbar.sitemap.label">Sitemap</span>
         </button>
         <button class="woosh-btn" id="woosh-baseurl-btn" title="Base URL Page Tester (test pages with site assets)">
           <svg-icon src="/_WOOSH_/ionicons/svg/globe.svg" class="icon"></svg-icon> <span class="woosh-btn-label">Base</span>
@@ -314,29 +315,29 @@ export class WooshEngine extends HTMLElement {
 
         <div class="woosh-separator"></div>
 
-        <button class="woosh-btn" id="woosh-undo-btn" title="Undo (Ctrl+Z)">
-          <svg-icon src="/_WOOSH_/ionicons/svg/arrow-undo.svg" class="icon"></svg-icon> <span class="woosh-btn-label">Undo</span>
+        <button class="woosh-btn" id="woosh-undo-btn" title="Undo (Ctrl+Z)" data-cms-i18n-title="toolbar.undo.title">
+          <svg-icon src="/_WOOSH_/ionicons/svg/arrow-undo.svg" class="icon"></svg-icon> <span class="woosh-btn-label" data-cms-i18n="toolbar.undo.label">Undo</span>
         </button>
-        <button class="woosh-btn" id="woosh-redo-btn" title="Redo (Ctrl+Y)">
-          <svg-icon src="/_WOOSH_/ionicons/svg/arrow-redo.svg" class="icon"></svg-icon> <span class="woosh-btn-label">Redo</span>
-        </button>
-
-        <div class="woosh-separator"></div>
-
-        <button class="woosh-btn" id="woosh-version-save-btn" title="Save Snapshot/Version">
-          <svg-icon src="/_WOOSH_/ionicons/svg/camera.svg" class="icon"></svg-icon> <span class="woosh-btn-label">Snap</span>
+        <button class="woosh-btn" id="woosh-redo-btn" title="Redo (Ctrl+Y)" data-cms-i18n-title="toolbar.redo.title">
+          <svg-icon src="/_WOOSH_/ionicons/svg/arrow-redo.svg" class="icon"></svg-icon> <span class="woosh-btn-label" data-cms-i18n="toolbar.redo.label">Redo</span>
         </button>
 
         <div class="woosh-separator"></div>
 
-        <button class="woosh-btn woosh-save-btn" id="woosh-save-btn" title="Persist Page &amp; Dependent Files (Ctrl+S)">
+        <button class="woosh-btn" id="woosh-version-save-btn" title="Save Snapshot/Version" data-cms-i18n-title="toolbar.snap.title">
+          <svg-icon src="/_WOOSH_/ionicons/svg/camera.svg" class="icon"></svg-icon> <span class="woosh-btn-label" data-cms-i18n="toolbar.snap.label">Snap</span>
+        </button>
+
+        <div class="woosh-separator"></div>
+
+        <button class="woosh-btn woosh-save-btn" id="woosh-save-btn" title="Persist Page &amp; Dependent Files (Ctrl+S)" data-cms-i18n-title="toolbar.save.title">
           <svg-icon src="/_WOOSH_/ionicons/svg/save.svg" class="icon"></svg-icon> <span class="woosh-dirty-dot" id="woosh-dirty-dot"></span>
-          <span class="woosh-btn-label">Persist</span>
+          <span class="woosh-btn-label" data-cms-i18n="toolbar.save.label">Persist</span>
         </button>
 
-        <button class="woosh-btn woosh-publish-btn" id="woosh-publish-btn" title="Review Pending Edits &amp; Publish">
+        <button class="woosh-btn woosh-publish-btn" id="woosh-publish-btn" title="Review Pending Edits &amp; Publish" data-cms-i18n-title="toolbar.publish.title">
           <svg-icon src="/_WOOSH_/ionicons/svg/cloud-upload.svg" class="icon"></svg-icon>
-          <span class="woosh-btn-label">Publish</span>
+          <span class="woosh-btn-label" data-cms-i18n="toolbar.publish.label">Publish</span>
           <span class="woosh-pending-badge" id="woosh-pending-badge" hidden>0</span>
         </button>
 
@@ -345,18 +346,18 @@ export class WooshEngine extends HTMLElement {
           <span class="woosh-btn-label">Upload</span>
         </button>
 
-        <button class="woosh-btn woosh-save-btn" id="woosh-download-btn" title="Download HTML file">
-          <svg-icon src="/_WOOSH_/ionicons/svg/download.svg" class="icon"></svg-icon> <span class="woosh-btn-label">Download</span>
+        <button class="woosh-btn woosh-save-btn" id="woosh-download-btn" title="Download HTML file" data-cms-i18n-title="toolbar.download.title">
+          <svg-icon src="/_WOOSH_/ionicons/svg/download.svg" class="icon"></svg-icon> <span class="woosh-btn-label" data-cms-i18n="toolbar.download.label">Download</span>
         </button>
 
         <div class="woosh-separator"></div>
 
-        <button class="woosh-btn" id="woosh-clone-btn" title="Create New Page">
-          <svg-icon src="/_WOOSH_/ionicons/svg/add-circle.svg" class="icon"></svg-icon> <span class="woosh-btn-label">New Page</span>
+        <button class="woosh-btn" id="woosh-clone-btn" title="Create New Page" data-cms-i18n-title="toolbar.clone.title">
+          <svg-icon src="/_WOOSH_/ionicons/svg/add-circle.svg" class="icon"></svg-icon> <span class="woosh-btn-label" data-cms-i18n="toolbar.clone.label">New Page</span>
         </button>
 
-        <button class="woosh-btn woosh-delete-btn" id="woosh-delete-btn" title="Delete this page">
-          <svg-icon src="/_WOOSH_/ionicons/svg/trash.svg" class="icon"></svg-icon> <span class="woosh-btn-label">Delete</span>
+        <button class="woosh-btn woosh-delete-btn" id="woosh-delete-btn" title="Delete this page" data-cms-i18n-title="toolbar.delete.title">
+          <svg-icon src="/_WOOSH_/ionicons/svg/trash.svg" class="icon"></svg-icon> <span class="woosh-btn-label" data-cms-i18n="toolbar.delete.label">Delete</span>
         </button>
 
         <div class="woosh-spacer"></div>
@@ -366,9 +367,11 @@ export class WooshEngine extends HTMLElement {
           id="woosh-config-btn"
           title="Open Site Configuration"
           aria-label="Open Site Configuration"
+          data-cms-i18n-title="toolbar.config.title"
+          data-cms-i18n-aria-label="toolbar.config.title"
         >
           <svg-icon src="/_WOOSH_/ionicons/svg/settings.svg" class="icon"></svg-icon>
-          <span class="woosh-btn-label">Config</span>
+          <span class="woosh-btn-label" data-cms-i18n="toolbar.config.label">Config</span>
         </button>
         <button
           type="button"
@@ -388,6 +391,7 @@ export class WooshEngine extends HTMLElement {
     this._cacheUiRefs();
     this._syncOrigAttribute();
     this._wireListeners();
+    this._applyTranslations();
 
     emitWooshEvent(WOOSH_EVENTS.CMS_READY, {
       wooshUi: this,
@@ -553,7 +557,7 @@ export class WooshEngine extends HTMLElement {
     this._updatePendingBadge();
     this.isCurrentDraft().then((isDraft) => {
       if (isDraft && publishBtn) {
-        publishBtn.title = "Draft page: promote draft or batch publish";
+        publishBtn.title = cmt("toolbar.publish.draftTitle");
       }
     });
 
@@ -563,18 +567,12 @@ export class WooshEngine extends HTMLElement {
       const count = blockEditors.length;
 
       if (count === 0) {
-        this.showFlash(
-          '⚠️ No <block-editor> tag found on this page. Content editing requires a <block-editor id="woosh-editable-content"> container.',
-          true
-        );
+        this.showFlash(cmt("flash.noBlockEditor"), true);
         return;
       }
 
       if (count > 1) {
-        this.showFlash(
-          `⚠️ Warning: Found ${count} <block-editor> tags on this page. Only ONE <block-editor> container is supported per page.`,
-          true
-        );
+        this.showFlash(cmt("flash.multipleBlockEditors", { count }), true);
       }
 
       const activeContent = this._getEditableContent() || blockEditors[0];
@@ -592,9 +590,9 @@ export class WooshEngine extends HTMLElement {
       this.showFlash(
         this._isEditing
           ? isSocialMode()
-            ? "Social edit mode ON"
-            : "Edit mode ON — click any block to edit"
-          : "Edit mode OFF"
+            ? cmt("flash.socialEditOn")
+            : cmt("flash.editOn")
+          : cmt("flash.editOff")
       );
     });
 
@@ -746,7 +744,8 @@ export class WooshEngine extends HTMLElement {
         if (typeof e.detail?.setPromise === "function") {
           e.detail.setPromise(promise);
         }
-      })
+      }),
+      onCmsLocaleChange(() => this._applyTranslations())
     );
 
     this._syncRoleUi();
@@ -885,28 +884,41 @@ export class WooshEngine extends HTMLElement {
         this.showFlash(`⚠️ ${fallbackAlert}`, true);
       } else if (warnings.length > 0) {
         this.showFlash(
-          `⚠️ Persisted with ${warnings.length} component warning(s): ${warnings.map((w) => w.message).join("; ")}`,
+          cmt("flash.persistWarn", {
+            count: warnings.length,
+            details: warnings.map((w) => w.message).join("; "),
+          }),
           true
         );
       } else if (cfSavedInfo && gitSavedInfo) {
         this.showFlash(
-          `✅ Persisted, published to CF Worker & committed ${gitSavedInfo.filesCommitted} file(s) to Git!`
+          cmt("flash.persistCfGit", { count: gitSavedInfo.filesCommitted })
         );
       } else if (gitSavedInfo) {
         this.showFlash(
-          `✅ Persisted & committed ${gitSavedInfo.filesCommitted} file(s) to Git (${gitSavedInfo.branch})!`
+          cmt("flash.persistGit", {
+            count: gitSavedInfo.filesCommitted,
+            branch: gitSavedInfo.branch,
+          })
         );
       } else if (cfSavedInfo) {
         this.showFlash(
-          `✅ Persisted (${targetsLabel}) & published to CF Worker (${cfSavedInfo.tier} tier)!`
+          cmt("flash.persistCf", {
+            targets: targetsLabel,
+            tier: cfSavedInfo.tier,
+          })
         );
       } else if (res.savedDirectly) {
         this.showFlash(
-          `✅ Persisted directly to site folder & ${targetsLabel || "local store"}! Sitemaps & feeds updated.`
+          cmt("flash.persistDir", {
+            targets: targetsLabel || cmt("flash.localStore"),
+          })
         );
       } else {
         this.showFlash(
-          `✅ Persisted (${targetsLabel || "local store"})! Sitemaps & feeds updated.`
+          cmt("flash.persistLocal", {
+            targets: targetsLabel || cmt("flash.localStore"),
+          })
         );
       }
 
@@ -918,7 +930,7 @@ export class WooshEngine extends HTMLElement {
         path: location.pathname,
         error: err,
       });
-      this.showFlash("Persist failed: " + err.message, true);
+      this.showFlash(cmt("flash.persistFailed", { error: err.message }), true);
       return false;
     } finally {
       endGitPersistBatch();
@@ -1129,32 +1141,25 @@ export class WooshEngine extends HTMLElement {
       if (fallbackAlert) {
         this.showFlash(`⚠️ ${fallbackAlert}`, true);
       } else if (warnings.length > 0) {
-        this.showFlash(
-          `⚠️ Draft promoted with ${warnings.length} component warning(s) (see console).`,
-          true
-        );
+        this.showFlash(cmt("flash.draftWarn", { count: warnings.length }), true);
       } else if (cfPromotedInfo && gitPromotedInfo) {
         this.showFlash(
-          `🚀 Draft promoted, published to CF Worker & committed ${gitPromotedInfo.filesCommitted} file(s) atomically to Git!`
+          cmt("flash.draftCfGit", { count: gitPromotedInfo.filesCommitted })
         );
       } else if (gitPromotedInfo) {
         this.showFlash(
-          `🚀 Draft promoted & committed ${gitPromotedInfo.filesCommitted} file(s) atomically to Git!`
+          cmt("flash.draftGit", { count: gitPromotedInfo.filesCommitted })
         );
       } else if (cfPromotedInfo) {
-        this.showFlash(
-          `🚀 Draft promoted & published to CF Worker!`
-        );
+        this.showFlash(cmt("flash.draftCf"));
       } else {
-        this.showFlash(
-          "🚀 Draft promoted! Parent index, sitemaps, and feeds persisted and queued."
-        );
+        this.showFlash(cmt("flash.draftLocal"));
       }
 
       return true;
     } catch (err) {
       console.error("Draft promotion failed:", err);
-      this.showFlash("Draft promotion failed: " + err.message, true);
+      this.showFlash(cmt("flash.draftFailed", { error: err.message }), true);
       return false;
     } finally {
       endGitPersistBatch();
@@ -1521,10 +1526,12 @@ export class WooshEngine extends HTMLElement {
       uploadBtn.disabled = !avail.hasAnyActive;
       if (avail.hasAnyActive) {
         const names = avail.activeIds.map((id) => avail.targets[id]?.label || id).join(", ");
-        uploadBtn.title = `Upload Asset to ${getDefaultAssetDir("toolbar")} (${names})`;
+        uploadBtn.title = cmt("toolbar.uploadTitle", {
+          dir: getDefaultAssetDir("toolbar"),
+          targets: names,
+        });
       } else {
-        uploadBtn.title =
-          "Upload disabled: connect File System API directory, enable Git Worker, or configure Cloudflare Worker API (OPFS is disabled)";
+        uploadBtn.title = cmt("toolbar.uploadDisabled");
       }
     } catch {
       uploadBtn.disabled = true;
@@ -1543,17 +1550,26 @@ export class WooshEngine extends HTMLElement {
       );
     }
     if (toggleLabel) {
-      toggleLabel.textContent = isReduced ? "Show" : "Hide";
+      toggleLabel.textContent = isReduced ? cmt("toolbar.toggle.show") : cmt("toolbar.toggle.hide");
     }
     toggleBtn.title = isReduced
-      ? "Click to show toolbar · Hold to move"
-      : "Click to hide toolbar · Hold to move";
+      ? cmt("toolbar.toggle.showTitle")
+      : cmt("toolbar.toggle.hideTitle");
     toggleBtn.setAttribute(
       "aria-label",
-      isReduced
-        ? "Show toolbar (click) or move toolbar (hold)"
-        : "Hide toolbar (click) or move toolbar (hold)"
+      isReduced ? cmt("toolbar.toggle.showAria") : cmt("toolbar.toggle.hideAria")
     );
+  }
+
+  _applyTranslations() {
+    applyCmsTranslationsToRoot(this.shadowRoot);
+    this._syncToggleButtonUi();
+    this._refreshUploadButtonState();
+    this.isCurrentDraft().then((isDraft) => {
+      if (isDraft && this.$ui.publishBtn) {
+        this.$ui.publishBtn.title = cmt("toolbar.publish.draftTitle");
+      }
+    });
   }
 }
 

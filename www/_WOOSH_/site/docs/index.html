@@ -7,14 +7,30 @@
     <meta name="description" content="General design, user manual, and complete Web Components reference for WOOSH CMS.">
     <link rel="canonical" href="http://localhost:3000/_WOOSH_/site/docs/index.html">
     <link rel="up" href="/" title="Home">
-    <script type="application/ld+json">
+    <script type="application/ld+json" id="woosh-jsonld-graph">
 {
   "@context": "https://schema.org",
-  "@type": "CollectionPage",
-  "headline": "WOOSH CMS Documentation",
-  "description": "General design, user manual, and complete Web Components reference for WOOSH CMS.",
-  "datePublished": "2026-11-13",
-  "author": { "@type": "Organization", "name": "Woosh" }
+  "@graph": [
+    {
+      "@type": "CollectionPage",
+      "@id": "/_WOOSH_/site/docs/index.html#webpage",
+      "url": "/_WOOSH_/site/docs/index.html",
+      "headline": "WOOSH CMS Documentation",
+      "description": "General design, user manual, and complete Web Components reference for WOOSH CMS.",
+      "datePublished": "2026-11-13",
+      "author": { "@type": "Organization", "name": "Woosh" },
+      "mainEntityOfPage": "/_WOOSH_/site/docs/index.html",
+      "breadcrumb": { "@id": "/_WOOSH_/site/docs/index.html#breadcrumb" }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "/_WOOSH_/site/docs/index.html#breadcrumb",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Home", "item": "/" },
+        { "@type": "ListItem", "position": 2, "name": "Documentation", "item": "/_WOOSH_/site/docs/index.html" }
+      ]
+    }
+  ]
 }
     </script>
     <link rel="icon" type="image/x-icon" href="/favicon.ico">
@@ -45,7 +61,7 @@
         <section class="hero-section"><auto-page-title></auto-page-title></section>
         <div class="content-layout">
             <article>
-                <p><auto-breadcrumbs root-label="Home"></auto-breadcrumbs></p>
+                <p><jsonld-breadcrumblist></jsonld-breadcrumblist></p>
                 <block-editor id="woosh-editable-content">
                     <h2>Documentation Sections</h2>
                     <div class="woosh-grid">

@@ -21,7 +21,7 @@
     {
       "id": "section-3",
       "heading": "Bundled Third-Party Assets",
-      "text": "Iosevka Custom Fonts (/_WOOSH_/fonts/): Licensed under the SIL Open Font License 1.1 (see /_WOOSH_/fonts/Iosevka-LICENSE.md). Courier Prime & JetBrains Mono Fonts (/_WOOSH_/site/assets/fonts/, /assets/fonts/): Licensed under the SIL Open Font License 1.1 (see /_WOOSH_/site/assets/fonts/LICENSE and /",
+      "text": "Iosevka Custom Fonts (/_WOOSH_/fonts/): Licensed under the SIL Open Font License 1.1 (see /_WOOSH_/fonts/Iosevka-LICENSE.md). Courier Prime Fonts (/_WOOSH_/site/assets/fonts/): Licensed under the SIL Open Font License 1.1 (see /_WOOSH_/site/assets/fonts/LICENSE). Ionicons SVG Set (/_WOOSH_/ionicons/): Open-source ",
       "anchor": "#main-content"
     }
   ],
@@ -609,20 +609,6 @@
       "headings": [],
       "positions": [
         110
-      ]
-    },
-    "jetbrain": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        111
-      ]
-    },
-    "mono": {
-      "tf": 1,
-      "headings": [],
-      "positions": [
-        112
       ]
     },
     "ionicon": {

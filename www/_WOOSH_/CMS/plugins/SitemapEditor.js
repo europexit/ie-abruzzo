@@ -27,6 +27,7 @@ import { readLocalPersistedText } from "../../lib/persistStore.js";
 import { escapeHtml } from "../../lib/utils.js";
 import { fetchWithTimeout, fetchWithRetry } from "../../lib/net.js";
 import { emitWooshEvent, onWooshEvent, registerWooshPlugin, WOOSH_EVENTS } from "../../lib/engine.js";
+import { cmt, onCmsLocaleChange, applyCmsTranslationsToRoot } from "../lib/cmsI18n.js";
 
 export class SitemapEditor extends HTMLElement {
   static get observedAttributes() {
@@ -62,12 +63,18 @@ export class SitemapEditor extends HTMLElement {
     this._unsubClose = onWooshEvent("woosh:close-overlays", () => {
       if (this._isOpen && this.mode === "modal") this.close();
     });
+    this._unsubLocale = onCmsLocaleChange(() => {
+      applyCmsTranslationsToRoot(this.shadowRoot);
+      this.renderTabs();
+    });
   }
 
   disconnectedCallback() {
     this._unlockPageScroll();
     this._unsubClose?.();
     this._unsubClose = null;
+    this._unsubLocale?.();
+    this._unsubLocale = null;
     if (typeof window !== "undefined") {
       window.removeEventListener("keydown", this._onKeyDown);
     }
@@ -218,7 +225,7 @@ export class SitemapEditor extends HTMLElement {
         this._activeEntries = [];
         this._draftEntries = [];
         if (loadNetworkError) {
-          this._setSaveError(`Could not load sitemap over network (${loadNetworkError}).`);
+          this._setSaveError(cmt("sitemap.loadNetworkErr", { error: loadNetworkError }));
         }
       }
 
@@ -234,7 +241,7 @@ export class SitemapEditor extends HTMLElement {
     } catch (err) {
       console.error("Failed to load sitemap editor data:", err);
       if (this.isConnected) {
-        this._setSaveError(`Failed to load sitemap: ${err?.message || err}`);
+        this._setSaveError(cmt("sitemap.loadFailed", { error: err?.message || err }));
         this.setLoading(false);
       }
     }
@@ -302,7 +309,7 @@ export class SitemapEditor extends HTMLElement {
     const root = {
       type: "folder",
       folderPath: "/",
-      folderName: "Root ( / )",
+      folderName: cmt("sitemap.rootFolder"),
       children: [],
       allEntries: [],
     };
@@ -456,10 +463,9 @@ export class SitemapEditor extends HTMLElement {
     const entry = this._activeEntries[index];
     if (!entry) return;
 
-    const alertMessage =
-      `⚠️ Alert: Removing "${entry.title || entry.loc}" from the sitemap excludes it from search discovery and site navigation (it will be saved as a commented draft).\n\n` +
-      `Note: Only removing the HTML file itself safely removes the content from the website.\n\n` +
-      `Proceed with marking this page as a draft/excluded entry?`;
+    const alertMessage = cmt("sitemap.confirmRemove", {
+      title: entry.title || entry.loc,
+    });
 
     if (!confirm(alertMessage)) {
       return;
@@ -555,11 +561,15 @@ export class SitemapEditor extends HTMLElement {
       this.renderTabs({ resetScroll: true });
       const sitemapTarget = this._sitemapFile || resolveSitemapFilePath(this._siteConfig);
       this._setStatusMessage(
-        `✅ Reindexed ${result.count} ${result.count === 1 ? "page" : "pages"} from ${result.xmlPath}. Review and click Save to write /${sitemapTarget}.`
+        cmt("sitemap.reindexed", {
+          count: result.count,
+          xmlPath: result.xmlPath,
+          target: sitemapTarget,
+        })
       );
     } catch (err) {
       console.error("Failed to reindex sitemap from XML:", err);
-      this._setSaveError(`Reindex failed: ${err.message}`);
+      this._setSaveError(cmt("sitemap.reindexFailed", { error: err.message }));
     } finally {
       if (this.isConnected) {
         this.setLoading(false);
@@ -577,14 +587,15 @@ export class SitemapEditor extends HTMLElement {
     const saveBtn = this.shadowRoot.querySelector("#btn-save-sitemap");
     if (saveBtn) {
       saveBtn.disabled = true;
-      saveBtn.textContent = "⏳ Saving...";
+      saveBtn.textContent = cmt("sitemap.saving");
     }
 
     const resetSaveBtnLabel = () => {
       if (!saveBtn) return;
       saveBtn.disabled = false;
       saveBtn.innerHTML =
-        '💾 <span class="label-desktop">Save Sitemap Order</span><span class="label-mobile">Save</span>';
+        '💾 <span class="label-desktop" data-cms-i18n="sitemap.saveDesktop">Save Sitemap Order</span><span class="label-mobile" data-cms-i18n="sitemap.saveMobile">Save</span>';
+      applyCmsTranslationsToRoot(saveBtn);
     };
 
     try {
@@ -638,7 +649,7 @@ export class SitemapEditor extends HTMLElement {
         } catch (e) {
           console.warn("Could not regenerate sitemap.xml:", e);
           this._setSaveError(
-            `Saved /${sitemapFile}, but failed to update sitemap.xml: ${e.message}`
+            cmt("sitemap.saveXmlFailed", { file: sitemapFile, error: e.message })
           );
           resetSaveBtnLabel();
           this.dispatchEvent(
@@ -674,7 +685,7 @@ export class SitemapEditor extends HTMLElement {
       });
 
       if (saveBtn) {
-        saveBtn.textContent = "✅ Saved!";
+        saveBtn.textContent = cmt("sitemap.saved");
         setTimeout(() => {
           resetSaveBtnLabel();
           if (this.mode === "modal") {
@@ -684,7 +695,7 @@ export class SitemapEditor extends HTMLElement {
       }
     } catch (err) {
       console.error("Failed to save sitemap order:", err);
-      this._setSaveError(`Failed to save sitemap: ${err.message}`);
+      this._setSaveError(cmt("sitemap.saveFailed", { error: err.message }));
       resetSaveBtnLabel();
     }
   }
@@ -1391,15 +1402,15 @@ export class SitemapEditor extends HTMLElement {
             <h2 class="header-title">
               <span>🗺️</span>
               <span class="header-title-text">
-                <span class="label-desktop">Sitemap Re-arranger &amp; Page Order Editor</span>
-                <span class="label-mobile">Sitemap Re-arranger</span>
+                <span class="label-desktop" data-cms-i18n="sitemap.titleDesktop">Sitemap Re-arranger &amp; Page Order Editor</span>
+                <span class="label-mobile" data-cms-i18n="sitemap.titleMobile">Sitemap Re-arranger</span>
               </span>
             </h2>
             <div class="header-actions">
-              <button type="button" class="info-toggle-btn${this._infoExpandedMobile ? " active" : ""}" id="btn-toggle-info" aria-label="Toggle info" title="Show help info">ℹ️</button>
+              <button type="button" class="info-toggle-btn${this._infoExpandedMobile ? " active" : ""}" id="btn-toggle-info" data-cms-i18n-aria-label="sitemap.infoBtnAria" data-cms-i18n-title="sitemap.infoBtnTitle" aria-label="Toggle info" title="Show help info">ℹ️</button>
               ${
                 isModal
-                  ? `<button type="button" class="close-btn" id="btn-close" aria-label="Close">✕</button>`
+                  ? `<button type="button" class="close-btn" id="btn-close" data-cms-i18n-aria-label="common.close" aria-label="Close">✕</button>`
                   : ""
               }
             </div>
@@ -1407,25 +1418,25 @@ export class SitemapEditor extends HTMLElement {
 
           <div class="info-banner${this._infoExpandedMobile ? " mobile-open" : ""}" id="sitemap-info-banner">
             <span>ℹ️</span>
-            <div>
+            <div data-cms-i18n-html="sitemap.infoBannerHtml">
               <strong>Page Order Source of Truth:</strong> Page progression and Previous/Next sequence are inferred directly from their position in the sitemap. Removing a page marks it as a commented draft.
             </div>
           </div>
 
           <div class="tabs-bar">
             <button type="button" class="tab-btn active" data-tab="folders" id="tab-folders">
-              📁 <span class="label-desktop">Folders &amp; Hierarchy</span><span class="label-mobile">Folders</span>
+              📁 <span class="label-desktop" data-cms-i18n="sitemap.tab.foldersDesktop">Folders &amp; Hierarchy</span><span class="label-mobile" data-cms-i18n="sitemap.tab.foldersMobile">Folders</span>
               <span class="badge" id="badge-folders">0</span>
             </button>
             <button type="button" class="tab-btn" data-tab="sequence" id="tab-sequence">
-              🔢 <span class="label-desktop">Linear Sequence (Prev/Next)</span><span class="label-mobile">Sequence</span>
+              🔢 <span class="label-desktop" data-cms-i18n="sitemap.tab.sequenceDesktop">Linear Sequence (Prev/Next)</span><span class="label-mobile" data-cms-i18n="sitemap.tab.sequenceMobile">Sequence</span>
             </button>
             <button type="button" class="tab-btn" data-tab="drafts" id="tab-drafts">
-              📝 <span class="label-desktop">Drafts (Commented)</span><span class="label-mobile">Drafts</span>
+              📝 <span class="label-desktop" data-cms-i18n="sitemap.tab.draftsDesktop">Drafts (Commented)</span><span class="label-mobile" data-cms-i18n="sitemap.tab.draftsMobile">Drafts</span>
               <span class="badge" id="badge-drafts">0</span>
             </button>
             <button type="button" class="tab-btn" data-tab="unlisted" id="tab-unlisted">
-              🔍 <span class="label-desktop">Unlisted Pages</span><span class="label-mobile">Unlisted</span>
+              🔍 <span class="label-desktop" data-cms-i18n="sitemap.tab.unlistedDesktop">Unlisted Pages</span><span class="label-mobile" data-cms-i18n="sitemap.tab.unlistedMobile">Unlisted</span>
               <span class="badge" id="badge-unlisted">0</span>
             </button>
           </div>
@@ -1433,7 +1444,7 @@ export class SitemapEditor extends HTMLElement {
           <div id="sitemap-error-banner" class="banner-error" role="alert"></div>
           <div id="sitemap-status-banner" class="banner-status" role="status"></div>
 
-          <div id="loading-indicator" class="loading-indicator">
+          <div id="loading-indicator" class="loading-indicator" data-cms-i18n="sitemap.loading">
             ⏳ Loading site map structure...
           </div>
 
@@ -1443,19 +1454,19 @@ export class SitemapEditor extends HTMLElement {
 
           <div class="footer">
             <span class="footer-source">
-              Source: <code id="sitemap-source-code">/${escapeHtml(this._sitemapFile || "_WOOSH_/sitemap.html")}</code>
+              <span data-cms-i18n="sitemap.sourcePrefix">Source:</span> <code id="sitemap-source-code">/${escapeHtml(this._sitemapFile || "_WOOSH_/sitemap.html")}</code>
             </span>
             <div class="footer-actions">
-              <button type="button" class="btn-secondary" id="btn-reindex-xml" title="Rebuild sitemap.html order and metadata from sitemap.xml">
-                🔄 <span class="label-desktop">Reindex from XML</span><span class="label-mobile">Reindex</span>
+              <button type="button" class="btn-secondary" id="btn-reindex-xml" data-cms-i18n-title="sitemap.reindexTitle" title="Rebuild sitemap.html order and metadata from sitemap.xml">
+                🔄 <span class="label-desktop" data-cms-i18n="sitemap.reindexDesktop">Reindex from XML</span><span class="label-mobile" data-cms-i18n="sitemap.reindexMobile">Reindex</span>
               </button>
               ${
                 isModal
-                  ? `<button type="button" class="btn-secondary" id="btn-cancel">Cancel</button>`
+                  ? `<button type="button" class="btn-secondary" id="btn-cancel" data-cms-i18n="common.cancel">Cancel</button>`
                   : ""
               }
               <button type="button" class="btn-save" id="btn-save-sitemap">
-                💾 <span class="label-desktop">Save Sitemap Order</span><span class="label-mobile">Save</span>
+                💾 <span class="label-desktop" data-cms-i18n="sitemap.saveDesktop">Save Sitemap Order</span><span class="label-mobile" data-cms-i18n="sitemap.saveMobile">Save</span>
               </button>
             </div>
           </div>
@@ -1463,6 +1474,7 @@ export class SitemapEditor extends HTMLElement {
       ${isModal ? `</div>` : ""}
     `;
 
+    applyCmsTranslationsToRoot(this.shadowRoot);
     this._bindEvents();
   }
 
@@ -1537,8 +1549,8 @@ export class SitemapEditor extends HTMLElement {
     if (this._activeEntries.length === 0) {
       container.innerHTML = `
         <div class="empty-state">
-          <p style="margin: 0 0 12px 0;">No active pages found in sitemap. You can rebuild from <code>sitemap.xml</code> or check the Unlisted Pages / Drafts tabs.</p>
-          <button type="button" class="btn-secondary" id="btn-empty-reindex-xml">🔄 Reindex from sitemap.xml</button>
+          <p style="margin: 0 0 12px 0;">${cmt("sitemap.emptyFoldersHtml")}</p>
+          <button type="button" class="btn-secondary" id="btn-empty-reindex-xml">${escapeHtml(cmt("sitemap.emptyReindexBtn"))}</button>
         </div>
       `;
       container
@@ -1564,16 +1576,14 @@ export class SitemapEditor extends HTMLElement {
         <div class="folder-title">
           <span>📁</span>
           <span class="folder-name">${escapeHtml(folderNode.folderName)}</span>
-          <span class="badge">${folderNode.allEntries.length} ${
-            folderNode.allEntries.length === 1 ? "page" : "pages"
-          }</span>
+          <span class="badge">${escapeHtml(cmt("sitemap.pageCount", { count: folderNode.allEntries.length }))}</span>
         </div>
         <div class="folder-actions">
           ${
             !isRoot
               ? `
-            <button type="button" class="btn-action btn-move-folder-up" title="Move entire folder before preceding folder/page" aria-label="Move folder up">▲ <span class="label-desktop">Move Folder Up</span><span class="label-mobile">Folder</span></button>
-            <button type="button" class="btn-action btn-move-folder-down" title="Move entire folder after succeeding folder/page" aria-label="Move folder down">▼ <span class="label-desktop">Move Folder Down</span><span class="label-mobile">Folder</span></button>
+            <button type="button" class="btn-action btn-move-folder-up" title="${escapeHtml(cmt("sitemap.moveFolderUpTitle"))}" aria-label="${escapeHtml(cmt("sitemap.moveFolderUpDesktop"))}">▲ <span class="label-desktop">${escapeHtml(cmt("sitemap.moveFolderUpDesktop"))}</span><span class="label-mobile">${escapeHtml(cmt("sitemap.moveFolderMobile"))}</span></button>
+            <button type="button" class="btn-action btn-move-folder-down" title="${escapeHtml(cmt("sitemap.moveFolderDownTitle"))}" aria-label="${escapeHtml(cmt("sitemap.moveFolderDownDesktop"))}">▼ <span class="label-desktop">${escapeHtml(cmt("sitemap.moveFolderDownDesktop"))}</span><span class="label-mobile">${escapeHtml(cmt("sitemap.moveFolderMobile"))}</span></button>
           `
               : ""
           }
@@ -1608,16 +1618,18 @@ export class SitemapEditor extends HTMLElement {
               <span class="item-url">${escapeHtml(entry.loc)}</span>
             </div>
             <div class="item-actions">
-              <span class="badge priority-badge" style="font-size:0.65rem;">Priority: ${
-                escapeHtml(entry.priority !== undefined ? entry.priority : "0.8")
-              }</span>
+              <span class="badge priority-badge" style="font-size:0.65rem;">${escapeHtml(
+                cmt("sitemap.priorityBadge", {
+                  val: entry.priority !== undefined ? entry.priority : "0.8",
+                })
+              )}</span>
               <button type="button" class="btn-action btn-up" ${
                 idx === 0 ? "disabled" : ""
-              } title="Move page up">▲</button>
+              } title="${escapeHtml(cmt("sitemap.moveUpTitle"))}">▲</button>
               <button type="button" class="btn-action btn-down" ${
                 idx === this._activeEntries.length - 1 ? "disabled" : ""
-              } title="Move page down">▼</button>
-              <button type="button" class="btn-action btn-danger btn-remove" title="Exclude from sitemap (preserve as draft)">🗑️ Remove</button>
+              } title="${escapeHtml(cmt("sitemap.moveDownTitle"))}">▼</button>
+              <button type="button" class="btn-action btn-danger btn-remove" title="${escapeHtml(cmt("sitemap.removeTitle"))}">${escapeHtml(cmt("sitemap.removeBtn"))}</button>
             </div>
           `;
 
@@ -1650,14 +1662,13 @@ export class SitemapEditor extends HTMLElement {
 
   _renderSequenceView(container) {
     if (this._activeEntries.length === 0) {
-      container.innerHTML = `<div class="empty-state">No active pages in sitemap.</div>`;
+      container.innerHTML = `<div class="empty-state">${escapeHtml(cmt("sitemap.emptySeq"))}</div>`;
       return;
     }
 
     const note = document.createElement("div");
     note.className = "sequence-note";
-    note.textContent =
-      "The order below determines the exact Prev and Next reading progression on your site. Page #1 is first, Page #2 comes next, and so on:";
+    note.textContent = cmt("sitemap.seqNote");
     container.appendChild(note);
 
     const listContainer = document.createElement("div");
@@ -1684,22 +1695,22 @@ export class SitemapEditor extends HTMLElement {
             ${escapeHtml(entry.loc)}
           </div>
           <div class="seq-rel-preview">
-            <span>↰ <strong>Prev:</strong> ${
-              prevEntry ? escapeHtml(prevEntry.title || prevEntry.loc) : "<em>(None - First Page)</em>"
+            <span>↰ <strong>${escapeHtml(cmt("sitemap.prevLabel"))}</strong> ${
+              prevEntry ? escapeHtml(prevEntry.title || prevEntry.loc) : `<em>${escapeHtml(cmt("sitemap.noneFirst"))}</em>`
             }</span>
-            <span>↳ <strong>Next:</strong> ${
-              nextEntry ? escapeHtml(nextEntry.title || nextEntry.loc) : "<em>(None - Last Page)</em>"
+            <span>↳ <strong>${escapeHtml(cmt("sitemap.nextLabel"))}</strong> ${
+              nextEntry ? escapeHtml(nextEntry.title || nextEntry.loc) : `<em>${escapeHtml(cmt("sitemap.noneLast"))}</em>`
             }</span>
           </div>
         </div>
         <div class="item-actions">
           <button type="button" class="btn-action btn-up" ${
             idx === 0 ? "disabled" : ""
-          } title="Move up in sequence">▲</button>
+          } title="${escapeHtml(cmt("sitemap.moveSeqUpTitle"))}">▲</button>
           <button type="button" class="btn-action btn-down" ${
             idx === this._activeEntries.length - 1 ? "disabled" : ""
-          } title="Move down in sequence">▼</button>
-          <button type="button" class="btn-action btn-danger btn-remove" title="Exclude from sitemap (preserve as draft)">🗑️ Remove</button>
+          } title="${escapeHtml(cmt("sitemap.moveSeqDownTitle"))}">▼</button>
+          <button type="button" class="btn-action btn-danger btn-remove" title="${escapeHtml(cmt("sitemap.removeTitle"))}">${escapeHtml(cmt("sitemap.removeBtn"))}</button>
         </div>
       `;
 
@@ -1725,8 +1736,8 @@ export class SitemapEditor extends HTMLElement {
     if (this._draftEntries.length === 0) {
       container.innerHTML = `
         <div class="empty-state">
-          <p style="font-size: 1.1rem; margin: 0 0 8px 0;">✨ No draft pages in sitemap</p>
-          <p style="font-size: 0.8rem; margin: 0;">When you remove a page from the active sitemap, it is preserved here as an HTML comment so you can resuscitate it anytime.</p>
+          <p style="font-size: 1.1rem; margin: 0 0 8px 0;">${escapeHtml(cmt("sitemap.draftsEmptyTitle"))}</p>
+          <p style="font-size: 0.8rem; margin: 0;">${escapeHtml(cmt("sitemap.draftsEmptyDesc"))}</p>
         </div>
       `;
       return;
@@ -1736,9 +1747,7 @@ export class SitemapEditor extends HTMLElement {
     banner.className = "info-banner warning-banner";
     banner.innerHTML = `
       <span>⚠️</span>
-      <div>
-        <strong>Commented Drafts:</strong> These URLs are commented out in <code>_WOOSH_/sitemap.html</code>. They are excluded from <code>sitemap.xml</code> and site reading progression, but their HTML files remain safely on your server. Click <strong>Resuscitate</strong> to restore them into the sitemap.
-      </div>
+      <div>${cmt("sitemap.draftsBannerHtml")}</div>
     `;
     container.appendChild(banner);
 
@@ -1756,8 +1765,8 @@ export class SitemapEditor extends HTMLElement {
           <span class="item-url">${escapeHtml(draft.loc)}</span>
         </div>
         <div class="item-actions">
-          <button type="button" class="btn-action btn-resuscitate" title="Restore this page back to active sitemap">
-            ✨ Resuscitate / Add Back
+          <button type="button" class="btn-action btn-resuscitate" title="${escapeHtml(cmt("sitemap.resuscitateTitle"))}">
+            ${escapeHtml(cmt("sitemap.resuscitateBtn"))}
           </button>
         </div>
       `;
@@ -1778,8 +1787,8 @@ export class SitemapEditor extends HTMLElement {
     if (this._unlistedPages.length === 0) {
       container.innerHTML = `
         <div class="empty-state">
-          <p style="font-size: 1.1rem; margin: 0 0 8px 0;">✅ All known site pages are in the sitemap</p>
-          <p style="font-size: 0.8rem; margin: 0;">No unlisted .html pages were discovered on the site.</p>
+          <p style="font-size: 1.1rem; margin: 0 0 8px 0;">${escapeHtml(cmt("sitemap.unlistedEmptyTitle"))}</p>
+          <p style="font-size: 0.8rem; margin: 0;">${escapeHtml(cmt("sitemap.unlistedEmptyDesc"))}</p>
         </div>
       `;
       return;
@@ -1789,9 +1798,7 @@ export class SitemapEditor extends HTMLElement {
     banner.className = "info-banner";
     banner.innerHTML = `
       <span>💡</span>
-      <div>
-        <strong>Discovered HTML Pages:</strong> These HTML files exist on your website but are not yet included in your sitemap. Click <strong>+ Add to Sitemap</strong> to index and order them.
-      </div>
+      <div>${cmt("sitemap.unlistedBannerHtml")}</div>
     `;
     container.appendChild(banner);
 
@@ -1807,8 +1814,8 @@ export class SitemapEditor extends HTMLElement {
           <span class="item-url">${escapeHtml(item.loc)}</span>
         </div>
         <div class="item-actions">
-          <button type="button" class="btn-action btn-add-unlisted" title="Add to active sitemap">
-            ➕ Add to Sitemap
+          <button type="button" class="btn-action btn-add-unlisted" title="${escapeHtml(cmt("sitemap.addUnlistedTitle"))}">
+            ${escapeHtml(cmt("sitemap.addUnlistedBtn"))}
           </button>
         </div>
       `;

@@ -319,6 +319,9 @@ export function runSeoAudit(doc = typeof document !== "undefined" ? document : n
 
   // ── 7. Structured Data (Schema.org JSON-LD) ────────────────────────────────
   const jsonLdScripts = doc.querySelectorAll('script[type="application/ld+json"]');
+  const hasRelUp = Boolean(doc.querySelector('link[rel~="up"][href]'));
+  let breadcrumbItemCount = 0;
+
   if (jsonLdScripts.length === 0) {
     checks.push({
       cat: "Schema",
@@ -335,16 +338,34 @@ export function runSeoAudit(doc = typeof document !== "undefined" ? document : n
     let validCount = 0;
     const detectedTypes = [];
 
+    const inspectBreadcrumbNode = (node) => {
+      if (!node || typeof node !== "object") return;
+      const t = node["@type"];
+      const isBc = Array.isArray(t) ? t.includes("BreadcrumbList") : t === "BreadcrumbList";
+      if (isBc && Array.isArray(node.itemListElement)) {
+        breadcrumbItemCount = Math.max(breadcrumbItemCount, node.itemListElement.length);
+      } else if (node.breadcrumb && typeof node.breadcrumb === "object" && Array.isArray(node.breadcrumb.itemListElement)) {
+        breadcrumbItemCount = Math.max(breadcrumbItemCount, node.breadcrumb.itemListElement.length);
+      }
+    };
+
     jsonLdScripts.forEach((script) => {
       try {
         const parsed = JSON.parse(script.textContent || "{}");
         validCount++;
-        if (parsed["@type"]) detectedTypes.push(parsed["@type"]);
-        if (Array.isArray(parsed["@graph"])) {
-          parsed["@graph"].forEach((item) => {
-            if (item["@type"]) detectedTypes.push(item["@type"]);
-          });
-        }
+        const entries = Array.isArray(parsed) ? parsed : [parsed];
+        entries.forEach((entry) => {
+          if (!entry || typeof entry !== "object") return;
+          if (entry["@type"]) detectedTypes.push(entry["@type"]);
+          inspectBreadcrumbNode(entry);
+          if (Array.isArray(entry["@graph"])) {
+            entry["@graph"].forEach((item) => {
+              if (!item || typeof item !== "object") return;
+              if (item["@type"]) detectedTypes.push(item["@type"]);
+              inspectBreadcrumbNode(item);
+            });
+          }
+        });
       } catch (_) {}
     });
 
@@ -369,6 +390,36 @@ export function runSeoAudit(doc = typeof document !== "undefined" ? document : n
         text: 'Fix syntax error inside <script type="application/ld+json">.',
       });
     }
+  }
+
+  if (breadcrumbItemCount > 0) {
+    checks.push({
+      cat: "Schema",
+      name: "BreadcrumbList (JSON-LD)",
+      status: "pass",
+      detail: `BreadcrumbList JSON-LD present with ${breadcrumbItemCount} item(s).`,
+      impact: 0,
+    });
+  } else if (hasRelUp) {
+    checks.push({
+      cat: "Schema",
+      name: "BreadcrumbList (JSON-LD)",
+      status: "warn",
+      detail: 'Page declares <link rel="up"> without a Schema.org BreadcrumbList in JSON-LD.',
+      impact: 4,
+    });
+    suggestions.push({
+      severity: "warn",
+      text: 'Add a Schema.org BreadcrumbList node to JSON-LD (or auto-populate from rel="up" in the CMS) for <jsonld-breadcrumblist> and search rich results.',
+    });
+  } else {
+    checks.push({
+      cat: "Schema",
+      name: "BreadcrumbList (JSON-LD)",
+      status: "info",
+      detail: "No BreadcrumbList JSON-LD found (optional for top-level standalone pages).",
+      impact: 0,
+    });
   }
 
   // ── 8. Images and Alt Attributes ───────────────────────────────────────────

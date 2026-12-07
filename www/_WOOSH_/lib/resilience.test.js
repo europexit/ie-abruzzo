@@ -23,8 +23,13 @@ import { generateRootServiceWorkerScript } from "./swGenerator.js";
 import {
   INDEX_FOLDER,
   PageMeshDB,
+  canonicalizeUrlKey,
+  extractSnippet,
   getCandidateIndexUrls,
   getIndexUrlForPage,
+  getNormalizedPageView,
+  highlightMatches,
+  searchIndex,
   syncSitemapIndexes,
 } from "./pageMesh.js";
 
@@ -501,3 +506,80 @@ test("pageMesh syncSitemapIndexes forces refresh and updates sync_state when ind
     globalThis.DOMParser = prevDOMParser;
   }
 });
+
+test("canonicalizeUrlKey, PageMeshDB canonical lookup, and getNormalizedPageView cache invalidation", async () => {
+  assert.equal(canonicalizeUrlKey("https://example.com/docs/guide/?q=1#intro"), "/docs/guide");
+  assert.equal(canonicalizeUrlKey("/docs/guide/"), "/docs/guide");
+  assert.equal(canonicalizeUrlKey("/"), "/");
+  assert.equal(canonicalizeUrlKey("https://example.com/"), "/");
+
+  const db = new PageMeshDB();
+  const page = {
+    url: "/docs/guide/",
+    title: "Installation Guide",
+    lastmod: "2026-01-01",
+    terms: {
+      install: { tf: 2, headings: ["h1"], positions: [0, 12] },
+    },
+  };
+  await db.savePagesAndRebuildInverted([page], { replaceAll: true });
+
+  const fetched = await db.getPage("https://example.com/docs/guide?ref=nav#top");
+  assert.equal(fetched?.title, "Installation Guide");
+
+  const view1 = getNormalizedPageView(page);
+  const view2 = getNormalizedPageView(page);
+  assert.equal(view1, view2);
+  assert.equal(view1.title, "installation guide");
+  assert.equal(view1.url, "/docs/guide/");
+
+  page.lastmod = "2026-01-02";
+  const view3 = getNormalizedPageView(page);
+  assert.notEqual(view3, view1);
+
+  page.title = "Updated Guide";
+  const view4 = getNormalizedPageView(page);
+  assert.notEqual(view4, view3);
+  assert.equal(view4.title, "updated guide");
+});
+
+test("searchIndex honors AbortSignal and preserves per-page lang for snippet and highlighting", async () => {
+  const db = new PageMeshDB();
+  const pagesMap = new Map();
+  const italianPage = {
+    url: "/it/storia.html",
+    title: "Architettura Contemporanea",
+    lang: "it-IT",
+    description: "Guida alle architetture moderne e storiche.",
+    sections: [
+      { heading: "Storia", text: "Guida alle architetture moderne e storiche." },
+    ],
+    terms: {
+      architettura: { tf: 2, headings: ["h1"], positions: [0, 5] },
+      contemporanea: { tf: 1, headings: ["h1"], positions: [1] },
+    },
+  };
+  await db.savePagesAndRebuildInverted([italianPage], { replaceAll: true });
+  pagesMap.set(italianPage.url, italianPage);
+
+  const controller = new AbortController();
+  controller.abort();
+  await assert.rejects(
+    () => searchIndex({ query: "architettura", db, pagesMap, lang: "en-US", signal: controller.signal }),
+    (err) => err?.name === "AbortError"
+  );
+
+  const { results, queryWords, queryTokens } = await searchIndex({
+    query: "architetture",
+    db,
+    pagesMap,
+    lang: "en-US",
+  });
+  assert.equal(results.length, 1);
+  assert.equal(results[0].lang, "it-IT");
+
+  const snippet = extractSnippet(italianPage, queryWords, queryTokens, "en-US");
+  const highlighted = highlightMatches(snippet.text, queryWords, queryTokens, results[0].lang);
+  assert.match(highlighted, /<mark class="pms-mark">architetture<\/mark>/i);
+});
+

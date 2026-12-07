@@ -7,14 +7,31 @@
     <meta name="description" content="API reference for all WOOSH CMS Web Components: attributes, properties, CSS custom properties, methods, and events.">
     <link rel="canonical" href="http://localhost:3000/_WOOSH_/site/docs/components.html">
     <link rel="up" href="/_WOOSH_/site/docs/index.html" title="Documentation">
-    <script type="application/ld+json">
+    <script type="application/ld+json" id="woosh-jsonld-graph">
 {
   "@context": "https://schema.org",
-  "@type": "TechArticle",
-  "headline": "Web Components Reference - WOOSH CMS",
-  "description": "API reference for all WOOSH CMS Web Components: attributes, properties, CSS custom properties, methods, and events.",
-  "datePublished": "2026-11-13",
-  "author": { "@type": "Organization", "name": "Woosh" }
+  "@graph": [
+    {
+      "@type": "TechArticle",
+      "@id": "/_WOOSH_/site/docs/components.html#webpage",
+      "url": "/_WOOSH_/site/docs/components.html",
+      "headline": "Web Components Reference - WOOSH CMS",
+      "description": "API reference for all WOOSH CMS Web Components: attributes, properties, CSS custom properties, methods, and events.",
+      "datePublished": "2026-11-13",
+      "author": { "@type": "Organization", "name": "Woosh" },
+      "mainEntityOfPage": "/_WOOSH_/site/docs/components.html",
+      "breadcrumb": { "@id": "/_WOOSH_/site/docs/components.html#breadcrumb" }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "/_WOOSH_/site/docs/components.html#breadcrumb",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Home", "item": "/" },
+        { "@type": "ListItem", "position": 2, "name": "Documentation", "item": "/_WOOSH_/site/docs/index.html" },
+        { "@type": "ListItem", "position": 3, "name": "Web Components Reference", "item": "/_WOOSH_/site/docs/components.html" }
+      ]
+    }
+  ]
 }
     </script>
     <link rel="icon" type="image/x-icon" href="/favicon.ico">
@@ -45,7 +62,7 @@
         <section class="hero-section"><auto-page-title></auto-page-title></section>
         <div class="content-layout">
             <article>
-                <p><auto-breadcrumbs root-label="Home"></auto-breadcrumbs></p>
+                <p><jsonld-breadcrumblist></jsonld-breadcrumblist></p>
                 <block-editor id="woosh-editable-content">
                     <div class="woosh-doc-nav">
                         <a href="/_WOOSH_/site/docs/index.html">Docs Hub</a>
@@ -74,7 +91,8 @@
                             <tbody>
                                 <tr><td><code>&lt;include-html&gt;</code></td><td><code>IncludeHtml.js</code></td><td>Layout</td><td>Fetches and injects external HTML fragments</td></tr>
                                 <tr><td><code>&lt;auto-page-title&gt;</code></td><td><code>PageTitle.js</code></td><td>Layout</td><td>Renders and syncs <code>&lt;h1&gt;</code> from <code>document.title</code></td></tr>
-                                <tr><td><code>&lt;auto-breadcrumbs&gt;</code></td><td><code>Breadcrumbs.js</code></td><td>Navigation</td><td>Generates breadcrumb links from URL path</td></tr>
+                                <tr><td><code>&lt;jsonld-breadcrumblist&gt;</code></td><td><code>JsonLdBreadcrumbs.js</code></td><td>Navigation</td><td>Renders breadcrumbs from Schema.org <code>BreadcrumbList</code> JSON-LD in <code>&lt;head&gt;</code></td></tr>
+                                <tr><td><code>&lt;auto-breadcrumbs&gt;</code></td><td><code>Breadcrumbs.js</code></td><td>Navigation</td><td><strong>Deprecated:</strong> Legacy URL-path breadcrumb generator (use <code>&lt;jsonld-breadcrumblist&gt;</code>)</td></tr>
                                 <tr><td><code>&lt;dynamic-indexer&gt;</code></td><td><code>Indexer.js</code></td><td>Navigation</td><td>Lists sibling pages in the same folder via <code>sitemap.xml</code></td></tr>
                                 <tr><td><code>&lt;peer-page-indexer&gt;</code></td><td><code>PeerPageIndexer.js</code></td><td>Navigation</td><td>Lists peer folders sharing the same <code>rel="up"</code></td></tr>
                                 <tr><td><code>&lt;site-menu&gt;</code></td><td><code>SiteMenu.js</code></td><td>Navigation</td><td>Shadow DOM responsive menu with active link detection</td></tr>
@@ -95,6 +113,7 @@
                                 <tr><td><code>&lt;flash-msg&gt;</code></td><td><code>FlashMsg.js</code></td><td>UI</td><td>Displays and consumes one-time <code>sessionStorage</code> messages</td></tr>
                                 <tr><td><code>&lt;double-clickable&gt;</code></td><td><code>DoubleTap.js</code></td><td>Interaction</td><td>Dispatches normalized <code>double-tap</code> pointer/touch events</td></tr>
                                 <tr><td><code>&lt;slide-show&gt;</code></td><td><code>SlideShow.js</code></td><td>Media</td><td>Figure-based carousel with swipe and 1:1 zoom</td></tr>
+                                <tr><td><code>&lt;i18n-provider&gt;</code></td><td><code>site/I18nProvider.js</code></td><td>i18n</td><td>Zero-dependency DOM &amp; <code>Intl</code> webpage translator</td></tr>
                                 <tr><td><code>&lt;page-mesh-search&gt;</code></td><td><code>PageMeshSearch.js</code></td><td>Search</td><td>Zero-dependency offline-first sitemap-driven local search engine</td></tr>
                                 <tr><td><code>MetaFallbacks</code></td><td><code>MetaFallbacks.js</code></td><td>SEO</td><td>Side-effect module populating empty OG/Twitter/JSON-LD tags</td></tr>
                             </tbody>
@@ -131,12 +150,12 @@
                                         <td>Safe to skip if you never click those toolbar buttons or embed those tags.</td>
                                     </tr>
                                     <tr>
-                                        <td><code>IncludeHtml.js</code>, <code>PageTitle.js</code>, <code>Breadcrumbs.js</code>, <code>ThemeSwitcher.js</code>, <code>MetaFallbacks.js</code></td>
+                                        <td><code>IncludeHtml.js</code>, <code>PageTitle.js</code>, <code>JsonLdBreadcrumbs.js</code>, <code>ThemeSwitcher.js</code>, <code>MetaFallbacks.js</code></td>
                                         <td>Page layout &amp; metadata shell</td>
                                         <td>Skip any tag you do not place in your HTML templates (or after exporting static HTML with <code>Orig</code> unchecked).</td>
                                     </tr>
                                     <tr>
-                                        <td><code>PageMeshSearch.js</code>, <code>Indexer.js</code>, <code>PeerPageIndexer.js</code>, <code>SiteMenu.js</code>, <code>site/SeoAuditor.js</code>, <code>woosh/SeoAuditorAdapter.js</code>, <code>SocialShareButtons.js</code>, <code>PayPalButton.js</code>, <code>StripeButton.js</code>, <code>CopyableField.js</code>, <code>FlashMsg.js</code>, <code>DoubleTap.js</code>, <code>SlideShow.js</code></td>
+                                        <td><code>PageMeshSearch.js</code>, <code>Indexer.js</code>, <code>PeerPageIndexer.js</code>, <code>SiteMenu.js</code>, <code>site/I18nProvider.js</code>, <code>site/SeoAuditor.js</code>, <code>woosh/SeoAuditorAdapter.js</code>, <code>SocialShareButtons.js</code>, <code>PayPalButton.js</code>, <code>StripeButton.js</code>, <code>CopyableField.js</code>, <code>FlashMsg.js</code>, <code>DoubleTap.js</code>, <code>SlideShow.js</code></td>
                                         <td>Self-contained feature tags</td>
                                         <td>Always safe to skip if the corresponding HTML tag is unused on your site.</td>
                                     </tr>
@@ -146,7 +165,7 @@
                         <pre><code>// Example: minimal /_WOOSH_/plugins/register.js for a docs site
 import "./woosh/IncludeHtml.js";
 import "./site/PageTitle.js";
-import "./site/Breadcrumbs.js";
+import "./site/JsonLdBreadcrumbs.js";
 import "./site/ThemeSwitcher.js";
 import "./site/SvgIcon.js";
 import "./woosh/PageMeshSearch.js";
@@ -173,9 +192,20 @@ import "./woosh/PageMeshSearch.js";
                         <pre><code>&lt;auto-page-title&gt;&lt;/auto-page-title&gt;</code></pre>
                     </div>
 
+                    <div class="component-entry" id="comp-jsonld-breadcrumblist">
+                        <h3><code>&lt;jsonld-breadcrumblist&gt;</code> &mdash; <code>JsonLdBreadcrumbs.js</code></h3>
+                        <p>Reads Schema.org <code>BreadcrumbList</code> structured data from <code>&lt;script type="application/ld+json"&gt;</code> in <code>&lt;head&gt;</code> (including unified <code>#woosh-jsonld-graph</code> <code>@graph</code> nodes and standalone <code>BreadcrumbList</code> blocks) and renders an accessible <code>&lt;nav aria-label="Breadcrumb"&gt;&lt;ol&gt;</code> trail. Automatically re-renders when <code>&lt;head&gt;</code> JSON-LD changes via <code>MutationObserver</code> or <code>woosh:meta-updated</code> without runtime network fetches. The WOOSH Meta Editor, Head Editor, New Page Creator, and Block Editor social mode auto-populate <code>BreadcrumbList</code> from <code>&lt;link rel="up"&gt;</code> (copying same-origin parent trails or using cross-site <code>rel="up"</code> <code>title</code> attributes).</p>
+                        <ul>
+                            <li><strong>Attributes:</strong> <code>separator</code> (default <code>"&rsaquo;"</code>).</li>
+                            <li><strong>CSS Properties:</strong> <code>--breadcrumb-gap</code>, <code>--breadcrumb-color</code>, <code>--breadcrumb-current-color</code>, <code>--breadcrumb-separator-color</code>, <code>--breadcrumb-font-size</code>.</li>
+                        </ul>
+                        <pre><code>&lt;jsonld-breadcrumblist&gt;&lt;/jsonld-breadcrumblist&gt;
+&lt;jsonld-breadcrumblist separator="/"&gt;&lt;/jsonld-breadcrumblist&gt;</code></pre>
+                    </div>
+
                     <div class="component-entry" id="comp-auto-breadcrumbs">
-                        <h3><code>&lt;auto-breadcrumbs&gt;</code> &mdash; <code>Breadcrumbs.js</code></h3>
-                        <p>Builds an accessible <code>&lt;nav aria-label="Breadcrumb"&gt;</code> from <code>window.location.pathname</code> and humanizes path slugs.</p>
+                        <h3><code>&lt;auto-breadcrumbs&gt;</code> &mdash; <code>Breadcrumbs.js</code> <em>(Deprecated)</em></h3>
+                        <p><strong>Deprecated:</strong> Use <a href="#comp-jsonld-breadcrumblist"><code>&lt;jsonld-breadcrumblist&gt;</code></a> with Schema.org <code>BreadcrumbList</code> JSON-LD in <code>&lt;head&gt;</code> instead. Kept registered for backwards compatibility with legacy pages. Builds an accessible <code>&lt;nav aria-label="Breadcrumb"&gt;</code> from <code>window.location.pathname</code> and humanizes path slugs.</p>
                         <ul>
                             <li><strong>Attributes:</strong> <code>root-label</code> (default <code>"Home"</code>), <code>root-href</code> (default <code>"/"</code>), <code>separator</code> (default <code>"&rsaquo;"</code>), <code>current</code> (optional last-crumb override).</li>
                             <li><strong>CSS Properties:</strong> <code>--breadcrumb-gap</code>, <code>--breadcrumb-color</code>, <code>--breadcrumb-current-color</code>, <code>--breadcrumb-separator-color</code>, <code>--breadcrumb-font-size</code>.</li>
@@ -397,10 +427,33 @@ import "./woosh/PageMeshSearch.js";
 &lt;/slide-show&gt;</code></pre>
                     </div>
 
+                    <div class="component-entry" id="comp-i18n-provider">
+                        <h3><code>&lt;i18n-provider&gt;</code> &mdash; <code>plugins/site/I18nProvider.js</code></h3>
+                        <p>Standard, zero-dependency Web Component (integrated from <code>IntlWebComponent</code>) compliant with W3C Custom Elements and native <code>Intl</code> APIs. Translates Light DOM elements and attributes declaratively via <code>data-i18n*</code> markers, observes dynamic DOM updates with a <code>MutationObserver</code>, supports CLDR plural rules and formatted interpolation tokens, synchronizes <code>&lt;html lang&gt;</code> / <code>dir</code> (LTR &amp; RTL), and exposes <code>I18nEngine</code>, <code>i18n</code>, and <code>t()</code>.</p>
+                        <ul>
+                            <li><strong>Attributes:</strong> <code>locale</code> (active BCP-47 code), <code>fallback-locale</code> (default <code>"en"</code>), <code>auto-detect</code> (reads <code>navigator.language</code>), <code>target</code> (CSS selector, default <code>document.body</code>), <code>controls</code> (renders built-in Shadow DOM language switcher), <code>storage-key</code> (<code>localStorage</code> key, default <code>"i18n_active_locale"</code>).</li>
+                            <li><strong>DOM Translation Attributes:</strong> <code>data-i18n</code>, <code>data-i18n-html</code>, <code>data-i18n-params</code>, <code>data-i18n-param-*</code>, <code>data-i18n-attr="attr:key,..."</code>, plus shorthands <code>data-i18n-placeholder</code>, <code>data-i18n-title</code>, <code>data-i18n-aria-label</code>, <code>data-i18n-alt</code>, and <code>data-i18n-value</code>.</li>
+                            <li><strong>Formatting Tokens:</strong> <code>{count}</code> pluralization (<code>key_one</code> / <code>key_other</code> / nested), <code>{val:number}</code>, <code>{price:currency:EUR}</code>, <code>{pct:percent}</code>, <code>{d:date:short}</code>, <code>{t:time}</code>, <code>{dt:datetime}</code>, <code>{n:relative:day}</code>, and <code>{items:list}</code>.</li>
+                            <li><strong>Exports &amp; Methods:</strong> <code>I18nProvider</code>, <code>I18nEngine</code>, <code>i18n</code>, <code>t(key, params, opts)</code>, <code>isRtlLocale</code>, <code>intlCache</code>; element methods <code>t()</code>, <code>setLocale()</code>, <code>getLocale()</code>, <code>addTranslations()</code>, <code>getTranslations()</code>, <code>getAvailableLocales()</code>, <code>formatNumber()</code>, <code>formatDate()</code>, <code>formatRelativeTime()</code>, <code>formatList()</code>.</li>
+                            <li><strong>CSS Properties &amp; Events:</strong> <code>--i18n-font-family</code>, <code>--i18n-bg</code>, <code>--i18n-border</code>, <code>--i18n-text-color</code>, <code>--i18n-icon-color</code>, <code>--i18n-badge-bg</code>, <code>--i18n-badge-text</code>, <code>--i18n-shadow</code>; fires <code>i18n:localechange</code> (on element &amp; <code>window</code>, with <code>detail: { locale, dir, isRtl }</code>).</li>
+                        </ul>
+                        <pre><code>&lt;i18n-provider auto-detect controls fallback-locale="en"&gt;
+  &lt;script type="application/json" data-locale="en"&gt;
+    { "hero": { "title": "Welcome" }, "items_one": "{count} item", "items_other": "{count} items" }
+  &lt;/script&gt;
+  &lt;script type="application/json" data-locale="it"&gt;
+    { "hero": { "title": "Benvenuto" }, "items_one": "{count} elemento", "items_other": "{count} elementi" }
+  &lt;/script&gt;
+&lt;/i18n-provider&gt;
+
+&lt;h2 data-i18n="hero.title"&gt;Welcome&lt;/h2&gt;
+&lt;p data-i18n="items" data-i18n-param-count="3"&gt;3 items&lt;/p&gt;</code></pre>
+                    </div>
+
                     <div class="component-entry" id="comp-page-mesh-search">
                         <h3><code>&lt;page-mesh-search&gt;</code> &mdash; <code>plugins/woosh/PageMeshSearch.js</code> + <code>/_WOOSH_/lib/pageMesh.js</code></h3>
                         <p>
-                            Zero-dependency, offline-first client-side search Web Component refactored into Woosh&rsquo;s modular ES architecture. Pure indexing, tokenization, 6-language stemming (<code>en</code>, <code>es</code>, <code>fr</code>, <code>de</code>, <code>it</code>, <code>pt</code>), IndexedDB persistence (<code>PageMeshSearchDB</code> with automatic in-memory fallback), sitemap sync, and query ranking live as exportable functions in <code>/_WOOSH_/lib/pageMesh.js</code>, wrapped by <code>&lt;page-mesh-search&gt;</code> in <code>/_WOOSH_/plugins/woosh/PageMeshSearch.js</code>.
+                            Zero-dependency, offline-first client-side search Web Component refactored into Woosh&rsquo;s modular ES architecture. Pure indexing, tokenization, 6-language stemming (<code>en</code>, <code>es</code>, <code>fr</code>, <code>de</code>, <code>it</code>, <code>pt</code>), IndexedDB persistence (<code>PageMeshSearchDB</code> with canonical URL lookup and automatic in-memory fallback), sitemap sync, <code>WeakMap</code> pre-normalized caching, and <code>AbortSignal</code>-cancellable query ranking live as exportable functions in <code>/_WOOSH_/lib/pageMesh.js</code>, wrapped by <code>&lt;page-mesh-search&gt;</code> in <code>/_WOOSH_/plugins/woosh/PageMeshSearch.js</code>.
                         </p>
 
                         <h4>Woosh Infrastructure &amp; Header Integration</h4>
@@ -459,7 +512,7 @@ import "./woosh/PageMeshSearch.js";
                         <ul>
                             <li><strong>Element Methods:</strong> <code>reindex(force = false, customXml = null)</code>, <code>syncWithSitemap(force = false, customXml = null)</code>, <code>executeSearch(query)</code>, <code>reindexCurrentPage(options = {})</code>, <code>saveCurrentPageIndex(options = {})</code>, <code>downloadCurrentPageIndex(options = {})</code>, <code>clearCache()</code>, <code>checkAdminStatus()</code>, <code>showWarning(message)</code>.</li>
                             <li><strong>Custom Events:</strong> <code>pms:synced</code> (<code>detail: { total, updated, skipped, failed, timestamp }</code>), <code>pms:select</code> (cancelable; <code>detail: result</code>), <code>pms:index-generated</code> (<code>detail: pageIndexJson</code>), <code>pms:unsupported</code> (<code>detail: { supported, features, warnings }</code>).</li>
-                            <li><strong>Exported Library API (<code>/_WOOSH_/lib/pageMesh.js</code>):</strong> Exports <code>INDEX_FOLDER</code>, <code>PageMeshDB</code>, <code>tokenize</code>, <code>stemWesternEuropean</code>, <code>porterStemmerEn</code>, <code>normalizeText</code>, <code>buildCurrentPageIndex</code>, <code>buildPageIndex</code>, <code>savePageIndexFile</code>, <code>getIndexUrlForPage</code>, <code>getCandidateIndexUrls</code>, <code>parseSitemapEntries</code>, <code>syncSitemapIndexes</code>, <code>searchIndex</code>, <code>extractSnippet</code>, <code>highlightMatches</code>, and <code>checkBrowserSupport</code>.</li>
+                            <li><strong>Exported Library API (<code>/_WOOSH_/lib/pageMesh.js</code>):</strong> Exports <code>INDEX_FOLDER</code>, <code>PageMeshDB</code>, <code>canonicalizeUrlKey</code>, <code>tokenize</code>, <code>stemWesternEuropean</code>, <code>porterStemmerEn</code>, <code>normalizeText</code>, <code>getNormalizedPageView</code>, <code>buildCurrentPageIndex</code>, <code>buildPageIndex</code>, <code>savePageIndexFile</code>, <code>getIndexUrlForPage</code>, <code>getCandidateIndexUrls</code>, <code>parseSitemapEntries</code>, <code>syncSitemapIndexes</code>, <code>searchIndex</code> (supports optional <code>signal: AbortSignal</code> and returns per-result <code>lang</code>), <code>extractSnippet</code>, <code>highlightMatches</code>, and <code>checkBrowserSupport</code>.</li>
                         </ul>
 
                         <h4>Background Pre-Indexing After Page Load</h4>

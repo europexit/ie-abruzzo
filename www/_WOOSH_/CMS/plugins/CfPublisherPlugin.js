@@ -55,6 +55,7 @@ import {
   onWooshEvent,
   registerWooshPlugin,
 } from "../../lib/engine.js";
+import { cmt, onCmsLocaleChange, applyCmsTranslationsToRoot } from "../lib/cmsI18n.js";
 
 /**
  * Unified Publish Modal & Cloudflare Worker Publisher Web Component.
@@ -118,14 +119,14 @@ export class CfPublisherPlugin extends HTMLElement {
       <div id="woosh-cfworker-overlay" hidden>
         <div id="woosh-cfworker-modal">
           <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem;">
-            <h2 style="margin: 0;"><svg-icon src="/_WOOSH_/ionicons/svg/cloud-upload.svg" class="icon"></svg-icon> Publish &amp; Sync Site</h2>
-            <button type="button" class="woosh-btn woosh-overlay-cancel" id="woosh-cfw-close-btn" title="Close" aria-label="Close" style="min-height: 36px; min-width: 36px; padding: 4px 10px; font-size: 14px; border-radius: 8px;">✕</button>
+            <h2 style="margin: 0;"><svg-icon src="/_WOOSH_/ionicons/svg/cloud-upload.svg" class="icon"></svg-icon> <span data-cms-i18n="publish.title">Publish &amp; Sync Site</span></h2>
+            <button type="button" class="woosh-btn woosh-overlay-cancel" id="woosh-cfw-close-btn" data-cms-i18n-title="common.close" data-cms-i18n-aria-label="common.close" title="Close" aria-label="Close" style="min-height: 36px; min-width: 36px; padding: 4px 10px; font-size: 14px; border-radius: 8px;">✕</button>
           </div>
           <div style="max-height: 68vh; overflow-y: auto; padding-right: 6px;">
             <div id="woosh-cfw-draft-banner" class="woosh-cfw-draft-banner" hidden>
-              <span>📝 <strong>Draft Page:</strong> Promote this draft to published (updates parent index &amp; sitemaps) before pushing live.</span>
+              <span data-cms-i18n-html="publish.draftBannerHtml">📝 <strong>Draft Page:</strong> Promote this draft to published (updates parent index &amp; sitemaps) before pushing live.</span>
               <button type="button" class="woosh-btn woosh-publish-btn" id="woosh-cfw-promote-draft-btn" style="min-height: 34px; padding: 5px 12px; font-size: 0.82rem;">
-                <svg-icon src="/_WOOSH_/ionicons/svg/rocket.svg" class="icon"></svg-icon> Promote Draft &amp; Persist Dependents
+                <svg-icon src="/_WOOSH_/ionicons/svg/rocket.svg" class="icon"></svg-icon> <span data-cms-i18n="publish.promoteBtn">Promote Draft &amp; Persist Dependents</span>
               </button>
             </div>
 
@@ -134,39 +135,39 @@ export class CfPublisherPlugin extends HTMLElement {
             <!-- Pre-Publish Batch Checklist -->
             <div class="woosh-form-group" id="woosh-cfw-pending-section">
               <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 8px;">
-                <label style="margin: 0;">Pending Edits Since Last Publication (<span id="woosh-cfw-pending-count">0</span>)</label>
+                <label style="margin: 0;"><span data-cms-i18n="publish.pendingHeading">Pending Edits Since Last Publication</span> (<span id="woosh-cfw-pending-count">0</span>)</label>
                 <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-                  <button type="button" class="woosh-btn" id="woosh-cfw-select-all" style="min-height: 28px; padding: 3px 9px; font-size: 0.76rem;">Select All</button>
-                  <button type="button" class="woosh-btn" id="woosh-cfw-select-none" style="min-height: 28px; padding: 3px 9px; font-size: 0.76rem;">Select None</button>
-                  <button type="button" class="woosh-btn" id="woosh-cfw-stage-current" style="min-height: 28px; padding: 3px 9px; font-size: 0.76rem;">Stage Current Page</button>
-                  <button type="button" class="woosh-btn woosh-delete-btn" id="woosh-cfw-clear-pending" style="min-height: 28px; padding: 3px 9px; font-size: 0.76rem;">Clear List</button>
+                  <button type="button" class="woosh-btn" id="woosh-cfw-select-all" data-cms-i18n="publish.selectAll" style="min-height: 28px; padding: 3px 9px; font-size: 0.76rem;">Select All</button>
+                  <button type="button" class="woosh-btn" id="woosh-cfw-select-none" data-cms-i18n="publish.selectNone" style="min-height: 28px; padding: 3px 9px; font-size: 0.76rem;">Select None</button>
+                  <button type="button" class="woosh-btn" id="woosh-cfw-stage-current" data-cms-i18n="publish.stageCurrent" style="min-height: 28px; padding: 3px 9px; font-size: 0.76rem;">Stage Current Page</button>
+                  <button type="button" class="woosh-btn woosh-delete-btn" id="woosh-cfw-clear-pending" data-cms-i18n="publish.clearList" style="min-height: 28px; padding: 3px 9px; font-size: 0.76rem;">Clear List</button>
                 </div>
               </div>
               <div id="woosh-cfw-pending-list" class="woosh-cfw-checklist"></div>
 
-              <div id="woosh-pub-no-targets-notice" hidden style="font-size: 0.82rem; padding: 9px 11px; border: 1px dashed var(--border); border-radius: 8px; margin-bottom: 10px; background: var(--background-main); color: var(--text-alt);">
+              <div id="woosh-pub-no-targets-notice" hidden data-cms-i18n="publish.noTargetsNotice" style="font-size: 0.82rem; padding: 9px 11px; border: 1px dashed var(--border); border-radius: 8px; margin-bottom: 10px; background: var(--background-main); color: var(--text-alt);">
                 No remote publish targets are currently enabled. Enable CF Worker or Git Repo from Configuration below to publish pending edits remotely.
               </div>
 
               <div id="woosh-pub-targets-row" style="display: flex; gap: 14px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--background-main);">
                 <label class="woosh-checkbox-label" id="woosh-pub-target-cf-wrap" style="font-size: 0.82rem;">
                   <input type="checkbox" id="woosh-pub-target-cf">
-                  <span>CF Worker</span>
+                  <span data-cms-i18n="publish.targetCf">CF Worker</span>
                 </label>
                 <label class="woosh-checkbox-label" id="woosh-pub-target-git-wrap" style="font-size: 0.82rem;">
                   <input type="checkbox" id="woosh-pub-target-git">
-                  <span>Git Repo (1 atomic commit)</span>
+                  <span data-cms-i18n="publish.targetGit">Git Repo (1 atomic commit)</span>
                 </label>
               </div>
 
               <div id="woosh-pub-git-msg-wrap" class="woosh-form-group" style="display: none; margin-bottom: 10px;">
-                <label for="woosh-pub-git-message" style="font-size: 0.8rem;">Git Commit Message (optional)</label>
-                <input type="text" id="woosh-pub-git-message" placeholder="WOOSH CMS batch publish" />
+                <label for="woosh-pub-git-message" data-cms-i18n="publish.gitMsgLabel" style="font-size: 0.8rem;">Git Commit Message (optional)</label>
+                <input type="text" id="woosh-pub-git-message" data-cms-i18n-placeholder="publish.gitMsgPlaceholder" placeholder="WOOSH CMS batch publish" />
               </div>
 
               <div id="woosh-cfw-publish-selected-wrap" style="display: flex; justify-content: flex-end;">
                 <button type="button" class="woosh-btn woosh-publish-btn" id="woosh-cfw-publish-selected">
-                  <svg-icon src="/_WOOSH_/ionicons/svg/rocket.svg" class="icon"></svg-icon> Publish Selected
+                  <svg-icon src="/_WOOSH_/ionicons/svg/rocket.svg" class="icon"></svg-icon> <span id="woosh-cfw-publish-selected-label" data-cms-i18n="publish.publishSelectedDefault">Publish Selected</span>
                 </button>
               </div>
             </div>
@@ -174,24 +175,24 @@ export class CfPublisherPlugin extends HTMLElement {
             <div id="woosh-cfw-result" style="display: none; font-size: 0.85rem; padding: 10px 12px; border: 1px solid var(--success); border-radius: 8px; margin-bottom: 14px; background: rgba(4, 120, 87, 0.08);"></div>
 
             <details class="woosh-meta-section" id="woosh-cfw-override-details" style="margin-bottom: 12px;">
-              <summary>Single File Override &amp; Asset Upload (CF Worker)</summary>
+              <summary data-cms-i18n="publish.overrideSummary">Single File Override &amp; Asset Upload (CF Worker)</summary>
               <div class="woosh-meta-section-body">
                 <div class="woosh-form-group">
-                  <label for="woosh-cfw-page-path">Current Page Target Path</label>
+                  <label for="woosh-cfw-page-path" data-cms-i18n="publish.currentPagePathLabel">Current Page Target Path</label>
                   <div style="display: flex; gap: 8px; flex-wrap: wrap;">
                     <input type="text" id="woosh-cfw-page-path" style="flex: 1 1 220px;" placeholder="index.html">
                     <button type="button" class="woosh-btn woosh-save-btn" id="woosh-cfw-publish-page">
-                      <svg-icon src="/_WOOSH_/ionicons/svg/rocket.svg" class="icon"></svg-icon> Publish Current Page Only
+                      <svg-icon src="/_WOOSH_/ionicons/svg/rocket.svg" class="icon"></svg-icon> <span data-cms-i18n="publish.publishSingleBtn">Publish Current Page Only</span>
                     </button>
                   </div>
                 </div>
 
                 <div class="woosh-form-group" style="margin-bottom: 0;">
-                  <label for="woosh-cfw-asset-file">Upload Static or Big Asset (Auto-routed by Size)</label>
+                  <label for="woosh-cfw-asset-file" data-cms-i18n="publish.uploadAssetLabel">Upload Static or Big Asset (Auto-routed by Size)</label>
                   <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
                     <input type="text" id="woosh-cfw-asset-path" style="flex: 1 1 180px;" placeholder="assets/hero.png">
                     <input type="file" id="woosh-cfw-asset-file" style="flex: 1 1 180px; font-size: 0.85rem;">
-                    <button type="button" class="woosh-btn" id="woosh-cfw-upload-asset" style="min-height: 38px; padding: 6px 12px;">Upload Asset</button>
+                    <button type="button" class="woosh-btn" id="woosh-cfw-upload-asset" data-cms-i18n="publish.uploadAssetBtn" style="min-height: 38px; padding: 6px 12px;">Upload Asset</button>
                   </div>
                 </div>
               </div>
@@ -199,16 +200,16 @@ export class CfPublisherPlugin extends HTMLElement {
 
             <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;">
               <button type="button" class="woosh-btn" id="woosh-cfw-load-versions" style="min-height: 36px; padding: 6px 12px; font-size: 0.85rem;">
-                <svg-icon src="/_WOOSH_/ionicons/svg/time.svg" class="icon"></svg-icon> List Backups
+                <svg-icon src="/_WOOSH_/ionicons/svg/time.svg" class="icon"></svg-icon> <span data-cms-i18n="publish.listBackups">List Backups</span>
               </button>
               <button type="button" class="woosh-btn" id="woosh-cfw-export-urls" style="min-height: 36px; padding: 6px 12px; font-size: 0.85rem;">
-                <svg-icon src="/_WOOSH_/ionicons/svg/download.svg" class="icon"></svg-icon> Export wget -i URLs
+                <svg-icon src="/_WOOSH_/ionicons/svg/download.svg" class="icon"></svg-icon> <span data-cms-i18n="publish.exportUrls">Export wget -i URLs</span>
               </button>
               <a href="/_WOOSH_/CMS/cf-worker.html" class="woosh-btn" style="text-decoration: none; min-height: 36px; padding: 6px 12px; font-size: 0.85rem;">
-                <svg-icon src="/_WOOSH_/ionicons/svg/settings.svg" class="icon"></svg-icon> Keys &amp; CF Prefs
+                <svg-icon src="/_WOOSH_/ionicons/svg/settings.svg" class="icon"></svg-icon> <span data-cms-i18n="publish.keysCfPrefs">Keys &amp; CF Prefs</span>
               </a>
               <a href="/_WOOSH_/CMS/git-worker.html" class="woosh-btn" style="text-decoration: none; min-height: 36px; padding: 6px 12px; font-size: 0.85rem;">
-                <svg-icon src="/_WOOSH_/ionicons/svg/git-branch.svg" class="icon"></svg-icon> Git Repo Prefs
+                <svg-icon src="/_WOOSH_/ionicons/svg/git-branch.svg" class="icon"></svg-icon> <span data-cms-i18n="publish.gitRepoPrefs">Git Repo Prefs</span>
               </a>
             </div>
 
@@ -220,15 +221,16 @@ export class CfPublisherPlugin extends HTMLElement {
       <!-- CLEAR PENDING CONFIRMATION MODAL -->
       <div id="woosh-clear-pending-overlay" hidden style="position:fixed;inset:0;background:rgba(11,20,16,0.72);display:none;align-items:center;justify-content:center;z-index:10060;padding:16px;">
         <div style="background:var(--background-alt,#fff);color:var(--text-main,#23382b);border:1px solid var(--border,#cde2d3);border-radius:14px;padding:20px;width:min(420px,92vw);box-shadow:var(--shadow);">
-          <h3 style="margin:0 0 10px 0;font-size:1.05rem;">Clear Pending Checklist?</h3>
-          <p style="margin:0 0 16px 0;font-size:0.88rem;line-height:1.45;">Clear all tracked pending edits from the publication checklist?</p>
+          <h3 style="margin:0 0 10px 0;font-size:1.05rem;" data-cms-i18n="publish.clearConfirmTitle">Clear Pending Checklist?</h3>
+          <p style="margin:0 0 16px 0;font-size:0.88rem;line-height:1.45;" data-cms-i18n="publish.clearConfirmDesc">Clear all tracked pending edits from the publication checklist?</p>
           <div style="display:flex;gap:10px;justify-content:flex-end;">
-            <button type="button" class="woosh-btn" id="woosh-clear-cancel">Cancel</button>
-            <button type="button" class="woosh-btn woosh-delete-btn" id="woosh-clear-confirm">Clear List</button>
+            <button type="button" class="woosh-btn" id="woosh-clear-cancel" data-cms-i18n="common.cancel">Cancel</button>
+            <button type="button" class="woosh-btn woosh-delete-btn" id="woosh-clear-confirm" data-cms-i18n="publish.clearList">Clear List</button>
           </div>
         </div>
       </div>
     `;
+    applyCmsTranslationsToRoot(this.shadowRoot);
   }
 
   _bindEvents() {
@@ -274,7 +276,9 @@ export class CfPublisherPlugin extends HTMLElement {
 
         if (cfEnabled) {
           const line1 = document.createElement("div");
-          line1.textContent = `CF Worker: ${prefs.endpoint || "(enabled — endpoint missing)"}`;
+          line1.textContent = prefs.endpoint
+            ? cmt("publish.summaryCfUrl", { endpoint: prefs.endpoint })
+            : cmt("publish.summaryCfMissing");
           summaryEl.appendChild(line1);
         }
 
@@ -287,21 +291,23 @@ export class CfPublisherPlugin extends HTMLElement {
         if (anyRemoteEnabled) {
           const line3 = document.createElement("div");
           if (!kpInfo) {
-            line3.textContent = "Shared Auth Key: Missing — generate a keypair in Keys & CF Prefs";
+            line3.textContent = cmt("publish.summaryKeyMissing");
           } else if (kpInfo.encrypted && !kpInfo.unlocked) {
-            line3.textContent = `Shared Auth Key ID: ${kpInfo.keyId} (Encrypted & locked — unlock prompt on publish)`;
+            line3.textContent = cmt("publish.summaryKeyLocked", { keyId: kpInfo.keyId });
           } else {
-            line3.textContent = `Shared Auth Key ID: ${kpInfo.keyId} (ECDSA P-256 ready)`;
+            line3.textContent = cmt("publish.summaryKeyReady", { keyId: kpInfo.keyId });
           }
           summaryEl.appendChild(line3);
         } else {
           const emptyLine = document.createElement("div");
-          emptyLine.textContent = "Remote Publish Targets: None enabled (CF Worker and Git Repo are disabled).";
+          emptyLine.textContent = cmt("publish.summaryNoRemote");
           summaryEl.appendChild(emptyLine);
         }
 
         const line4 = document.createElement("div");
-        line4.textContent = `Local Persist Targets: ${activeTargets.length ? activeTargets.join(", ") : "None enabled"}`;
+        line4.textContent = cmt("publish.summaryLocalTargets", {
+          targets: activeTargets.length ? activeTargets.join(", ") : cmt("publish.summaryNone"),
+        });
         summaryEl.appendChild(line4);
       }
 
@@ -343,6 +349,7 @@ export class CfPublisherPlugin extends HTMLElement {
 
     const updatePublishSelectedLabel = () => {
       const btn = id("woosh-cfw-publish-selected");
+      const btnLabel = id("woosh-cfw-publish-selected-label");
       const listEl = id("woosh-cfw-pending-list");
       const cfCb = id("woosh-pub-target-cf");
       const gitCb = id("woosh-pub-target-git");
@@ -356,12 +363,13 @@ export class CfPublisherPlugin extends HTMLElement {
         msgWrap.style.display = useGit ? "block" : "none";
       }
       btn.disabled = checkedCount === 0 || (!useCf && !useGit);
+      const labelTarget = btnLabel || btn;
       if (useCf && useGit) {
-        btn.textContent = `Publish Selected (${checkedCount}) to CF & Git`;
+        labelTarget.textContent = cmt("publish.publishSelectedCfGit", { count: checkedCount });
       } else if (useGit) {
-        btn.textContent = `Commit Selected (${checkedCount}) to Git Repo`;
+        labelTarget.textContent = cmt("publish.commitSelectedGit", { count: checkedCount });
       } else {
-        btn.textContent = `Publish Selected (${checkedCount}) to CF Worker`;
+        labelTarget.textContent = cmt("publish.publishSelectedCf", { count: checkedCount });
       }
     };
 
@@ -380,8 +388,7 @@ export class CfPublisherPlugin extends HTMLElement {
       if (pending.length === 0) {
         const empty = document.createElement("div");
         empty.style.cssText = "padding:12px;text-align:center;opacity:0.75;font-size:0.82rem;";
-        empty.textContent =
-          "No pending edits recorded yet. Click Persist to record edited pages & dependent artifacts, or click Stage Current Page.";
+        empty.textContent = cmt("publish.emptyPending");
         listEl.appendChild(empty);
         updatePublishSelectedLabel();
         return;
@@ -422,7 +429,7 @@ export class CfPublisherPlugin extends HTMLElement {
         const discardBtn = document.createElement("button");
         discardBtn.type = "button";
         discardBtn.className = "woosh-btn";
-        discardBtn.title = `Remove ${item.path} from pending list`;
+        discardBtn.title = cmt("publish.removeFromPendingTitle", { path: item.path });
         discardBtn.style.cssText = "min-height:24px;min-width:24px;padding:2px 6px;font-size:0.72rem;";
         discardBtn.textContent = "✕";
         discardBtn.addEventListener("click", async () => {
@@ -516,9 +523,9 @@ export class CfPublisherPlugin extends HTMLElement {
         recordPendingChange({ path: targetPath, kind: "page", content: html, targets: ["staged"] });
         renderPendingChecklist();
         emitWooshEvent(WOOSH_EVENTS.PENDING_UPDATED, {});
-        showResult(`Staged "${targetPath}" in pending checklist.`);
+        showResult(cmt("publish.stagedOk", { path: targetPath }));
       } catch (err) {
-        showResult("Stage failed: " + err.message, true);
+        showResult(cmt("publish.stageFailed", { error: err.message }), true);
       }
     });
 
@@ -540,7 +547,7 @@ export class CfPublisherPlugin extends HTMLElement {
       await clearPendingChanges();
       renderPendingChecklist();
       emitWooshEvent(WOOSH_EVENTS.PENDING_UPDATED, {});
-      showResult("Pending checklist cleared.");
+      showResult(cmt("publish.cleared"));
     });
 
     // ── Publish Selected Batch (CF Worker + Pluggable Batch Targets via DOM events) ──
@@ -550,14 +557,14 @@ export class CfPublisherPlugin extends HTMLElement {
       ).map((cb) => cb.dataset.path);
 
       if (checkedPaths.length === 0) {
-        showResult("Select at least one pending file to publish.", true);
+        showResult(cmt("publish.errSelectFile"), true);
         return;
       }
 
       const useCf = Boolean(id("woosh-pub-target-cf")?.checked);
       const useGit = Boolean(id("woosh-pub-target-git")?.checked);
       if (!useCf && !useGit) {
-        showResult("Select at least one publish target (CF Worker or Git Repo).", true);
+        showResult(cmt("publish.errSelectTarget"), true);
         return;
       }
 
@@ -578,20 +585,21 @@ export class CfPublisherPlugin extends HTMLElement {
         .sort((a, b) => (orderRank[a.kind] || 2) - (orderRank[b.kind] || 2));
 
       const btn = id("woosh-cfw-publish-selected");
+      const btnLabel = id("woosh-cfw-publish-selected-label");
       if (btn) {
         btn.disabled = true;
-        btn.textContent = `Publishing ${queue.length} file(s)...`;
+        (btnLabel || btn).textContent = cmt("publish.publishingFiles", { count: queue.length });
       }
 
       try {
         let activeKeypair;
         try {
           activeKeypair = await ensureUnlockedKeypair({
-            promptTitle: "Unlock Publisher Keypair to Publish",
+            promptTitle: cmt("publish.unlockToPublish"),
           });
         } catch (err) {
           if (err.code !== "KEYPAIR_UNLOCK_CANCELED") {
-            showResult("Unlock failed: " + err.message, true);
+            showResult(cmt("publish.unlockFailed", { error: err.message }), true);
           }
           return;
         }
@@ -608,9 +616,9 @@ export class CfPublisherPlugin extends HTMLElement {
         }
 
         if (filePayloads.length === 0) {
-          showResult(`Publish aborted: ${failed.join("; ")}`, true);
+          showResult(cmt("publish.abortLoad", { errors: failed.join("; ") }), true);
           emitWooshEvent(WOOSH_EVENTS.FLASH, {
-            message: "⚠️ Could not load any selected files to publish.",
+            message: cmt("publish.flashNoFilesLoaded"),
             isError: true,
           });
           return;
@@ -685,22 +693,22 @@ export class CfPublisherPlugin extends HTMLElement {
           if (msgInput) msgInput.value = "";
           showResult(parts.join(" · "));
           emitWooshEvent(WOOSH_EVENTS.FLASH, {
-            message: `🚀 Published batch (${parts.length} target${parts.length === 1 ? "" : "s"})!`,
+            message: cmt("publish.flashBatchOk", { count: parts.length }),
           });
         } else {
           showResult(
-            `${parts.length ? parts.join(" · ") + " · " : ""}Failed: ${failed.join("; ")}. Unsettled files remain in the checklist.`,
+            `${parts.length ? parts.join(" · ") + " · " : ""}${cmt("publish.failedPrefix")} ${failed.join("; ")}. ${cmt("publish.unsettledNote")}`,
             true
           );
           emitWooshEvent(WOOSH_EVENTS.FLASH, {
-            message: "⚠️ Publish completed with errors (see modal).",
+            message: cmt("publish.flashBatchErr"),
             isError: true,
           });
         }
       } catch (err) {
-        showResult("Batch publish failed: " + (err?.message || err), true);
+        showResult(cmt("publish.batchFailed", { error: err?.message || err }), true);
         emitWooshEvent(WOOSH_EVENTS.FLASH, {
-          message: "Publish failed: " + (err?.message || err),
+          message: cmt("publish.batchFailed", { error: err?.message || err }),
           isError: true,
         });
       } finally {
@@ -736,15 +744,24 @@ export class CfPublisherPlugin extends HTMLElement {
         emitWooshEvent(WOOSH_EVENTS.CONTENT_CLEAN, {});
         emitWooshEvent(WOOSH_EVENTS.PENDING_UPDATED, {});
         renderPendingChecklist();
-        const backupNote = res.backup ? ` · Previous version backed up (${res.backup.versionId})` : "";
-        showResult(`Published ${res.path} (${res.size} bytes, tier: ${res.tier})${backupNote}`);
+        const backupNote = res.backup
+          ? cmt("publish.singleBackupNote", { versionId: res.backup.versionId })
+          : "";
+        showResult(
+          cmt("publish.singlePublished", {
+            path: res.path,
+            size: res.size,
+            tier: res.tier,
+            backup: backupNote,
+          })
+        );
         emitWooshEvent(WOOSH_EVENTS.FLASH, {
-          message: `🚀 Published to CF Worker (${res.tier} tier)!`,
+          message: cmt("publish.singleFlash", { tier: res.tier }),
         });
       } catch (err) {
-        showResult("Publish failed: " + err.message, true);
+        showResult(cmt("publish.singleFailed", { error: err.message }), true);
         emitWooshEvent(WOOSH_EVENTS.FLASH, {
-          message: "CF Worker publish failed: " + err.message,
+          message: cmt("publish.singleFailed", { error: err.message }),
           isError: true,
         });
       } finally {
@@ -757,22 +774,31 @@ export class CfPublisherPlugin extends HTMLElement {
       if (btn) btn.disabled = true;
       try {
         const file = id("woosh-cfw-asset-file")?.files?.[0];
-        if (!file) throw new Error("Choose a file to upload first.");
+        if (!file) throw new Error(cmt("publish.chooseAssetErr"));
         const targetPath = id("woosh-cfw-asset-path")?.value?.trim() || `assets/${file.name}`;
         const res = await publishToCfWorker({
           path: targetPath,
           content: file,
           contentType: file.type || "application/octet-stream",
         });
-        const backupNote = res.backup ? ` · Previous version backed up (${res.backup.versionId})` : "";
-        showResult(`Uploaded ${res.path} (${res.size} bytes, tier: ${res.tier})${backupNote}`);
+        const backupNote = res.backup
+          ? cmt("publish.singleBackupNote", { versionId: res.backup.versionId })
+          : "";
+        showResult(
+          cmt("publish.assetUploaded", {
+            path: res.path,
+            size: res.size,
+            tier: res.tier,
+            backup: backupNote,
+          })
+        );
         emitWooshEvent(WOOSH_EVENTS.FLASH, {
-          message: `✅ Asset uploaded to CF Worker (${res.tier} tier)!`,
+          message: cmt("publish.assetFlash", { tier: res.tier }),
         });
       } catch (err) {
-        showResult("Asset upload failed: " + err.message, true);
+        showResult(cmt("publish.assetFailed", { error: err.message }), true);
         emitWooshEvent(WOOSH_EVENTS.FLASH, {
-          message: "Asset upload failed: " + err.message,
+          message: cmt("publish.assetFailed", { error: err.message }),
           isError: true,
         });
       } finally {
@@ -790,7 +816,7 @@ export class CfPublisherPlugin extends HTMLElement {
 
         const versions = data?.versions || [];
         if (versions.length === 0) {
-          listEl.textContent = `No backup versions found for ${targetPath}.`;
+          listEl.textContent = cmt("publish.noBackups", { path: targetPath });
           return;
         }
 
@@ -799,12 +825,16 @@ export class CfPublisherPlugin extends HTMLElement {
           row.style.cssText =
             "display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;margin-bottom:6px;";
           const info = document.createElement("span");
-          info.textContent = `${ver.versionId} · ${ver.size} bytes · expires ${new Date(ver.expiresAt).toLocaleDateString()}`;
+          info.textContent = cmt("publish.backupRowInfo", {
+            versionId: ver.versionId,
+            size: ver.size,
+            date: new Date(ver.expiresAt).toLocaleDateString(),
+          });
           const btn = document.createElement("button");
           btn.type = "button";
           btn.className = "woosh-btn";
           btn.style.cssText = "min-height:28px;padding:4px 10px;font-size:0.78rem;";
-          btn.textContent = "Restore";
+          btn.textContent = cmt("publish.restoreBtn");
           btn.addEventListener("click", async () => {
             try {
               const restored = await restoreCfWorkerVersion({
@@ -812,18 +842,22 @@ export class CfPublisherPlugin extends HTMLElement {
                 versionId: ver.versionId,
               });
               showResult(
-                `Restored ${restored.restored.path} from backup ${ver.versionId} (${restored.restored.tier} tier).`
+                cmt("publish.restored", {
+                  path: restored.restored.path,
+                  versionId: ver.versionId,
+                  tier: restored.restored.tier,
+                })
               );
-              emitWooshEvent(WOOSH_EVENTS.FLASH, { message: "✅ Version restored!" });
+              emitWooshEvent(WOOSH_EVENTS.FLASH, { message: cmt("publish.restoredFlash") });
             } catch (err) {
-              showResult("Restore failed: " + err.message, true);
+              showResult(cmt("publish.restoreFailed", { error: err.message }), true);
             }
           });
           row.append(info, btn);
           listEl.appendChild(row);
         }
       } catch (err) {
-        showResult("Could not load backups: " + err.message, true);
+        showResult(cmt("publish.loadBackupsFailed", { error: err.message }), true);
       }
     });
 
@@ -832,11 +866,9 @@ export class CfPublisherPlugin extends HTMLElement {
         const urlsTxt = await exportCfWorkerUrls({ format: "urls" });
         downloadAsBlob(urlsTxt || "", "woosh-urls.txt", "text/plain");
         const count = urlsTxt.trim() ? urlsTxt.trim().split("\n").length : 0;
-        showResult(
-          `Downloaded woosh-urls.txt (${count} URL${count === 1 ? "" : "s"}). Run: wget -i woosh-urls.txt`
-        );
+        showResult(cmt("publish.exportedUrls", { count }));
       } catch (err) {
-        showResult("Export failed: " + err.message, true);
+        showResult(cmt("publish.exportFailed", { error: err.message }), true);
       }
     });
 
@@ -846,6 +878,12 @@ export class CfPublisherPlugin extends HTMLElement {
       onWooshEvent("woosh:close-overlays", () => {
         closeModal();
         closeClearConfirm();
+      }),
+      onCmsLocaleChange(() => {
+        applyCmsTranslationsToRoot(this.shadowRoot);
+        renderSummary();
+        renderPendingChecklist();
+        updatePublishSelectedLabel();
       }),
       onWooshEvent(WOOSH_EVENTS.PERSIST_COMMIT, (e) => {
         const d = e.detail || {};
@@ -876,7 +914,7 @@ export class CfPublisherPlugin extends HTMLElement {
 
             try {
               const kp = await ensureUnlockedKeypair({
-                promptTitle: "Unlock Keypair for Persist Publish",
+                promptTitle: cmt("publish.unlockToPersist"),
               });
               for (const file of filesToPush) {
                 try {

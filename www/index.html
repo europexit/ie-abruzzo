@@ -24,10 +24,24 @@
         <script type="application/ld+json" id="woosh-jsonld-graph">
         {
           "@context": "https://schema.org",
-          "@type": "WebPage",
-          "headline": "",
-          "description": "",
-          "inLanguage": "en"
+          "@graph": [
+            {
+              "@type": "WebPage",
+              "@id": "/#webpage",
+              "url": "/",
+              "headline": "Home",
+              "description": "",
+              "inLanguage": "en",
+              "breadcrumb": { "@id": "/#breadcrumb" }
+            },
+            {
+              "@type": "BreadcrumbList",
+              "@id": "/#breadcrumb",
+              "itemListElement": [
+                { "@type": "ListItem", "position": 1, "name": "Home", "item": "/" }
+              ]
+            }
+          ]
         }
         </script>
         <link rel="icon" href="/favicon.ico">
@@ -72,7 +86,7 @@
             <div class="content-layout">
                 <article>
                     <p>
-                        <auto-breadcrumbs root-label="Home"></auto-breadcrumbs>
+                        <jsonld-breadcrumblist></jsonld-breadcrumblist>
                     </p>
             -->
             <block-editor id="woosh-editable-content">
