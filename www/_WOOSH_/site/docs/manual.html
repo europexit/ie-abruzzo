@@ -349,7 +349,7 @@
                                 </tr>
                                 <tr>
                                     <td><code>woosh:after-delete</code></td>
-                                    <td>After the deletion marker file is saved.</td>
+                                    <td>After the deletion marker file is saved (awaited by dependent hooks such as PageMesh index cleanup).</td>
                                     <td>No &middot; <code>waitUntil</code></td>
                                     <td><code>path</code>, <code>targetPath</code>, <code>currentName</code>, <code>newName</code>, <code>savedDirectly</code>, <code>wooshUi</code>, <code>waitUntil</code></td>
                                 </tr>
@@ -394,9 +394,14 @@
                                     <td>Fired on dark/light switch (or custom name via <code>theme-change-event</code> attr): <code>{ theme }</code>.</td>
                                 </tr>
                                 <tr>
-                                    <td><code>pms:synced</code>, <code>pms:select</code>, <code>pms:index-generated</code>, <code>pms:unsupported</code></td>
+                                    <td><code>woosh:delete-file</code></td>
+                                    <td>Dispatched to <code>document</code> (handled by <code>WooshEngine.js</code>)</td>
+                                    <td>Requests deletion of sidecar files (such as PageMesh <code>_pm.json</code> indexes) across active storage targets: <code>{ path, candidatePaths, kind, source, reason, handled, results, waitUntil }</code>.</td>
+                                </tr>
+                                <tr>
+                                    <td><code>pms:synced</code>, <code>pms:select</code>, <code>pms:index-generated</code>, <code>pms:index-deleted</code>, <code>pms:unsupported</code></td>
                                     <td><code>&lt;page-mesh-search&gt;</code> (<code>PageMeshSearch.js</code>)</td>
-                                    <td>Search index sync complete, result selection (cancelable), per-page JSON export, and browser support warnings.</td>
+                                    <td>Search index sync complete, result selection (cancelable), per-page JSON export, index deletion on page delete, and browser support warnings.</td>
                                 </tr>
                             </tbody>
                         </table>

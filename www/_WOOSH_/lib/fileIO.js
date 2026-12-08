@@ -10,8 +10,12 @@ import {
   loadPersistPrefs,
   probeOpfsSupport,
   writeToOpfs,
+  deleteFromOpfs,
   writeToSwCache,
+  deleteFromSwCache,
   saveLocalPayload,
+  deleteLocalPayloads,
+  removePendingChanges,
   syncServiceWorkerWithPrefs,
   recordPendingChange,
   guessContentTypeForPath,
@@ -128,6 +132,28 @@ export async function fileExistsInDir(rootDirHandle, path) {
     await getFileHandleFromPath(rootDirHandle, path);
     return true;
   } catch (e) {
+    return false;
+  }
+}
+
+/**
+ * Deletes a file from the connected directory handle if it exists.
+ * @param {FileSystemDirectoryHandle} rootDirHandle
+ * @param {string} path
+ * @returns {Promise<boolean>} True if the file was deleted.
+ */
+export async function deleteFileFromDir(rootDirHandle, path) {
+  const normalizedPath = normalizeFilePath(path);
+  const parts = normalizedPath.split("/").filter(Boolean);
+  if (parts.length === 0) return false;
+  try {
+    let currentHandle = rootDirHandle;
+    for (let i = 0; i < parts.length - 1; i++) {
+      currentHandle = await currentHandle.getDirectoryHandle(parts[i], { create: false });
+    }
+    await currentHandle.removeEntry(parts[parts.length - 1]);
+    return true;
+  } catch {
     return false;
   }
 }
@@ -323,6 +349,55 @@ export async function saveFileSmart(path, content, suggestedName, types, meta = 
     isDependent: Boolean(meta?.isDependent),
     trackPending: meta?.trackPending !== false,
   });
+}
+
+/**
+ * Deletes a file across all active local persistence layers (connected FS API directory,
+ * OPFS, Service Worker Cache, IndexedDB payload cache, active Git batch, and pending changes).
+ *
+ * @param {string} path - Target site-relative path (e.g. "/about.html_pm.json")
+ * @param {Object} [options={}]
+ * @param {boolean} [options.removePending=true] - Remove path from `woosh:pendingChanges`.
+ * @returns {Promise<{deleted: boolean, deletedFromFs: boolean, path: string, targets: string[]}>}
+ */
+export async function deleteFileSmart(path, options = {}) {
+  const cleanPath = normalizeFilePath(path);
+  const targetsUsed = [];
+  let deletedFromFs = false;
+
+  if (await deleteFromOpfs(cleanPath)) {
+    targetsUsed.push("opfs");
+  }
+
+  if (await deleteFromSwCache(cleanPath)) {
+    targetsUsed.push("sw-cache");
+  }
+
+  try {
+    const rootDirHandle = await getStoredDirHandle();
+    if (rootDirHandle && (await verifyDirPermission(rootDirHandle, true))) {
+      if (await deleteFileFromDir(rootDirHandle, cleanPath)) {
+        deletedFromFs = true;
+        targetsUsed.push("fsapi");
+      }
+    }
+  } catch {}
+
+  if (activeGitBatch) {
+    activeGitBatch.delete(cleanPath);
+  }
+
+  await deleteLocalPayloads([cleanPath]);
+  if (options.removePending !== false) {
+    await removePendingChanges([cleanPath]);
+  }
+
+  return {
+    deleted: targetsUsed.length > 0,
+    deletedFromFs,
+    path: cleanPath,
+    targets: targetsUsed,
+  };
 }
 
 /**

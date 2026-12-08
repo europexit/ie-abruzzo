@@ -11,11 +11,24 @@
  */
 import { escapeHtml, testStorage } from "./utils.js";
 import { isSystemFolderPath } from "./sitemap-generator.js";
-import { saveFileSmart, downloadAsBlob } from "./fileIO.js";
+import { saveFileSmart, deleteFileSmart, downloadAsBlob } from "./fileIO.js";
 import { fetchWithRetry, runWithConcurrency } from "./net.js";
 
-/** Default root-relative folder for per-page PageMesh JSON search indexes. */
-export const INDEX_FOLDER = "/pagemesh-indexes";
+/** Default filename suffix appended to indexed pages for PageMesh JSON search indexes. */
+export const DEFAULT_INDEX_SUFFIX = "_pm.json";
+
+/**
+ * Optional localStorage key name storing a custom root-relative folder for PageMesh indexes.
+ * When `null` or when the localStorage entry is unset/empty, indexes are stored in the same
+ * folder as the indexed page.
+ */
+export const PM_INDEX_FOLDER_KEY = "pagemesh-folder";
+
+/**
+ * Optional localStorage key name storing a custom filename suffix for PageMesh indexes.
+ * When `null` or when the localStorage entry is unset/empty, defaults to `"_pm.json"`.
+ */
+export const PM_INDEX_SUFFIX_KEY = "pagemesh-suffix";
 
 // ==========================================
 // 1. BROWSER CAPABILITY & SANITIZATION HELPERS
@@ -667,6 +680,20 @@ export class PageMeshDB {
     });
   }
 
+  async deletePage(url) {
+    const canonical = canonicalizeUrlKey(url);
+    const existingPages = await this.getAllPages();
+    const remaining = existingPages.filter((p) => {
+      if (!p || !p.url) return false;
+      return p.url !== url && canonicalizeUrlKey(p.url) !== canonical;
+    });
+    if (remaining.length === existingPages.length && !this.memPages.has(url) && !this.memCanonicalPages.has(canonical)) {
+      return false;
+    }
+    await this.savePagesAndRebuildInverted(remaining, { replaceAll: true });
+    return true;
+  }
+
   async clearAll() {
     this.memMeta.clear();
     this.memPages.clear();
@@ -761,47 +788,82 @@ export function normalizePagePath(pageUrl) {
   return path;
 }
 
-function normalizeIndexFolder(indexFolder) {
-  if (indexFolder === null || indexFolder === undefined) {
-    return INDEX_FOLDER;
-  }
-  return String(indexFolder).trim().replace(/\/+$/, "");
-}
-
-export function getIndexUrlForPage(pageUrl, indexFolder = INDEX_FOLDER) {
-  const path = normalizePagePath(pageUrl);
-  const folder = normalizeIndexFolder(indexFolder);
-
-  if (folder) {
-    if (path.endsWith(".html") || path.endsWith(".htm")) {
-      return `${folder}${path}-pagemesh.json`;
+function readStorageKey(key) {
+  if (key === null || key === undefined) return null;
+  const cleanKey = String(key).trim();
+  if (!cleanKey) return null;
+  try {
+    if (typeof window !== "undefined" && window.localStorage) {
+      return window.localStorage.getItem(cleanKey);
     }
-    return `${folder}${path}.json`;
-  }
-  return `${path}-pagemesh.json`;
+    if (typeof globalThis !== "undefined" && globalThis.localStorage) {
+      return globalThis.localStorage.getItem(cleanKey);
+    }
+  } catch {}
+  return null;
 }
 
-export function getCandidateIndexUrls(pageUrl, indexFolder = INDEX_FOLDER) {
+/**
+ * Resolves the active index folder from an explicit override or `PM_INDEX_FOLDER_KEY` in `localStorage`.
+ * Returns `""` when co-located with the indexed file (the default).
+ */
+export function resolveIndexFolder(indexFolder = undefined) {
+  let raw = indexFolder;
+  if (raw === undefined) {
+    raw = readStorageKey(PM_INDEX_FOLDER_KEY);
+  }
+  if (raw === null || raw === undefined) return "";
+  let clean = String(raw).trim().replace(/\/+$/, "");
+  if (!clean) return "";
+  if (!clean.startsWith("/")) clean = "/" + clean;
+  return clean;
+}
+
+/**
+ * Resolves the active index suffix from an explicit override or `PM_INDEX_SUFFIX_KEY` in `localStorage`.
+ * Defaults to `"_pm.json"`.
+ */
+export function resolveIndexSuffix(indexSuffix = undefined) {
+  let raw = indexSuffix;
+  if (raw === undefined) {
+    raw = readStorageKey(PM_INDEX_SUFFIX_KEY);
+  }
+  if (raw === null || raw === undefined) return DEFAULT_INDEX_SUFFIX;
+  const clean = String(raw).trim();
+  return clean || DEFAULT_INDEX_SUFFIX;
+}
+
+export function getIndexUrlForPage(pageUrl, indexFolder = undefined, indexSuffix = undefined) {
   const path = normalizePagePath(pageUrl);
-  const folder = normalizeIndexFolder(indexFolder);
+  const folder = resolveIndexFolder(indexFolder);
+  const suffix = resolveIndexSuffix(indexSuffix);
+
+  return folder ? `${folder}${path}${suffix}` : `${path}${suffix}`;
+}
+
+export function getCandidateIndexUrls(pageUrl, indexFolder = undefined, indexSuffix = undefined) {
+  const path = normalizePagePath(pageUrl);
+  const folder = resolveIndexFolder(indexFolder);
+  const suffix = resolveIndexSuffix(indexSuffix);
 
   const urls = [];
+  const prefix = folder || "";
+
+  urls.push(`${prefix}${path}${suffix}`);
+  if (path === "/index") {
+    urls.push(`${prefix}/index.html${suffix}`);
+  } else if (!path.endsWith(".html") && !path.endsWith(".htm")) {
+    urls.push(`${prefix}${path}/index.html${suffix}`);
+    urls.push(`${prefix}${path}/index${suffix}`);
+  }
+
   if (folder) {
-    if (path.endsWith(".html") || path.endsWith(".htm")) {
-      urls.push(`${folder}${path}-pagemesh.json`);
-      urls.push(`${folder}${path.replace(/\.html?$/, "")}.json`);
-    } else {
-      urls.push(`${folder}${path}.json`);
-      urls.push(`${folder}${path}-pagemesh.json`);
-    }
-    urls.push(`${path}-pagemesh.json`);
-  } else {
-    urls.push(`${path}-pagemesh.json`);
-    urls.push(`${path}.json`);
-    if (path.endsWith(".html") || path.endsWith(".htm")) {
-      urls.push(`${path.replace(/\.html?$/, "")}-pagemesh.json`);
+    urls.push(`${path}${suffix}`);
+    if (path === "/index") {
+      urls.push(`/index.html${suffix}`);
     }
   }
+
   return [...new Set(urls)];
 }
 
@@ -982,13 +1044,14 @@ export function buildPageIndex(options = {}) {
  */
 export async function savePageIndexFile({
   pageIndex,
-  indexFolder = INDEX_FOLDER,
+  indexFolder = undefined,
+  indexSuffix = undefined,
   pageUrl,
   downloadOnly = false,
 }) {
   const targetUrl = pageUrl || pageIndex?.url || (typeof window !== "undefined" ? window.location.pathname : "/");
-  const indexPath = getIndexUrlForPage(targetUrl, indexFolder);
-  const filename = indexPath.split("/").pop() || "page-index.json";
+  const indexPath = getIndexUrlForPage(targetUrl, indexFolder, indexSuffix);
+  const filename = indexPath.split("/").pop() || `index${DEFAULT_INDEX_SUFFIX}`;
   const jsonStr = JSON.stringify(pageIndex, null, 2);
 
   if (downloadOnly) {
@@ -1002,6 +1065,97 @@ export async function savePageIndexFile({
     isDependent: true,
   });
   return { ...res, path: indexPath, filename };
+}
+
+/**
+ * Deletes the PageMesh search index for a deleted page, pruning it from `PageMeshDB`/`pagesMap`
+ * and notifying WOOSH via the `woosh:delete-file` CustomEvent (with direct `deleteFileSmart` fallback).
+ */
+export async function deletePageIndex({
+  pageUrl,
+  db = null,
+  pagesMap = null,
+  indexFolder = undefined,
+  indexSuffix = undefined,
+  deleteFile = null,
+} = {}) {
+  const targetUrl = pageUrl || (typeof window !== "undefined" ? window.location.pathname : "/");
+  const resolvedFolder = resolveIndexFolder(indexFolder);
+  const resolvedSuffix = resolveIndexSuffix(indexSuffix);
+  const indexPath = getIndexUrlForPage(targetUrl, resolvedFolder, resolvedSuffix);
+  const candidatePaths = getCandidateIndexUrls(targetUrl, resolvedFolder, resolvedSuffix);
+  const canonicalTarget = canonicalizeUrlKey(targetUrl);
+
+  if (pagesMap && typeof pagesMap.delete === "function") {
+    for (const key of Array.from(pagesMap.keys())) {
+      const entry = pagesMap.get(key);
+      if (
+        key === targetUrl ||
+        canonicalizeUrlKey(key) === canonicalTarget ||
+        (entry?.url && canonicalizeUrlKey(entry.url) === canonicalTarget)
+      ) {
+        pagesMap.delete(key);
+      }
+    }
+  }
+
+  if (db && typeof db.deletePage === "function") {
+    await db.deletePage(targetUrl);
+  }
+
+  let handledByBus = false;
+  let results = [];
+
+  if (typeof deleteFile === "function") {
+    const res = await deleteFile(indexPath, candidatePaths);
+    results = Array.isArray(res) ? res : [res].filter(Boolean);
+    handledByBus = true;
+  } else {
+    const pending = [];
+    if (typeof document !== "undefined" && typeof CustomEvent === "function") {
+      const detail = {
+        path: indexPath,
+        candidatePaths,
+        pagePath: targetUrl,
+        kind: "search-index",
+        source: "page-mesh-search",
+        reason: "page-deleted",
+        handled: false,
+        results,
+        waitUntil: (p) => {
+          if (p && typeof p.then === "function") pending.push(Promise.resolve(p));
+        },
+      };
+      document.dispatchEvent(
+        new CustomEvent("woosh:delete-file", {
+          bubbles: true,
+          composed: true,
+          detail,
+        })
+      );
+      if (pending.length > 0) {
+        await Promise.allSettled(pending);
+      }
+      handledByBus = Boolean(detail.handled);
+    }
+
+    if (!handledByBus) {
+      for (const candidate of candidatePaths) {
+        try {
+          const res = await deleteFileSmart(candidate);
+          results.push(res);
+        } catch {}
+      }
+    }
+  }
+
+  return {
+    pageUrl: targetUrl,
+    indexPath,
+    candidatePaths,
+    results,
+    handledByBus,
+  };
 }
 
 // ==========================================
@@ -1065,7 +1219,8 @@ export async function syncSitemapIndexes({
   pagesMap,
   sitemapUrl = "/sitemap.xml",
   sitemapXml = null,
-  indexFolder = INDEX_FOLDER,
+  indexFolder = undefined,
+  indexSuffix = undefined,
   systemFolder = "_WOOSH_",
   force = false,
 }) {
@@ -1084,12 +1239,14 @@ export async function syncSitemapIndexes({
     return { total: 0, updated: 0, skipped: 0, failed: 0, timestamp: Date.now(), empty: true };
   }
 
-  const normalizedIndexFolder = normalizeIndexFolder(indexFolder);
+  const normalizedIndexFolder = resolveIndexFolder(indexFolder);
+  const normalizedIndexSuffix = resolveIndexSuffix(indexSuffix);
   const prevMeta = await db.getMeta("sync_state").catch(() => null);
   const scopeChanged = Boolean(
     prevMeta &&
       ((prevMeta.sitemapUrl && prevMeta.sitemapUrl !== sitemapUrl) ||
-        (prevMeta.indexFolder !== undefined && prevMeta.indexFolder !== normalizedIndexFolder))
+        (prevMeta.indexFolder !== undefined && prevMeta.indexFolder !== normalizedIndexFolder) ||
+        (prevMeta.indexSuffix !== undefined && prevMeta.indexSuffix !== normalizedIndexSuffix))
   );
   const effectiveForce = Boolean(force || scopeChanged);
 
@@ -1120,7 +1277,7 @@ export async function syncSitemapIndexes({
   await runWithConcurrency(
     entriesToFetch,
     async ({ entry, cached, index }) => {
-      const candidateUrls = getCandidateIndexUrls(entry.loc, indexFolder);
+      const candidateUrls = getCandidateIndexUrls(entry.loc, normalizedIndexFolder, normalizedIndexSuffix);
       let pageIndexData = null;
       const tried = new Set();
 
@@ -1181,6 +1338,7 @@ export async function syncSitemapIndexes({
     lastSync: effectiveLastSync,
     sitemapUrl,
     indexFolder: normalizedIndexFolder,
+    indexSuffix: normalizedIndexSuffix,
     pagesCount: freshPages.length,
     lastUpdatedCount: updatedCount,
     lastSkippedCount: skippedCount,

@@ -21,14 +21,19 @@ import {
 import { createNSStore } from "./async-nsstore.js";
 import { generateRootServiceWorkerScript } from "./swGenerator.js";
 import {
-  INDEX_FOLDER,
+  DEFAULT_INDEX_SUFFIX,
+  PM_INDEX_FOLDER_KEY,
+  PM_INDEX_SUFFIX_KEY,
   PageMeshDB,
   canonicalizeUrlKey,
+  deletePageIndex,
   extractSnippet,
   getCandidateIndexUrls,
   getIndexUrlForPage,
   getNormalizedPageView,
   highlightMatches,
+  resolveIndexFolder,
+  resolveIndexSuffix,
   searchIndex,
   syncSitemapIndexes,
 } from "./pageMesh.js";
@@ -432,21 +437,44 @@ test("pageMesh syncSitemapIndexes retains lastSync when all index fetches fail a
   }
 });
 
-test("pageMesh INDEX_FOLDER resolves canonical paths safely for undefined, null, and co-located empty string", () => {
-  assert.equal(INDEX_FOLDER, "/pagemesh-indexes");
-  assert.equal(getIndexUrlForPage("/"), "/pagemesh-indexes/index.json");
-  assert.equal(getIndexUrlForPage("/about.html"), "/pagemesh-indexes/about.html-pagemesh.json");
-  assert.equal(getIndexUrlForPage("/", null), "/pagemesh-indexes/index.json");
-  assert.equal(getIndexUrlForPage("/about.html", ""), "/about.html-pagemesh.json");
+test("pageMesh co-locates _pm.json indexes by default and honors PM_INDEX_FOLDER_KEY and PM_INDEX_SUFFIX_KEY in localStorage", () => {
+  assert.equal(DEFAULT_INDEX_SUFFIX, "_pm.json");
+  assert.equal(PM_INDEX_FOLDER_KEY, "pagemesh-folder");
+  assert.equal(PM_INDEX_SUFFIX_KEY, "pagemesh-suffix");
 
-  assert.deepEqual(getCandidateIndexUrls("/about.html", null), [
-    "/pagemesh-indexes/about.html-pagemesh.json",
-    "/pagemesh-indexes/about.json",
-    "/about.html-pagemesh.json",
-  ]);
+  const prevLocalStorage = globalThis.localStorage;
+  const store = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+  };
+
+  try {
+    assert.equal(resolveIndexFolder(), "");
+    assert.equal(resolveIndexSuffix(), "_pm.json");
+    assert.equal(getIndexUrlForPage("/"), "/index_pm.json");
+    assert.equal(getIndexUrlForPage("/about.html"), "/about.html_pm.json");
+    assert.equal(getIndexUrlForPage("/docs/guide.html"), "/docs/guide.html_pm.json");
+    assert.deepEqual(getCandidateIndexUrls("/about.html"), ["/about.html_pm.json"]);
+    assert.deepEqual(getCandidateIndexUrls("/"), ["/index_pm.json", "/index.html_pm.json"]);
+
+    globalThis.localStorage.setItem(PM_INDEX_FOLDER_KEY, "/custom-indexes/");
+    globalThis.localStorage.setItem(PM_INDEX_SUFFIX_KEY, ".mesh.json");
+    assert.equal(resolveIndexFolder(), "/custom-indexes");
+    assert.equal(resolveIndexSuffix(), ".mesh.json");
+    assert.equal(getIndexUrlForPage("/"), "/custom-indexes/index.mesh.json");
+    assert.equal(getIndexUrlForPage("/about.html"), "/custom-indexes/about.html.mesh.json");
+    assert.deepEqual(getCandidateIndexUrls("/about.html"), [
+      "/custom-indexes/about.html.mesh.json",
+      "/about.html.mesh.json",
+    ]);
+  } finally {
+    globalThis.localStorage = prevLocalStorage;
+  }
 });
 
-test("pageMesh syncSitemapIndexes forces refresh and updates sync_state when indexFolder changes", async () => {
+test("pageMesh syncSitemapIndexes forces refresh and updates sync_state when indexFolder or indexSuffix changes", async () => {
   const prevFetch = globalThis.fetch;
   const prevDOMParser = globalThis.DOMParser;
 
@@ -487,23 +515,93 @@ test("pageMesh syncSitemapIndexes forces refresh and updates sync_state when ind
 
     const first = await syncSitemapIndexes({ db, pagesMap, sitemapXml: xml });
     assert.equal(first.updated, 1);
-    assert.equal(requestedUrls[0], "/pagemesh-indexes/about.html-pagemesh.json");
-    assert.equal((await db.getMeta("sync_state")).indexFolder, "/pagemesh-indexes");
+    assert.equal(requestedUrls[0], "/about.html_pm.json");
+    assert.equal((await db.getMeta("sync_state")).indexFolder, "");
+    assert.equal((await db.getMeta("sync_state")).indexSuffix, "_pm.json");
 
-    // Switching indexFolder should NOT skip based on cached lastmod; it must re-fetch from the new folder
+    // Switching indexFolder or indexSuffix should NOT skip based on cached lastmod; it must re-fetch
     const second = await syncSitemapIndexes({
       db,
       pagesMap,
       sitemapXml: xml,
-      indexFolder: "/_WOOSH_/site/indexes",
+      indexFolder: "/custom-indexes",
+      indexSuffix: "_idx.json",
     });
     assert.equal(second.updated, 1);
     assert.equal(second.skipped, 0);
-    assert.equal(requestedUrls[1], "/_WOOSH_/site/indexes/about.html-pagemesh.json");
-    assert.equal((await db.getMeta("sync_state")).indexFolder, "/_WOOSH_/site/indexes");
+    assert.equal(requestedUrls[1], "/custom-indexes/about.html_idx.json");
+    assert.equal((await db.getMeta("sync_state")).indexFolder, "/custom-indexes");
+    assert.equal((await db.getMeta("sync_state")).indexSuffix, "_idx.json");
   } finally {
     globalThis.fetch = prevFetch;
     globalThis.DOMParser = prevDOMParser;
+  }
+});
+
+test("pageMesh deletePageIndex prunes DB/pagesMap and dispatches woosh:delete-file CustomEvent", async () => {
+  const prevDocument = globalThis.document;
+  const prevCustomEvent = globalThis.CustomEvent;
+  const dispatched = [];
+
+  globalThis.CustomEvent = class MockCustomEvent {
+    constructor(type, init = {}) {
+      this.type = type;
+      this.bubbles = Boolean(init.bubbles);
+      this.composed = Boolean(init.composed);
+      this.detail = init.detail || {};
+    }
+  };
+  globalThis.document = {
+    dispatchEvent(ev) {
+      dispatched.push(ev);
+      if (ev.type === "woosh:delete-file") {
+        ev.detail.handled = true;
+        ev.detail.waitUntil(
+          Promise.resolve().then(() => {
+            ev.detail.results.push({ deleted: true, path: ev.detail.path.replace(/^\//, ""), targets: ["opfs"] });
+          })
+        );
+      }
+      return true;
+    },
+  };
+
+  try {
+    const db = new PageMeshDB();
+    const pagesMap = new Map();
+    const pageA = {
+      url: "/about.html",
+      title: "About Us",
+      terms: { about: { tf: 1, headings: [], positions: [0] } },
+    };
+    const pageB = {
+      url: "/contact.html",
+      title: "Contact",
+      terms: { contact: { tf: 1, headings: [], positions: [0] } },
+    };
+    await db.savePagesAndRebuildInverted([pageA, pageB], { replaceAll: true });
+    pagesMap.set(pageA.url, pageA);
+    pagesMap.set(pageB.url, pageB);
+
+    const res = await deletePageIndex({
+      pageUrl: "/about.html",
+      db,
+      pagesMap,
+    });
+
+    assert.equal(res.indexPath, "/about.html_pm.json");
+    assert.equal(res.handledByBus, true);
+    assert.equal(dispatched.length, 1);
+    assert.equal(dispatched[0].type, "woosh:delete-file");
+    assert.equal(dispatched[0].detail.path, "/about.html_pm.json");
+    assert.equal(dispatched[0].detail.kind, "search-index");
+    assert.equal(pagesMap.has("/about.html"), false);
+    assert.equal(pagesMap.has("/contact.html"), true);
+    assert.equal(await db.getPage("/about.html"), null);
+    assert.equal((await db.getPage("/contact.html"))?.title, "Contact");
+  } finally {
+    globalThis.document = prevDocument;
+    globalThis.CustomEvent = prevCustomEvent;
   }
 });
 

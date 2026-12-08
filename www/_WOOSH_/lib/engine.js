@@ -82,6 +82,7 @@ export const WOOSH_EVENTS = Object.freeze({
   QUERY_PUBLISH_TARGETS: "woosh:query-publish-targets",
   PUBLISH_BATCH_TARGET: "woosh:publish-batch-target",
   REQUEST_CLEAN_HTML: "woosh:request-clean-html",
+  DELETE_FILE: "woosh:delete-file",
 });
 
 /**

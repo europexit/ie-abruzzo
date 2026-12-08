@@ -39,6 +39,7 @@
  * @listens woosh:pending-changes-updated
  * @listens woosh:request-clean-html
  * @listens woosh:promote-draft
+ * @listens woosh:delete-file
  * @listens woosh-form-change
  * @listens woosh-form-editor-open
  * @listens woosh-form-editor-close
@@ -50,6 +51,7 @@ import { loadSiteConfig, checkOnlineSitemapChanged } from "../../lib/siteConfigS
 import { getCleanHTML } from "../lib/serializer.js";
 import {
   saveFileSmart,
+  deleteFileSmart,
   readFileFromDir,
   resolvePath,
   beginGitPersistBatch,
@@ -743,6 +745,31 @@ export class WooshEngine extends HTMLElement {
         const promise = this.promoteCurrentDraft();
         if (typeof e.detail?.setPromise === "function") {
           e.detail.setPromise(promise);
+        }
+      }),
+      onWooshEvent(WOOSH_EVENTS.DELETE_FILE, (e) => {
+        const d = e.detail || {};
+        const targets = Array.from(
+          new Set([d.path, ...(Array.isArray(d.candidatePaths) ? d.candidatePaths : [])].filter(Boolean))
+        );
+        if (targets.length === 0) return;
+        d.handled = true;
+        const task = (async () => {
+          const results = [];
+          for (const target of targets) {
+            const res = await deleteFileSmart(target, {
+              removePending: d.removePending !== false,
+            });
+            results.push(res);
+            if (Array.isArray(d.results)) {
+              d.results.push(res);
+            }
+          }
+          this._updatePendingBadge();
+          return results;
+        })();
+        if (typeof d.waitUntil === "function") {
+          d.waitUntil(task);
         }
       }),
       onCmsLocaleChange(() => this._applyTranslations())

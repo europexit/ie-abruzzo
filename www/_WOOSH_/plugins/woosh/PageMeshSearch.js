@@ -11,9 +11,11 @@
  * @listens woosh:sitemap-generated - Refreshes search index after sitemap changes.
  * @listens woosh:after-save - Regenerates current page JSON index via lifecycleRegistry.
  * @listens woosh:after-publish - Regenerates current page JSON index via lifecycleRegistry.
+ * @listens woosh:after-delete - Deletes current page JSON index via lifecycleRegistry.
  * @fires pms:synced - Emitted when sitemap index synchronization completes.
  * @fires pms:select - Emitted when a user selects a search result.
  * @fires pms:index-generated - Emitted when a page JSON index is built/saved.
+ * @fires pms:index-deleted - Emitted when a page JSON index is deleted after page deletion.
  * @license AGPL-3.0-only
  */
 
@@ -28,7 +30,11 @@ import {
   WOOSH_EVENTS,
 } from "../../lib/engine.js";
 import {
-  INDEX_FOLDER,
+  DEFAULT_INDEX_SUFFIX,
+  PM_INDEX_FOLDER_KEY,
+  PM_INDEX_SUFFIX_KEY,
+  resolveIndexFolder,
+  resolveIndexSuffix,
   PageMeshDB,
   canonicalizeUrlKey,
   checkBrowserSupport,
@@ -41,6 +47,7 @@ import {
   getCandidateIndexUrls,
   getNormalizedPageView,
   savePageIndexFile,
+  deletePageIndex,
   syncSitemapIndexes,
   searchIndex,
   highlightMatches,
@@ -186,7 +193,6 @@ export class PageMeshSearch extends HTMLElement {
   static get observedAttributes() {
     return [
       "sitemap",
-      "index-folder",
       "index-class",
       "min-chars",
       "debounce",
@@ -279,14 +285,6 @@ export class PageMeshSearch extends HTMLElement {
   }
   set sitemapXml(val) {
     this.sitemapXmlOverride = val || null;
-  }
-
-  get indexFolder() {
-    return this.hasAttribute("index-folder") ? this.getAttribute("index-folder") : INDEX_FOLDER;
-  }
-  set indexFolder(val) {
-    if (val !== undefined && val !== null) this.setAttribute("index-folder", String(val));
-    else this.removeAttribute("index-folder");
   }
 
   get indexClass() {
@@ -505,6 +503,13 @@ export class PageMeshSearch extends HTMLElement {
       if (!e || !e.key || e.key === "woosh" || e.key === this.adminKey) {
         this.checkAdminStatus();
       }
+      if (
+        e?.key &&
+        ((PM_INDEX_FOLDER_KEY && e.key === PM_INDEX_FOLDER_KEY) ||
+          (PM_INDEX_SUFFIX_KEY && e.key === PM_INDEX_SUFFIX_KEY))
+      ) {
+        this.syncWithSitemap(true);
+      }
     };
     window.addEventListener("storage", this._onWindowStorage);
 
@@ -569,14 +574,13 @@ export class PageMeshSearch extends HTMLElement {
       }, 30000);
 
       const now = Date.now();
-      const normalizedFolder =
-        this.indexFolder !== null && this.indexFolder !== undefined
-          ? String(this.indexFolder).trim().replace(/\/+$/, "")
-          : INDEX_FOLDER;
+      const normalizedFolder = resolveIndexFolder();
+      const normalizedSuffix = resolveIndexSuffix();
       const scopeChanged = Boolean(
         meta &&
           ((meta.sitemapUrl && meta.sitemapUrl !== this.sitemapUrl) ||
-            (meta.indexFolder !== undefined && meta.indexFolder !== normalizedFolder))
+            (meta.indexFolder !== undefined && meta.indexFolder !== normalizedFolder) ||
+            (meta.indexSuffix !== undefined && meta.indexSuffix !== normalizedSuffix))
       );
       if (!this.lastSyncTimestamp || scopeChanged || now - this.lastSyncTimestamp > this.reindexIntervalMs) {
         await this.syncWithSitemap(scopeChanged);
@@ -620,7 +624,8 @@ export class PageMeshSearch extends HTMLElement {
         pagesMap: this.pagesMap,
         sitemapUrl: this.sitemapUrl,
         sitemapXml: customXml || this.sitemapXmlOverride,
-        indexFolder: this.indexFolder,
+        indexFolder: resolveIndexFolder(),
+        indexSuffix: resolveIndexSuffix(),
         systemFolder,
         force,
       });
@@ -816,14 +821,15 @@ export class PageMeshSearch extends HTMLElement {
 
   /**
    * Builds and saves the current page's JSON index via Woosh fileIO
-   * (direct File System write to INDEX_FOLDER when connected, else file picker / download).
+   * (co-located beside the page by default, or under `PM_INDEX_FOLDER_KEY` when set in `localStorage`).
    */
   async saveCurrentPageIndex(options = {}) {
     const data = this.reindexCurrentPage(options);
     try {
       const saveResult = await savePageIndexFile({
         pageIndex: data,
-        indexFolder: this.indexFolder,
+        indexFolder: resolveIndexFolder(),
+        indexSuffix: resolveIndexSuffix(),
         pageUrl: options.url || window.location.pathname || "/",
         downloadOnly: Boolean(options.downloadOnly),
       });
@@ -846,7 +852,8 @@ export class PageMeshSearch extends HTMLElement {
     const data = this.reindexCurrentPage(options);
     savePageIndexFile({
       pageIndex: data,
-      indexFolder: this.indexFolder,
+      indexFolder: resolveIndexFolder(),
+      indexSuffix: resolveIndexSuffix(),
       pageUrl: options.url || window.location.pathname || "/",
       downloadOnly: true,
     });
@@ -857,6 +864,25 @@ export class PageMeshSearch extends HTMLElement {
       })
     );
     return data;
+  }
+
+  async deletePageIndexForUrl(pageUrl = window.location.pathname || "/") {
+    const result = await deletePageIndex({
+      pageUrl,
+      db: this.db,
+      pagesMap: this.pagesMap,
+      indexFolder: resolveIndexFolder(),
+      indexSuffix: resolveIndexSuffix(),
+    });
+    this.updateAgeDisplay();
+    this.dispatchEvent(
+      new CustomEvent("pms:index-deleted", {
+        bubbles: true,
+        composed: true,
+        detail: result,
+      })
+    );
+    return result;
   }
 
   async clearCache() {
@@ -877,17 +903,17 @@ registerWooshPlugin({
   id: "woosh-page-mesh-search",
   category: "woosh",
   tagName: "page-mesh-search",
-  description: "Full client-side indexed search with CMS post-save index sync.",
+  description: "Full client-side indexed search with CMS post-save and delete index sync.",
 });
 
 /**
  * Register PageMeshSearch with Woosh's Lifecycle Registry so per-page
- * search index regeneration completes cleanly with timeout protection after save/publish.
+ * search index regeneration and cleanup complete cleanly after save, publish, or delete.
  */
 if (typeof document !== "undefined") {
   registerLifecycleHook({
     id: "woosh-page-mesh-sync",
-    phase: ["woosh:after-save", "woosh:after-publish"],
+    phase: [WOOSH_EVENTS.AFTER_SAVE, WOOSH_EVENTS.AFTER_PUBLISH],
     always: true,
     timeoutMs: 8000,
     when: ({ detail }) => Boolean(detail?.savedDirectly),
@@ -906,15 +932,47 @@ if (typeof document !== "undefined") {
       const pageIndex = buildCurrentPageIndex("search-indexable", lang, { url: pageUrl });
       await savePageIndexFile({
         pageIndex,
-        indexFolder: INDEX_FOLDER,
+        indexFolder: resolveIndexFolder(),
+        indexSuffix: resolveIndexSuffix(),
         pageUrl,
       });
+    },
+  });
+
+  registerLifecycleHook({
+    id: "woosh-page-mesh-delete",
+    phase: [WOOSH_EVENTS.AFTER_DELETE],
+    always: true,
+    timeoutMs: 8000,
+    handler: async ({ detail }) => {
+      const pageUrl = detail?.path || window.location.pathname || "/";
+      const searchEl = document.querySelector("page-mesh-search");
+      if (searchEl && typeof searchEl.deletePageIndexForUrl === "function") {
+        await searchEl.deletePageIndexForUrl(pageUrl);
+        return;
+      }
+      const res = await deletePageIndex({
+        pageUrl,
+        indexFolder: resolveIndexFolder(),
+        indexSuffix: resolveIndexSuffix(),
+      });
+      document.dispatchEvent(
+        new CustomEvent("pms:index-deleted", {
+          bubbles: true,
+          composed: true,
+          detail: res,
+        })
+      );
     },
   });
 }
 
 export {
-  INDEX_FOLDER,
+  DEFAULT_INDEX_SUFFIX,
+  PM_INDEX_FOLDER_KEY,
+  PM_INDEX_SUFFIX_KEY,
+  resolveIndexFolder,
+  resolveIndexSuffix,
   PageMeshDB,
   canonicalizeUrlKey,
   buildCurrentPageIndex,
@@ -923,5 +981,6 @@ export {
   getCandidateIndexUrls,
   getNormalizedPageView,
   savePageIndexFile,
+  deletePageIndex,
   checkBrowserSupport,
 };

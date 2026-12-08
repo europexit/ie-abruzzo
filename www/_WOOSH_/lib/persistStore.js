@@ -124,7 +124,7 @@ export function inferChangeKind(sitePath) {
   if (p === "_WOOSH_/sitemap.html" || p.endsWith("/sitemap.html")) return "sitemap";
   if (p === "sitemap.xml" || p.endsWith("/sitemap.xml")) return "sitemap-xml";
   if (p === "feed.xml" || p.endsWith(".atom")) return "feed";
-  if (p.endsWith("-pagemesh.json") || p.startsWith("pagemesh-indexes/") || p.startsWith("indexes/")) return "search-index";
+  if (p.endsWith("_pm.json") || p.endsWith("-pagemesh.json") || p.startsWith("pagemesh-indexes/") || p.startsWith("indexes/")) return "search-index";
   if (p.endsWith("-todelete.html") || p.endsWith("-todelete.htm")) return "delete-marker";
   if (p.endsWith("index.html")) return "page";
   return p.endsWith(".html") || p.endsWith(".htm") ? "page" : "asset";
@@ -321,6 +321,28 @@ export async function clearOpfsSite() {
   }
 }
 
+/**
+ * Deletes a single file from the OPFS `woosh-site` mirror directory if it exists.
+ * @param {string} sitePath - Target site path.
+ * @returns {Promise<boolean>} True if an entry was removed.
+ */
+export async function deleteFromOpfs(sitePath) {
+  if (typeof navigator === "undefined" || !navigator.storage?.getDirectory) return false;
+  const cleanPath = normalizeSiteRelativePath(sitePath);
+  const parts = validatePathSegments(cleanPath);
+  try {
+    const root = await navigator.storage.getDirectory();
+    let dir = await root.getDirectoryHandle(OPFS_SITE_DIR, { create: false });
+    for (let i = 0; i < parts.length - 1; i++) {
+      dir = await dir.getDirectoryHandle(parts[i], { create: false });
+    }
+    await dir.removeEntry(parts[parts.length - 1]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // ── Service Worker Cache Storage Engine ─────────────────────────────────────
 
 /**
@@ -363,6 +385,22 @@ export async function readFromSwCache(sitePath) {
     return await match.text();
   } catch {
     return null;
+  }
+}
+
+/**
+ * Deletes a cached edit entry for `sitePath` from `woosh-sw-edits-v1`.
+ * @param {string} sitePath - Target site path.
+ * @returns {Promise<boolean>} True if a cache entry was removed.
+ */
+export async function deleteFromSwCache(sitePath) {
+  if (typeof caches === "undefined") return false;
+  const cleanPath = normalizeSiteRelativePath(sitePath);
+  try {
+    const cache = await caches.open(SW_EDITS_CACHE);
+    return await cache.delete("/" + cleanPath);
+  } catch {
+    return false;
   }
 }
 
@@ -443,7 +481,12 @@ export async function readLocalPayload(sitePath) {
   });
 }
 
-async function deleteLocalPayloads(paths) {
+/**
+ * Deletes staged local payloads for the given site paths from memory and IndexedDB.
+ * @param {string[]} paths - Site-relative file paths.
+ * @returns {Promise<void>}
+ */
+export async function deleteLocalPayloads(paths) {
   const cleanSet = (paths || []).map((p) => normalizeSiteRelativePath(p));
   for (const p of cleanSet) memoryPayloads.delete(p);
   const db = await openPayloadDb();

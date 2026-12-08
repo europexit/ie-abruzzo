@@ -92,6 +92,8 @@ test("pendingChanges tracks page + dependent artifacts, deduplicates, and partia
   assert.equal(byPath.get("_WOOSH_/sitemap.html").kind, "sitemap");
   assert.equal(byPath.get("sitemap.xml").kind, "sitemap-xml");
   assert.equal(byPath.get("feed.xml").kind, "feed");
+  assert.equal(inferChangeKind("/index_pm.json"), "search-index");
+  assert.equal(inferChangeKind("/about.html_pm.json"), "search-index");
   assert.equal(inferChangeKind("/pagemesh-indexes/index.json"), "search-index");
   assert.equal(inferChangeKind("/pagemesh-indexes/blank/index.html-pagemesh.json"), "search-index");
   assert.equal(inferChangeKind("/indexes/blank/index.html-pagemesh.json"), "search-index");

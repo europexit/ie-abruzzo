@@ -459,14 +459,13 @@ import "./woosh/PageMeshSearch.js";
                         <h4>Woosh Infrastructure &amp; Header Integration</h4>
                         <ul>
                             <li><strong>Header &amp; Edit Integration:</strong> Embedded via <code>/assets/nav.html</code> (<code>⌘K</code> / <code>Ctrl+K</code> shortcut). <code>checkAdminStatus()</code> reads <code>woosh.editMode</code> (plus optional <code>admin-key</code>) to surface the <strong>Save Page Index JSON</strong> action.</li>
-                            <li><strong>Automated Index Sync:</strong> Hooks <code>woosh:after-save</code> and <code>woosh:after-publish</code> via <code>registerLifecycleHook()</code> to write <code>/pagemesh-indexes/...</code> (<code>INDEX_FOLDER</code>) through <code>saveFileSmart()</code>, excluding <code>_WOOSH_/</code> system paths and cleaning transient search DOM during exports.</li>
+                            <li><strong>Automated Index Sync &amp; Deletion:</strong> Hooks <code>woosh:after-save</code> and <code>woosh:after-publish</code> via <code>registerLifecycleHook()</code> to write co-located <code>*_pm.json</code> files through <code>saveFileSmart()</code>, excluding <code>_WOOSH_/</code> system paths and cleaning transient search DOM during exports. Also hooks <code>woosh:after-delete</code> to prune the deleted page from <code>PageMeshDB</code> and emit <code>woosh:delete-file</code> so WOOSH removes the corresponding index file across active storage layers.</li>
                         </ul>
 
                         <h4>Embed Snippet</h4>
                         <pre><code>&lt;!-- Loaded via /_WOOSH_/woosh.js (or import PageMeshSearch.js directly) --&gt;
 &lt;page-mesh-search
   sitemap="/sitemap.xml"
-  index-folder="/pagemesh-indexes"
   index-class="search-indexable"
   reindex-interval="15m"
   min-chars="2"
@@ -479,8 +478,13 @@ import "./woosh/PageMeshSearch.js";
                             <li><strong>Section Discovery:</strong> Add <code>class="search-indexable"</code> (or your custom <code>index-class</code>) to indexable blocks or sections. Each section uses its element <code>id</code> (or first <code>h1</code>&ndash;<code>h6</code> <code>id</code>, falling back to <code>#section-1</code>, <code>#section-2</code>, etc.) to generate deep result anchors. If no element matches <code>index-class</code>, the indexer targets <code>#woosh-editable-content</code>, <code>block-editor</code>, or <code>main</code> (excluding <code>woosh-ui</code>, <code>page-mesh-search</code>, and <code>[data-woosh-artifact]</code>).</li>
                             <li><strong>Canonical Index Paths (<code>getIndexUrlForPage</code>):</strong>
                                 <ul>
-                                    <li>With <code>index-folder="/pagemesh-indexes"</code> (default <code>INDEX_FOLDER</code>): <code>/</code> resolves to <code>/pagemesh-indexes/index.json</code>, <code>/docs/intro</code> resolves to <code>/pagemesh-indexes/docs/intro.json</code>, and <code>/about.html</code> resolves to <code>/pagemesh-indexes/about.html-pagemesh.json</code> (with automatic candidate fallbacks to <code>/pagemesh-indexes/about.json</code> and <code>/about.html-pagemesh.json</code>).</li>
-                                    <li>With <code>index-folder=""</code> (empty): each index sits beside its HTML page (e.g., <code>/about.html</code> &rarr; <code>/about.html-pagemesh.json</code>).</li>
+                                    <li>By default, each index sits in the <strong>same folder as the indexed page</strong> with the <code>_pm.json</code> suffix (<code>DEFAULT_INDEX_SUFFIX</code>): <code>/</code> resolves to <code>/index_pm.json</code>, <code>/about.html</code> resolves to <code>/about.html_pm.json</code>, and <code>/docs/intro</code> resolves to <code>/docs/intro_pm.json</code> (with automatic candidate fallbacks for <code>/index.html_pm.json</code> and directory <code>index.html_pm.json</code> / <code>index_pm.json</code>).</li>
+                                    <li><strong><code>localStorage</code> Placement &amp; Suffix Overrides:</strong> Rather than HTML attributes (which can drift across templates), PageMesh reads two optional <code>localStorage</code> keys defined in <code>/_WOOSH_/lib/pageMesh.js</code>:
+                                        <ul>
+                                            <li><code>PM_INDEX_FOLDER_KEY</code> (<code>"pagemesh-folder"</code>): When non-null and set in <code>localStorage</code> (e.g. <code>localStorage.setItem("pagemesh-folder", "/indexes")</code>), places indexes under that root-relative folder (e.g. <code>/indexes/about.html_pm.json</code>). Unset or empty keeps co-located placement.</li>
+                                            <li><code>PM_INDEX_SUFFIX_KEY</code> (<code>"pagemesh-suffix"</code>): When non-null and set in <code>localStorage</code>, replaces the default <code>"_pm.json"</code> suffix.</li>
+                                        </ul>
+                                    </li>
                                 </ul>
                             </li>
                         </ul>
@@ -497,7 +501,6 @@ import "./woosh/PageMeshSearch.js";
                                 </thead>
                                 <tbody>
                                     <tr><td><code>sitemap</code> (<code>sitemap</code>, <code>sitemapUrl</code>)</td><td><code>"/sitemap.xml"</code></td><td>XML sitemap URL inspected for <code>&lt;loc&gt;</code> and <code>&lt;lastmod&gt;</code>. JS property <code>sitemapXml</code> accepts an inline XML string override.</td></tr>
-                                    <tr><td><code>index-folder</code> (<code>indexFolder</code>)</td><td><code>"/pagemesh-indexes"</code></td><td>Base folder for per-page JSON indexes (<code>INDEX_FOLDER</code>). Set <code>index-folder=""</code> to co-locate <code>*-pagemesh.json</code> beside HTML files.</td></tr>
                                     <tr><td><code>index-class</code> (<code>indexClass</code>)</td><td><code>"search-indexable"</code></td><td>CSS class selector scanned when indexing a page via <code>buildCurrentPageIndex()</code>.</td></tr>
                                     <tr><td><code>reindex-interval</code> (<code>reindexInterval</code>, <code>reindexIntervalMs</code>)</td><td><code>"15m"</code></td><td>Minimum age before automatic sitemap re-sync on mount (supports <code>s</code>, <code>m</code>, <code>h</code>, <code>d</code>, or raw milliseconds).</td></tr>
                                     <tr><td><code>min-chars</code> (<code>minChars</code>)</td><td><code>2</code></td><td>Minimum query characters before search runs (minimum <code>1</code>).</td></tr>
@@ -510,9 +513,9 @@ import "./woosh/PageMeshSearch.js";
                             </table>
                         </div>
                         <ul>
-                            <li><strong>Element Methods:</strong> <code>reindex(force = false, customXml = null)</code>, <code>syncWithSitemap(force = false, customXml = null)</code>, <code>executeSearch(query)</code>, <code>reindexCurrentPage(options = {})</code>, <code>saveCurrentPageIndex(options = {})</code>, <code>downloadCurrentPageIndex(options = {})</code>, <code>clearCache()</code>, <code>checkAdminStatus()</code>, <code>showWarning(message)</code>.</li>
-                            <li><strong>Custom Events:</strong> <code>pms:synced</code> (<code>detail: { total, updated, skipped, failed, timestamp }</code>), <code>pms:select</code> (cancelable; <code>detail: result</code>), <code>pms:index-generated</code> (<code>detail: pageIndexJson</code>), <code>pms:unsupported</code> (<code>detail: { supported, features, warnings }</code>).</li>
-                            <li><strong>Exported Library API (<code>/_WOOSH_/lib/pageMesh.js</code>):</strong> Exports <code>INDEX_FOLDER</code>, <code>PageMeshDB</code>, <code>canonicalizeUrlKey</code>, <code>tokenize</code>, <code>stemWesternEuropean</code>, <code>porterStemmerEn</code>, <code>normalizeText</code>, <code>getNormalizedPageView</code>, <code>buildCurrentPageIndex</code>, <code>buildPageIndex</code>, <code>savePageIndexFile</code>, <code>getIndexUrlForPage</code>, <code>getCandidateIndexUrls</code>, <code>parseSitemapEntries</code>, <code>syncSitemapIndexes</code>, <code>searchIndex</code> (supports optional <code>signal: AbortSignal</code> and returns per-result <code>lang</code>), <code>extractSnippet</code>, <code>highlightMatches</code>, and <code>checkBrowserSupport</code>.</li>
+                            <li><strong>Element Methods:</strong> <code>reindex(force = false, customXml = null)</code>, <code>syncWithSitemap(force = false, customXml = null)</code>, <code>executeSearch(query)</code>, <code>reindexCurrentPage(options = {})</code>, <code>saveCurrentPageIndex(options = {})</code>, <code>downloadCurrentPageIndex(options = {})</code>, <code>deletePageIndexForUrl(pageUrl)</code>, <code>clearCache()</code>, <code>checkAdminStatus()</code>, <code>showWarning(message)</code>.</li>
+                            <li><strong>Custom Events:</strong> <code>pms:synced</code> (<code>detail: { total, updated, skipped, failed, timestamp }</code>), <code>pms:select</code> (cancelable; <code>detail: result</code>), <code>pms:index-generated</code> (<code>detail: pageIndexJson</code>), <code>pms:index-deleted</code> (<code>detail: { pageUrl, indexPath, candidatePaths, results, handledByBus }</code>), <code>pms:unsupported</code> (<code>detail: { supported, features, warnings }</code>). Also dispatches <code>woosh:delete-file</code> when deleting a page's index.</li>
+                            <li><strong>Exported Library API (<code>/_WOOSH_/lib/pageMesh.js</code>):</strong> Exports <code>DEFAULT_INDEX_SUFFIX</code>, <code>PM_INDEX_FOLDER_KEY</code>, <code>PM_INDEX_SUFFIX_KEY</code>, <code>resolveIndexFolder</code>, <code>resolveIndexSuffix</code>, <code>PageMeshDB</code>, <code>canonicalizeUrlKey</code>, <code>tokenize</code>, <code>stemWesternEuropean</code>, <code>porterStemmerEn</code>, <code>normalizeText</code>, <code>getNormalizedPageView</code>, <code>buildCurrentPageIndex</code>, <code>buildPageIndex</code>, <code>savePageIndexFile</code>, <code>deletePageIndex</code>, <code>getIndexUrlForPage</code>, <code>getCandidateIndexUrls</code>, <code>parseSitemapEntries</code>, <code>syncSitemapIndexes</code>, <code>searchIndex</code> (supports optional <code>signal: AbortSignal</code> and returns per-result <code>lang</code>), <code>extractSnippet</code>, <code>highlightMatches</code>, and <code>checkBrowserSupport</code>.</li>
                         </ul>
 
                         <h4>Background Pre-Indexing After Page Load</h4>
@@ -540,18 +543,15 @@ window.addEventListener('load', () =&gt; {
   }
 });</code></pre>
 
-                        <p><strong>Method 2 &mdash; Service Worker Pre-Caching (<code>sw.js</code>):</strong> If your site uses a Service Worker for offline docs, add this handler to <code>sw.js</code> to prefetch all per-page index files on activation and serve them with Stale-While-Revalidate:</p>
-                        <pre><code>// In your sw.js (Service Worker): Prefetch &amp; cache all indexes on activation
+                        <p><strong>Method 2 &mdash; Service Worker Pre-Caching (<code>sw.js</code>):</strong> If your site uses a Service Worker for offline docs, add this handler to <code>sw.js</code> to prefetch all co-located <code>*_pm.json</code> index files on activation and serve them with Stale-While-Revalidate:</p>
+                        <pre><code>// In your sw.js (Service Worker): Prefetch &amp; cache all co-located indexes on activation
 const SEARCH_CACHE_NAME = 'pagemesh-cache-v1';
 
 function resolveIndexPath(locUrl) {
   let path = new URL(locUrl, self.location.origin).pathname;
-  if (path === '/') path = '/index';
   if (path.length &gt; 1 &amp;&amp; path.endsWith('/')) path = path.slice(0, -1);
-  if (path.endsWith('.html') || path.endsWith('.htm')) {
-    return `/pagemesh-indexes${path}-pagemesh.json`;
-  }
-  return `/pagemesh-indexes${path}.json`;
+  if (!path || path === '/') path = '/index';
+  return `${path}_pm.json`;
 }
 
 self.addEventListener('activate', (event) =&gt; {
@@ -579,7 +579,7 @@ self.addEventListener('activate', (event) =&gt; {
 // Stale-While-Revalidate caching for instant offline search responses
 self.addEventListener('fetch', (event) =&gt; {
   const url = new URL(event.request.url);
-  if (url.pathname.startsWith('/pagemesh-indexes/') || url.pathname.endsWith('-pagemesh.json')) {
+  if (url.pathname.endsWith('_pm.json')) {
     event.respondWith(
       caches.match(event.request).then(cached =&gt; {
         const fetchPromise = fetch(event.request).then(networkRes =&gt; {
