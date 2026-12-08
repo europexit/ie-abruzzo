@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <!-- Primary Meta Tags -->
+        <title>Blank Page</title>
+        <meta name="description" content="">
+        <meta name="keywords" content="">
+        <meta name="author" content="">
+
+        <!-- Open Graph / Facebook -->
+        <meta property="og:type" content="article">
+        <meta property="og:url" content="">
+        <meta property="og:title" content="">
+        <meta property="og:description" content="">
+        <meta property="og:image" content="">
+        <meta property="article:published_time" content="">
+        <meta property="article:author" content="">
+        <meta property="article:section" content="">
+
+        <!-- Twitter/X -->
+        <meta property="twitter:card" content="summary_large_image">
+        <meta property="twitter:title" content="">
+        <meta property="twitter:description" content="">
+
+        <!-- Canonical URL -->
+        <link rel="canonical" href="">
+
+        <!-- Breadcrumb Navigation -->
+        <link rel="up" href="../index.html" title="Home">
+
+        <!-- Schema.org Page-Level JSON-LD -->
+        <script type="application/ld+json" id="woosh-jsonld-graph">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "/_WOOSH_/site/blank/index.html#webpage",
+      "url": "/_WOOSH_/site/blank/index.html",
+      "headline": "Blank Page",
+      "description": "",
+      "inLanguage": "en",
+      "breadcrumb": { "@id": "/_WOOSH_/site/blank/index.html#breadcrumb" }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "/_WOOSH_/site/blank/index.html#breadcrumb",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Home", "item": "/" },
+        { "@type": "ListItem", "position": 2, "name": "WOOSH CMS", "item": "/_WOOSH_/site/index.html" },
+        { "@type": "ListItem", "position": 3, "name": "Blank Page", "item": "/_WOOSH_/site/blank/index.html" }
+      ]
+    }
+  ]
+}
+        </script>
+        <link rel="icon" type="image/x-icon" href="/favicon.ico">
+        <link rel="icon" type="image/svg+xml" href="/favicon.ico">
+        <meta name="color-scheme" content="light dark">
+        <script>
+            try {
+                const store = JSON.parse(localStorage.getItem("site-theme") || "{}");
+                const t = store.theme || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+                if (t) document.documentElement.dataset.theme = t;
+            } catch(e) {}
+        </script>
+        <link rel="stylesheet" href="./style.css">
+
+        <!-- Single Woosh entry-point script (handles themes, components & CMS toolbar) -->
+        <script type="module" src="/_WOOSH_/woosh.js"></script>
+    </head>
+
+    <body>
+        <a href="#main-content" class="skip-link">Skip to main content</a>
+        <header>
+            <a href="/_WOOSH_/site/index.html" class="logo" aria-label="Home">
+                <img src="./logo.svg" alt="Woosh Logo">
+            </a>
+            <input class="menu-btn" type="checkbox" id="menu-btn">
+            <label class="menu-icon" for="menu-btn" aria-label="Toggle navigation menu">
+                <span></span>
+            </label>
+
+            <nav>
+                <include-html src="../assets/nav.html" shadow="none"></include-html>
+                <noscript><a href="/sitemap.html">Site Navigation Map</a></noscript>
+            </nav>
+        </header>
+
+        <main id="main-content">
+            <section class="hero-section">
+                <auto-page-title></auto-page-title>
+            </section>
+            <div class="content-layout">
+                <article>
+                    <p>
+                        <jsonld-breadcrumblist></jsonld-breadcrumblist>
+                    </p>
+                    <block-editor id="woosh-editable-content"></block-editor>
+                </article>
+                <include-html src="../assets/sidebar.html" shadow="none"></include-html>
+            </div>
+        </main>
+        <footer>
+            <include-html src="../assets/footer.html"></include-html>
+        </footer>
+        <seo-auditor></seo-auditor>
+    </body>
+</html>
