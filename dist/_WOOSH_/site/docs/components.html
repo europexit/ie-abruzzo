@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Web Components Reference - WOOSH CMS</title>
+    <meta name="description" content="API reference for all WOOSH CMS Web Components: attributes, properties, CSS custom properties, methods, and events.">
+    <link rel="canonical" href="http://localhost:3000/_WOOSH_/site/docs/components.html">
+    <link rel="up" href="/_WOOSH_/site/docs/index.html" title="Documentation">
+    <script type="application/ld+json" id="woosh-jsonld-graph">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "TechArticle",
+      "@id": "/_WOOSH_/site/docs/components.html#webpage",
+      "url": "/_WOOSH_/site/docs/components.html",
+      "headline": "Web Components Reference - WOOSH CMS",
+      "description": "API reference for all WOOSH CMS Web Components: attributes, properties, CSS custom properties, methods, and events.",
+      "datePublished": "2026-11-13",
+      "author": { "@type": "Organization", "name": "Woosh" },
+      "mainEntityOfPage": "/_WOOSH_/site/docs/components.html",
+      "breadcrumb": { "@id": "/_WOOSH_/site/docs/components.html#breadcrumb" }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "/_WOOSH_/site/docs/components.html#breadcrumb",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Home", "item": "/" },
+        { "@type": "ListItem", "position": 2, "name": "Documentation", "item": "/_WOOSH_/site/docs/index.html" },
+        { "@type": "ListItem", "position": 3, "name": "Web Components Reference", "item": "/_WOOSH_/site/docs/components.html" }
+      ]
+    }
+  ]
+}
+    </script>
+    <link rel="icon" type="image/x-icon" href="/favicon.ico">
+    <link rel="icon" type="image/svg+xml" href="/favicon.ico">
+    <meta name="color-scheme" content="light dark">
+    <script>
+        try {
+            const store = JSON.parse(localStorage.getItem("site-theme") || "{}");
+            const t = store.theme || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+            if (t) document.documentElement.dataset.theme = t;
+        } catch(e) {}
+    </script>
+    <link rel="stylesheet" href="/_WOOSH_/site/blank/style.css">
+    <script type="module" src="/_WOOSH_/woosh.js"></script>
+</head>
+<body>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+    <header>
+        <a href="/_WOOSH_/site/index.html" class="logo" aria-label="WOOSH CMS Home"><img src="/_WOOSH_/site/blank/logo.svg" alt="Woosh Logo"></a>
+        <input class="menu-btn" type="checkbox" id="menu-btn">
+        <label class="menu-icon" for="menu-btn" aria-label="Toggle navigation menu"><span></span></label>
+        <nav>
+            <include-html src="/_WOOSH_/site/assets/nav.html" shadow="none"></include-html>
+            <noscript><a href="/_WOOSH_/sitemap.html">Static Navigation Map</a></noscript>
+        </nav>
+    </header>
+    <main id="main-content">
+        <section class="hero-section"><auto-page-title></auto-page-title></section>
+        <div class="content-layout">
+            <article>
+                <p><jsonld-breadcrumblist></jsonld-breadcrumblist></p>
+                <block-editor id="woosh-editable-content">
+                    <div class="woosh-doc-nav">
+                        <a href="/_WOOSH_/site/docs/index.html">Docs Hub</a>
+                        <a href="/_WOOSH_/site/docs/design.html">General Design</a>
+                        <a href="/_WOOSH_/site/docs/manual.html">User Manual</a>
+                        <a href="/_WOOSH_/site/docs/components.html">Components Reference</a>
+                        <a href="/_WOOSH_/site/docs/packaging.html">Packaging Guide</a>
+                        <a href="/_WOOSH_/site/docs/client-guide.html">Client Guide</a>
+                    </div>
+
+                    <p>
+                        Built-site plugins (<code>plugins/site/</code>, <code>plugins/woosh/</code>) are registered by <code>/_WOOSH_/plugins/register.js</code> via <code>/_WOOSH_/woosh.js</code>. Optional CMS UI plugins in <code>/_WOOSH_/CMS/</code> load only in Edit Mode.
+                    </p>
+
+                    <h2>Component Summary</h2>
+                    <div class="woosh-table-wrap">
+                        <table class="woosh-ref-table">
+                            <thead>
+                                <tr>
+                                    <th>Tag / Module</th>
+                                    <th>Source File</th>
+                                    <th>Category</th>
+                                    <th>Purpose</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr><td><code>&lt;include-html&gt;</code></td><td><code>IncludeHtml.js</code></td><td>Layout</td><td>Fetches and injects external HTML fragments</td></tr>
+                                <tr><td><code>&lt;auto-page-title&gt;</code></td><td><code>PageTitle.js</code></td><td>Layout</td><td>Renders and syncs <code>&lt;h1&gt;</code> from <code>document.title</code></td></tr>
+                                <tr><td><code>&lt;jsonld-breadcrumblist&gt;</code></td><td><code>JsonLdBreadcrumbs.js</code></td><td>Navigation</td><td>Renders breadcrumbs from Schema.org <code>BreadcrumbList</code> JSON-LD in <code>&lt;head&gt;</code></td></tr>
+                                <tr><td><code>&lt;auto-breadcrumbs&gt;</code></td><td><code>Breadcrumbs.js</code></td><td>Navigation</td><td><strong>Deprecated:</strong> Legacy URL-path breadcrumb generator (use <code>&lt;jsonld-breadcrumblist&gt;</code>)</td></tr>
+                                <tr><td><code>&lt;dynamic-indexer&gt;</code></td><td><code>Indexer.js</code></td><td>Navigation</td><td>Lists sibling pages in the same folder via <code>sitemap.xml</code></td></tr>
+                                <tr><td><code>&lt;peer-page-indexer&gt;</code></td><td><code>PeerPageIndexer.js</code></td><td>Navigation</td><td>Lists peer folders sharing the same <code>rel="up"</code></td></tr>
+                                <tr><td><code>&lt;site-menu&gt;</code></td><td><code>SiteMenu.js</code></td><td>Navigation</td><td>Shadow DOM responsive menu with active link detection</td></tr>
+                                <tr><td><code>&lt;theme-switcher&gt;</code></td><td><code>ThemeSwitcher.js</code></td><td>Theme</td><td>Toggles dark/light <code>data-theme</code> with localStorage persistence</td></tr>
+                                <tr><td><code>&lt;svg-icon&gt;</code></td><td><code>SvgIcon.js</code></td><td>Media</td><td>Fetches and inlines SVG icons for CSS <code>currentColor</code></td></tr>
+                                <tr><td><code>&lt;block-editor&gt;</code></td><td><code>CMS/plugins/BlockEditor.js</code></td><td>CMS</td><td>Inline HTML/Markdown block editor with undo &amp; snapshots</td></tr>
+                                <tr><td><code>&lt;form-editor&gt;</code></td><td><code>CMS/plugins/FormEditor.js</code></td><td>CMS</td><td>Document-wide editor for <code>form[data-woosh-form]</code></td></tr>
+                                <tr><td><code>&lt;woosh-ui&gt;</code></td><td><code>CMS/engine/WooshEngine.js</code></td><td>CMS</td><td>Floating CMS toolbar (lazy-loaded in Edit Mode)</td></tr>
+                                <tr><td><code>&lt;woosh-head-editor&gt;</code></td><td><code>CMS/plugins/HeadEditor.js</code></td><td>CMS (Admin)</td><td>Generic HTML <code>&lt;head&gt;</code>, JSON-LD, and Autofill editor</td></tr>
+                                <tr><td><code>&lt;woosh-source-studio&gt;</code></td><td><code>CMS/plugins/SourceStudio.js</code></td><td>CMS (Admin)</td><td>Raw <code>&lt;body&gt;</code>, CSS, fragment partial, and site file studio</td></tr>
+                                <tr><td><code>&lt;sitemap-editor&gt;</code></td><td><code>CMS/plugins/SitemapEditor.js</code></td><td>CMS</td><td>Modal/inline sitemap sequence, folder, and draft manager</td></tr>
+                                <tr><td><code>&lt;base-url-editor&gt;</code> / <code>&lt;base-url&gt;</code></td><td><code>CMS/plugins/BaseUrlEditor.js</code></td><td>CMS</td><td>Tests and previews <code>&lt;base href="..."&gt;</code> resolution</td></tr>
+                                <tr><td><code>&lt;seo-auditor&gt;</code></td><td><code>site/SeoAuditor.js</code> + <code>woosh/SeoAuditorAdapter.js</code></td><td>SEO / Adapter</td><td>Standalone vanilla SEO auditor + Woosh event-driven adapter plugin</td></tr>
+                                <tr><td><code>&lt;social-share-buttons&gt;</code></td><td><code>SocialShareButtons.js</code></td><td>UI</td><td>Share buttons for major &amp; federated social networks</td></tr>
+                                <tr><td><code>&lt;paypal-button&gt;</code></td><td><code>PayPalButton.js</code></td><td>Payments</td><td>Static PayPal checkout, donation, and subscription button</td></tr>
+                                <tr><td><code>&lt;stripe-button&gt;</code></td><td><code>StripeButton.js</code></td><td>Payments</td><td>Static Stripe Payment Links and Buy Button embed</td></tr>
+                                <tr><td><code>&lt;copyable-field&gt;</code></td><td><code>CopyableField.js</code></td><td>UI</td><td>Read-only text area with clipboard copy button</td></tr>
+                                <tr><td><code>&lt;flash-msg&gt;</code></td><td><code>FlashMsg.js</code></td><td>UI</td><td>Displays and consumes one-time <code>sessionStorage</code> messages</td></tr>
+                                <tr><td><code>&lt;double-clickable&gt;</code></td><td><code>DoubleTap.js</code></td><td>Interaction</td><td>Dispatches normalized <code>double-tap</code> pointer/touch events</td></tr>
+                                <tr><td><code>&lt;slide-show&gt;</code></td><td><code>SlideShow.js</code></td><td>Media</td><td>Figure-based carousel with swipe and 1:1 zoom</td></tr>
+                                <tr><td><code>&lt;i18n-provider&gt;</code></td><td><code>site/I18nProvider.js</code></td><td>i18n</td><td>Zero-dependency DOM &amp; <code>Intl</code> webpage translator</td></tr>
+                                <tr><td><code>&lt;page-mesh-search&gt;</code></td><td><code>PageMeshSearch.js</code></td><td>Search</td><td>Zero-dependency offline-first sitemap-driven local search engine</td></tr>
+                                <tr><td><code>MetaFallbacks</code></td><td><code>MetaFallbacks.js</code></td><td>SEO</td><td>Side-effect module populating empty OG/Twitter/JSON-LD tags</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="woosh-notice" id="skipping-components">
+                        <h2>Skipping Components Your Site Does Not Need</h2>
+                        <p>
+                            To reduce JavaScript payloads on production pages, either comment out unused <code>import</code> lines in <code>/_WOOSH_/plugins/register.js</code> or import only the specific plugin scripts your template uses directly:
+                        </p>
+                        <ul>
+                            <li><strong>Option A &mdash; Prune <code>/_WOOSH_/plugins/register.js</code>:</strong> Comment out or delete the <code>import "./...js";</code> lines for components your site never uses (and optionally delete <code>/_WOOSH_/CMS/</code> on production hosts).</li>
+                            <li><strong>Option B &mdash; Standalone Imports on Public Pages:</strong> Omit <code>woosh.js</code> on lean public pages that do not need in-browser editing, and import only the exact modules you render (for example, <code>&lt;script type="module" src="/_WOOSH_/plugins/woosh/PageMeshSearch.js"&gt;&lt;/script&gt;</code>).</li>
+                        </ul>
+                        <div class="woosh-table-wrap">
+                            <table class="woosh-ref-table">
+                                <thead>
+                                    <tr>
+                                        <th>Module</th>
+                                        <th>Required By</th>
+                                        <th>Safe to Skip When&hellip;</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td><code>BlockEditor.js</code>, <code>SvgIcon.js</code></td>
+                                        <td>CMS Edit Mode (<code>&lt;woosh-ui&gt;</code>)</td>
+                                        <td>Keep if using in-browser editing (<code>SvgIcon.js</code> renders toolbar flash icons; <code>BlockEditor.js</code> powers inline edits).</td>
+                                    </tr>
+                                    <tr>
+                                        <td><code>SitemapEditor.js</code>, <code>BaseUrlEditor.js</code>, <code>FormEditor.js</code></td>
+                                        <td>Toolbar <em>Sitemap</em> / <em>Base</em> / <em>Forms</em> buttons</td>
+                                        <td>Safe to skip if you never click those toolbar buttons or embed those tags.</td>
+                                    </tr>
+                                    <tr>
+                                        <td><code>IncludeHtml.js</code>, <code>PageTitle.js</code>, <code>JsonLdBreadcrumbs.js</code>, <code>ThemeSwitcher.js</code>, <code>MetaFallbacks.js</code></td>
+                                        <td>Page layout &amp; metadata shell</td>
+                                        <td>Skip any tag you do not place in your HTML templates (or after exporting static HTML with <code>Orig</code> unchecked).</td>
+                                    </tr>
+                                    <tr>
+                                        <td><code>PageMeshSearch.js</code>, <code>Indexer.js</code>, <code>PeerPageIndexer.js</code>, <code>SiteMenu.js</code>, <code>site/I18nProvider.js</code>, <code>site/SeoAuditor.js</code>, <code>woosh/SeoAuditorAdapter.js</code>, <code>SocialShareButtons.js</code>, <code>PayPalButton.js</code>, <code>StripeButton.js</code>, <code>CopyableField.js</code>, <code>FlashMsg.js</code>, <code>DoubleTap.js</code>, <code>SlideShow.js</code></td>
+                                        <td>Self-contained feature tags</td>
+                                        <td>Always safe to skip if the corresponding HTML tag is unused on your site.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <pre><code>// Example: minimal /_WOOSH_/plugins/register.js for a docs site
+import "./woosh/IncludeHtml.js";
+import "./site/PageTitle.js";
+import "./site/JsonLdBreadcrumbs.js";
+import "./site/ThemeSwitcher.js";
+import "./site/SvgIcon.js";
+import "./woosh/PageMeshSearch.js";
+// Commented out unused modules:
+// import "./site/SlideShow.js";
+// import "./site/SocialShareButtons.js";
+// import "./site/DoubleTap.js";
+// import "./site/CopyableField.js";</code></pre>
+                    </div>
+
+                    <div class="component-entry" id="comp-include-html">
+                        <h3><code>&lt;include-html&gt;</code> &mdash; <code>IncludeHtml.js</code></h3>
+                        <p>Fetches external HTML fragments (navbars, sidebars, footers) without build tools. When <code>shadow</code> is omitted, the host element replaces itself with the fetched content.</p>
+                        <ul>
+                            <li><strong>Attributes:</strong> <code>src</code> (required URI), <code>shadow</code> (<code>"open" | "closed" | "none"</code>), <code>filter-tag</code> (tag name to extract), <code>filter-regexp</code> (case-insensitive capture pattern).</li>
+                            <li><strong>Events:</strong> <code>load</code>, <code>error</code> (bubbling, composed <code>CustomEvent</code> with <code>detail.src</code>).</li>
+                        </ul>
+                        <pre><code>&lt;include-html src="/_WOOSH_/site/assets/nav.html" shadow="none"&gt;&lt;/include-html&gt;</code></pre>
+                    </div>
+
+                    <div class="component-entry" id="comp-auto-page-title">
+                        <h3><code>&lt;auto-page-title&gt;</code> &mdash; <code>PageTitle.js</code></h3>
+                        <p>Creates and keeps an <code>&lt;h1 class="auto-title"&gt;</code> synchronized with <code>document.title</code> via a <code>MutationObserver</code> on <code>document.head</code>, falling back to <code>"Untitled Page"</code>.</p>
+                        <pre><code>&lt;auto-page-title&gt;&lt;/auto-page-title&gt;</code></pre>
+                    </div>
+
+                    <div class="component-entry" id="comp-jsonld-breadcrumblist">
+                        <h3><code>&lt;jsonld-breadcrumblist&gt;</code> &mdash; <code>JsonLdBreadcrumbs.js</code></h3>
+                        <p>Reads Schema.org <code>BreadcrumbList</code> structured data from <code>&lt;script type="application/ld+json"&gt;</code> in <code>&lt;head&gt;</code> (including unified <code>#woosh-jsonld-graph</code> <code>@graph</code> nodes and standalone <code>BreadcrumbList</code> blocks) and renders an accessible <code>&lt;nav aria-label="Breadcrumb"&gt;&lt;ol&gt;</code> trail. Automatically re-renders when <code>&lt;head&gt;</code> JSON-LD changes via <code>MutationObserver</code> or <code>woosh:meta-updated</code> without runtime network fetches. The WOOSH Meta Editor, Head Editor, New Page Creator, and Block Editor social mode auto-populate <code>BreadcrumbList</code> from <code>&lt;link rel="up"&gt;</code> (copying same-origin parent trails or using cross-site <code>rel="up"</code> <code>title</code> attributes).</p>
+                        <ul>
+                            <li><strong>Attributes:</strong> <code>separator</code> (default <code>"&rsaquo;"</code>).</li>
+                            <li><strong>CSS Properties:</strong> <code>--breadcrumb-gap</code>, <code>--breadcrumb-color</code>, <code>--breadcrumb-current-color</code>, <code>--breadcrumb-separator-color</code>, <code>--breadcrumb-font-size</code>.</li>
+                        </ul>
+                        <pre><code>&lt;jsonld-breadcrumblist&gt;&lt;/jsonld-breadcrumblist&gt;
+&lt;jsonld-breadcrumblist separator="/"&gt;&lt;/jsonld-breadcrumblist&gt;</code></pre>
+                    </div>
+
+                    <div class="component-entry" id="comp-auto-breadcrumbs">
+                        <h3><code>&lt;auto-breadcrumbs&gt;</code> &mdash; <code>Breadcrumbs.js</code> <em>(Deprecated)</em></h3>
+                        <p><strong>Deprecated:</strong> Use <a href="#comp-jsonld-breadcrumblist"><code>&lt;jsonld-breadcrumblist&gt;</code></a> with Schema.org <code>BreadcrumbList</code> JSON-LD in <code>&lt;head&gt;</code> instead. Kept registered for backwards compatibility with legacy pages. Builds an accessible <code>&lt;nav aria-label="Breadcrumb"&gt;</code> from <code>window.location.pathname</code> and humanizes path slugs.</p>
+                        <ul>
+                            <li><strong>Attributes:</strong> <code>root-label</code> (default <code>"Home"</code>), <code>root-href</code> (default <code>"/"</code>), <code>separator</code> (default <code>"&rsaquo;"</code>), <code>current</code> (optional last-crumb override).</li>
+                            <li><strong>CSS Properties:</strong> <code>--breadcrumb-gap</code>, <code>--breadcrumb-color</code>, <code>--breadcrumb-current-color</code>, <code>--breadcrumb-separator-color</code>, <code>--breadcrumb-font-size</code>.</li>
+                        </ul>
+                        <pre><code>&lt;auto-breadcrumbs root-label="Home" separator="/"&gt;&lt;/auto-breadcrumbs&gt;</code></pre>
+                    </div>
+
+                    <div class="component-entry" id="comp-dynamic-indexer">
+                        <h3><code>&lt;dynamic-indexer&gt;</code> &mdash; <code>Indexer.js</code></h3>
+                        <p>Renders a <code>&lt;ul class="woosh-dynamic-indexer-list"&gt;</code> of non-system HTML pages residing in the same folder, strictly ordered by <code>sitemap.xml</code>.</p>
+                        <ul>
+                            <li><strong>Attributes:</strong> <code>folder</code> (defaults to current folder), <code>start</code> (URI to begin listing from), <code>reverse</code>, <code>exclude-current</code> (default <code>"true"</code>), <code>exclude-index</code> (default <code>"true"</code> when siblings exist).</li>
+                        </ul>
+                        <pre><code>&lt;dynamic-indexer folder="/docs/"&gt;&lt;/dynamic-indexer&gt;</code></pre>
+                    </div>
+
+                    <div class="component-entry" id="comp-peer-page-indexer">
+                        <h3><code>&lt;peer-page-indexer&gt;</code> &mdash; <code>PeerPageIndexer.js</code></h3>
+                        <p>Indexes sibling directory index pages (for example <code>/section/a/index.html</code> and <code>/section/b/index.html</code>) that share the same <code>&lt;link rel="up"&gt;</code> target, ordered by <code>sitemap.xml</code>.</p>
+                        <ul>
+                            <li><strong>Attributes:</strong> <code>target</code> (defaults to current page), <code>format</code> (<code>"grid"</code> default or <code>"list"</code>), <code>exclude-current</code> (default <code>"false"</code>), <code>reverse</code>.</li>
+                        </ul>
+                        <pre><code>&lt;peer-page-indexer format="grid"&gt;&lt;/peer-page-indexer&gt;</code></pre>
+                    </div>
+
+                    <div class="component-entry" id="comp-site-menu">
+                        <h3><code>&lt;site-menu&gt;</code> &mdash; <code>SiteMenu.js</code></h3>
+                        <p>Shadow DOM horizontal navigation bar with automatic mobile hamburger drawer and <code>active</code> / <code>aria-current="page"</code> highlighting on slotted <code>&lt;a&gt;</code> links.</p>
+                        <ul>
+                            <li><strong>CSS Properties:</strong> <code>--bg-color</code>, <code>--text-color</code>.</li>
+                        </ul>
+                        <pre><code>&lt;site-menu&gt;
+  &lt;a href="/"&gt;Home&lt;/a&gt;
+  &lt;a href="/_WOOSH_/site/docs/index.html"&gt;Docs&lt;/a&gt;
+&lt;/site-menu&gt;</code></pre>
+                    </div>
+
+                    <div class="component-entry" id="comp-theme-switcher">
+                        <h3><code>&lt;theme-switcher&gt;</code> &mdash; <code>ThemeSwitcher.js</code></h3>
+                        <p>Accessible button element (<code>role="button"</code>, keyboard Enter/Space support) that toggles <code>document.documentElement.dataset.theme</code> between <code>"dark"</code> and <code>"light"</code> and saves the selection in <code>localStorage</code> key <code>site-theme</code>.</p>
+                        <ul>
+                            <li><strong>Attributes:</strong> <code>default-icon</code> (renders inline half-moon SVG), <code>theme-change-event</code> (dispatches custom event name or <code>"theme-change"</code> on <code>document</code> with <code>detail: { theme }</code>).</li>
+                        </ul>
+                        <pre><code>&lt;theme-switcher default-icon theme-change-event="theme-change"&gt;&lt;/theme-switcher&gt;</code></pre>
+                    </div>
+
+                    <div class="component-entry" id="comp-svg-icon">
+                        <h3><code>&lt;svg-icon&gt;</code> &mdash; <code>SvgIcon.js</code></h3>
+                        <p>Fetches an external <code>.svg</code> icon (such as those in <code>/_WOOSH_/ionicons/svg/</code>) and replaces itself with the raw inline <code>&lt;svg&gt;</code>, forwarding classes and accessibility attributes so CSS <code>color</code> / <code>currentColor</code> works naturally across themes.</p>
+                        <ul>
+                            <li><strong>Attributes:</strong> <code>src</code> (SVG URL), <code>aria-label</code> (sets <code>role="img"</code>; when omitted, sets <code>aria-hidden="true"</code>), <code>class</code>, <code>style</code>.</li>
+                        </ul>
+                        <pre><code>&lt;svg-icon src="/_WOOSH_/ionicons/svg/settings.svg" class="icon" aria-label="Settings"&gt;&lt;/svg-icon&gt;</code></pre>
+                    </div>
+
+                    <div class="component-entry" id="comp-block-editor">
+                        <h3><code>&lt;block-editor&gt;</code> &mdash; <code>BlockEditor.js</code></h3>
+                        <p>In-place block content editor supporting raw HTML editing, bidirectional Markdown conversion (<code>MD</code> button), tag switching, attribute editing, nested container drilling, block copy/paste/reordering, undo/redo, and named snapshots.</p>
+                        <ul>
+                            <li><strong>Constraint:</strong> Exactly <strong>one</strong> <code>&lt;block-editor id="woosh-editable-content"&gt;</code> instance must appear per page so undo history keys and serializer output remain unambiguous.</li>
+                            <li><strong>Attributes / Properties:</strong> <code>editable</code> (boolean attribute &amp; getter/setter), <code>.value</code> (HTML getter/setter).</li>
+                            <li><strong>Methods:</strong> <code>saveVersion(label)</code>, <code>getVersions()</code>, <code>undo()</code>, <code>redo()</code>, <code>pushSnapshot()</code>.</li>
+                            <li><strong>Integration:</strong> Clicking inside a <code>&lt;form data-woosh-form&gt;</code> surfaces a <strong>Form Editor</strong> handoff button that dispatches <code>woosh:open-form-editor</code>.</li>
+                        </ul>
+                        <pre><code>&lt;block-editor id="woosh-editable-content"&gt;&lt;/block-editor&gt;</code></pre>
+                    </div>
+
+                    <div class="component-entry" id="comp-form-editor">
+                        <h3><code>&lt;form-editor&gt;</code> &mdash; <code>FormEditor.js</code></h3>
+                        <p>Document-wide form schema and data inspector. The <code>&lt;form-editor&gt;</code> tag defines where the anchored panel sits (hidden until opened) and manages every <code>&lt;form data-woosh-form&gt;</code> anywhere on the page.</p>
+                        <ul>
+                            <li><strong>Form Markers:</strong> <code>data-woosh-form</code> registers a <code>&lt;form&gt;</code> as manageable; <code>data-woosh-form-target</code> marks a form for automatic preselection when opened.</li>
+                            <li><strong>Attributes / Properties:</strong> <code>open</code>, <code>editable</code>.</li>
+                            <li><strong>Methods &amp; Static API:</strong> <code>FormEditor.openEditor(targetForm)</code>, <code>open(targetForm)</code>, <code>close()</code>, <code>toggle()</code>, <code>showFormList()</code>.</li>
+                            <li><strong>Events:</strong> Listens for <code>woosh:open-form-editor</code> (<code>detail: { form }</code>); dispatches <code>woosh-form-change</code>, <code>woosh-form-editor-open</code>, and <code>woosh-form-editor-close</code>.</li>
+                        </ul>
+                        <pre><code>&lt;form data-woosh-form&gt;...&lt;/form&gt;
+&lt;form-editor&gt;&lt;/form-editor&gt;</code></pre>
+                    </div>
+
+                    <div class="component-entry" id="comp-woosh-ui">
+                        <h3><code>&lt;woosh-ui&gt;</code> &mdash; <code>CMS/engine/WooshEngine.js</code></h3>
+                        <p>Shadow DOM authoring toolbar coordinating CMS plugins via DOM <code>CustomEvent</code>s (including role-gated <code>Meta</code> and <code>Source</code> triggers, Undo/Redo, Snapshots, <code>Orig</code> mode, Persist/Publish/Download, New Page, and Delete). See <a href="/_WOOSH_/site/docs/manual.html#save-workflow-integration">Custom JavaScript Events</a> for the event &amp; barrier API.</p>
+                        <ul>
+                            <li><strong>Properties &amp; Methods:</strong> <code>.renderOriginal</code> (mirrors <code>&lt;html data-woosh-orig="true|false"&gt;</code>), <code>savePage()</code>, <code>isCurrentDraft()</code>, <code>getSuggestedFilename()</code>.</li>
+                        </ul>
+                    </div>
+
+                    <div class="component-entry" id="comp-woosh-head-editor">
+                        <h3><code>&lt;woosh-head-editor&gt;</code> &mdash; <code>CMS/plugins/HeadEditor.js</code></h3>
+                        <p>Admin-only generic editor for any HTML <code>&lt;head&gt;</code> element (meta, link, base, script, style, raw JSON-LD block, and candidate Autofill scanner). In Editor Mode, <code>&lt;woosh-meta-plugin&gt;</code> renders a safe SEO form instead.</p>
+                        <ul>
+                            <li><strong>Methods:</strong> <code>loadFromDocument(doc, siteConfig)</code>, <code>applyToDocument(doc)</code>, <code>getJsonLdErrors()</code>, <code>closeAutofillPanel()</code>.</li>
+                        </ul>
+                    </div>
+
+                    <div class="component-entry" id="comp-woosh-source-studio">
+                        <h3><code>&lt;woosh-source-studio&gt;</code> &mdash; <code>CMS/plugins/SourceStudio.js</code></h3>
+                        <p>Admin-only code editor modal and inline page trigger overlay for editing full <code>&lt;body&gt;</code> HTML, linked/<code>@import</code>/inline CSS, <code>&lt;include-html&gt;</code> fragments, and site text files scoped by active folder, <code>rel="up"</code> parent, and <code>sitemap.html</code> child pages (with site-wide search filtering, path confinement, and text-extension rules).</p>
+                        <ul>
+                            <li><strong>Events:</strong> Listens to <code>woosh:open-source-studio</code>; emits <code>woosh:body-source-updated</code>, <code>woosh:fragment-updated</code>, and <code>woosh:css-updated</code>.</li>
+                        </ul>
+                    </div>
+
+                    <div class="component-entry" id="comp-sitemap-editor">
+                        <h3><code>&lt;sitemap-editor&gt;</code> &mdash; <code>SitemapEditor.js</code></h3>
+                        <p>Visual manager for <code>/_WOOSH_/sitemap.html</code> and <code>/sitemap.xml</code>. Supports reordering folders and pages (controlling indexers and sequence), inspecting/restoring commented drafts, and discovering unlisted HTML files.</p>
+                        <ul>
+                            <li><strong>Attributes:</strong> <code>mode</code> (<code>"modal"</code> default or <code>"inline"</code>).</li>
+                            <li><strong>Methods:</strong> <code>open()</code>, <code>close()</code>, <code>show()</code>, <code>toggle()</code>, <code>loadData()</code>.</li>
+                        </ul>
+                        <pre><code>&lt;sitemap-editor mode="modal"&gt;&lt;/sitemap-editor&gt;</code></pre>
+                    </div>
+
+                    <div class="component-entry" id="comp-base-url-editor">
+                        <h3><code>&lt;base-url-editor&gt;</code> / <code>&lt;base-url&gt;</code> &mdash; <code>BaseUrlEditor.js</code></h3>
+                        <p>Resolves the configured site base URL from element attributes, page <code>&lt;meta&gt;</code> tags, or <code>_WOOSH_/sitemap.html</code>, and lets authors test or inject <code>&lt;base href="..."&gt;</code> resolution on relative links and assets.</p>
+                        <ul>
+                            <li><strong>Attributes:</strong> <code>siteurl</code>, <code>base-url</code>, <code>mode</code> (<code>"inline"</code> or <code>"floating"</code>), <code>collapsed</code>.</li>
+                            <li><strong>Aliases:</strong> Registered as both <code>&lt;base-url-editor&gt;</code> and <code>&lt;base-url&gt;</code>.</li>
+                        </ul>
+                        <pre><code>&lt;base-url-editor mode="floating"&gt;&lt;/base-url-editor&gt;</code></pre>
+                    </div>
+
+                    <div class="component-entry" id="comp-seo-auditor">
+                        <h3><code>&lt;seo-auditor&gt;</code> &mdash; <code>site/SeoAuditor.js</code> + <code>woosh/SeoAuditorAdapter.js</code></h3>
+                        <p>Audits title length, meta descriptions, canonical links, Open Graph, headings, image <code>alt</code> text, and JSON-LD. Demonstrates the <a href="#converting-generic-components">vanilla + adapter split pattern</a> (import <code>site/SeoAuditor.js</code> standalone, or load <code>SeoAuditorAdapter.js</code> for Woosh Edit Mode/save integration).</p>
+                        <ul>
+                            <li><strong>Attributes:</strong> <code>enabled</code>, <code>active</code>, <code>floating</code>.</li>
+                            <li><strong>Vanilla Exports (<code>site/SeoAuditor.js</code>):</strong> <code>SeoAuditor</code>, <code>runSeoAudit(doc)</code>, <code>formatSeoReportMarkdown(audit, pathname)</code>, <code>escapeHtml(str)</code>.</li>
+                            <li><strong>Adapter Exports (<code>woosh/SeoAuditorAdapter.js</code>):</strong> <code>WooshSeoAuditor</code> (<code>&lt;woosh-seo-auditor&gt;</code>), <code>attachSeoAuditorAdapter()</code>, <code>syncSeoAuditorInstances()</code>, <code>isWooshAuditorActive()</code>.</li>
+                            <li><strong>Methods:</strong> <code>runAudit()</code>, <code>openPanel()</code>, <code>closePanel()</code>, <code>refreshAudit()</code>.</li>
+                        </ul>
+                        <pre><code>&lt;!-- Standalone page --&gt;
+&lt;script type="module" src="/_WOOSH_/plugins/site/SeoAuditor.js"&gt;&lt;/script&gt;
+&lt;seo-auditor enabled floating&gt;&lt;/seo-auditor&gt;
+
+&lt;!-- Woosh page (via woosh.js or direct adapter) --&gt;
+&lt;seo-auditor&gt;&lt;/seo-auditor&gt;</code></pre>
+                    </div>
+
+                    <div class="component-entry" id="comp-social-share-buttons">
+                        <h3><code>&lt;social-share-buttons&gt;</code> &mdash; <code>SocialShareButtons.js</code></h3>
+                        <p>Renders share buttons for Facebook, Twitter/X, LinkedIn, Telegram, and Mastodon using live <code>window.location.href</code> and <code>document.title</code> (observed via <code>MutationObserver</code>).</p>
+                        <ul>
+                            <li><strong>CSS Properties:</strong> <code>--button-bg</code>, <code>--button-hover</code>, <code>--button-text</code>, <code>--button-padding</code>, <code>--button-gap</code>, <code>--button-border-radius</code>.</li>
+                        </ul>
+                        <pre><code>&lt;social-share-buttons&gt;&lt;/social-share-buttons&gt;</code></pre>
+                    </div>
+
+                    <div class="component-entry" id="comp-paypal-button">
+                        <h3><code>&lt;paypal-button&gt;</code> &mdash; <code>PayPalButton.js</code></h3>
+                        <p>Self-contained static-site PayPal button requiring zero external scripts for <code>payment-link</code>, <code>paypal-me</code>, <code>hosted-button-id</code>, or <code>business</code> Checkout/Donate/Subscribe/Cart URLs, with optional on-demand PayPal JS SDK mounting (<code>client-id</code> + <code>use-sdk</code>).</p>
+                        <ul>
+                            <li><strong>Attributes:</strong> <code>mode</code> (<code>"buy" | "donate" | "subscribe" | "cart" | "link"</code>), <code>payment-link</code> / <code>href</code>, <code>paypal-me</code>, <code>hosted-button-id</code>, <code>business</code>, <code>item-name</code>, <code>description</code>, <code>amount</code>, <code>amounts</code> (comma-separated presets), <code>allow-custom-amount</code>, <code>currency</code> (default <code>"USD"</code>), <code>period</code> (<code>"D" | "W" | "M" | "Y"</code>), <code>frequency</code>, <code>label</code>, <code>theme</code> (<code>"gold" | "blue" | "dark" | "site"</code>), <code>target</code> (<code>"_blank" | "_self"</code>), <code>return-url</code>, <code>cancel-url</code>, <code>locale</code>, <code>sandbox</code>, <code>allow-custom-domain</code>, <code>client-id</code>, <code>use-sdk</code>.</li>
+                            <li><strong>Method &amp; Events:</strong> <code>getCheckoutUrl()</code>; emits <code>paypal-click</code> (cancelable), <code>paypal-amount-change</code>, <code>paypal-ready</code>, <code>paypal-approve</code>, and <code>paypal-error</code>.</li>
+                            <li><strong>CSS Properties:</strong> <code>--paypal-btn-bg</code>, <code>--paypal-btn-hover</code>, <code>--paypal-btn-color</code>, <code>--paypal-btn-radius</code>, <code>--paypal-btn-padding</code>, <code>--paypal-card-padding</code>, <code>--paypal-card-radius</code>, <code>--paypal-font-family</code>.</li>
+                        </ul>
+                        <pre><code>&lt;paypal-button
+  mode="donate"
+  paypal-me="myhandle"
+  amounts="5,15,30"
+  allow-custom-amount
+  currency="USD"
+  item-name="Support This Project"
+&gt;&lt;/paypal-button&gt;</code></pre>
+                    </div>
+
+                    <div class="component-entry" id="comp-stripe-button">
+                        <h3><code>&lt;stripe-button&gt;</code> &mdash; <code>StripeButton.js</code></h3>
+                        <p>Self-contained static-site Stripe button supporting zero-dependency <code>payment-link</code> (<code>href</code>) checkout links or optional on-demand <code>&lt;stripe-buy-button&gt;</code> embeds (<code>buy-button-id</code> + <code>publishable-key</code>). Explicitly blocks secret/restricted keys (<code>sk_*</code>, <code>rk_*</code>) in client HTML.</p>
+                        <ul>
+                            <li><strong>Attributes:</strong> <code>payment-link</code> / <code>href</code>, <code>buy-button-id</code>, <code>publishable-key</code> (<code>pk_live_*</code> / <code>pk_test_*</code>), <code>use-embed</code>, <code>label</code>, <code>item-name</code>, <code>description</code>, <code>amount</code>, <code>currency</code> (default <code>"USD"</code>), <code>interval</code> (<code>"month" | "year" | "week"</code>), <code>prefilled-email</code>, <code>client-reference-id</code>, <code>promo-code</code>, <code>locale</code>, <code>theme</code> (<code>"indigo" | "dark" | "outline" | "site"</code>), <code>target</code> (<code>"_blank" | "_self"</code>), <code>allow-custom-domain</code>.</li>
+                            <li><strong>Method &amp; Events:</strong> <code>getCheckoutUrl()</code>; emits <code>stripe-click</code> (cancelable), <code>stripe-ready</code>, and <code>stripe-error</code>.</li>
+                            <li><strong>CSS Properties:</strong> <code>--stripe-btn-bg</code>, <code>--stripe-btn-hover</code>, <code>--stripe-btn-color</code>, <code>--stripe-btn-radius</code>, <code>--stripe-btn-padding</code>, <code>--stripe-card-radius</code>, <code>--stripe-font-family</code>.</li>
+                        </ul>
+                        <pre><code>&lt;stripe-button
+  payment-link="https://buy.stripe.com/test_exampleLink"
+  item-name="Pro License"
+  amount="29.00"
+  currency="USD"
+  theme="site"
+&gt;&lt;/stripe-button&gt;</code></pre>
+                    </div>
+
+                    <div class="component-entry" id="comp-copyable-field">
+                        <h3><code>&lt;copyable-field&gt;</code> &mdash; <code>CopyableField.js</code></h3>
+                        <p>Displays its text content inside an auto-sized read-only <code>&lt;textarea&gt;</code> paired with a one-click clipboard copy button and status confirmation.</p>
+                        <ul>
+                            <li><strong>CSS Properties:</strong> <code>--background</code>, <code>--border</code>.</li>
+                        </ul>
+                        <pre><code>&lt;copyable-field&gt;npm run start&lt;/copyable-field&gt;</code></pre>
+                    </div>
+
+                    <div class="component-entry" id="comp-flash-msg">
+                        <h3><code>&lt;flash-msg&gt;</code> &mdash; <code>FlashMsg.js</code></h3>
+                        <p>Reads any pending <code>flashmsg</code> key from <code>nsstore</code> (<code>sessionStorage</code>) on connect, renders its text, and clears the key immediately.</p>
+                        <pre><code>&lt;flash-msg&gt;&lt;/flash-msg&gt;</code></pre>
+                    </div>
+
+                    <div class="component-entry" id="comp-double-clickable">
+                        <h3><code>&lt;double-clickable&gt;</code> &mdash; <code>DoubleTap.js</code></h3>
+                        <p>Normalizes desktop <code>dblclick</code> and mobile double-tap touch gestures within a 300ms threshold, emitting a <code>double-tap</code> event with <code>detail.target</code>.</p>
+                        <ul>
+                            <li><strong>Attributes:</strong> <code>prevent-bubbles</code>, <code>prevent-composed</code>, <code>prevent-cancelable</code>.</li>
+                        </ul>
+                        <pre><code>&lt;double-clickable&gt;&lt;span&gt;Double-tap target&lt;/span&gt;&lt;/double-clickable&gt;</code></pre>
+                    </div>
+
+                    <div class="component-entry" id="comp-slide-show">
+                        <h3><code>&lt;slide-show&gt;</code> &mdash; <code>SlideShow.js</code></h3>
+                        <p>Shadow DOM carousel expecting slotted <code>&lt;figure&gt;</code> children. Supports arrow buttons, keyboard Left/Right/Escape navigation, touch swipe gestures, and click/tap 1:1 image zoom.</p>
+                        <ul>
+                            <li><strong>Attributes:</strong> <code>use-alt-as-caption</code> (synthesizes a <code>&lt;figcaption&gt;</code> from <code>img[alt]</code> when absent).</li>
+                            <li><strong>Methods:</strong> <code>nextSlide()</code>, <code>prevSlide()</code>, <code>toggleZoom()</code>.</li>
+                        </ul>
+                        <pre><code>&lt;slide-show use-alt-as-caption&gt;
+  &lt;figure&gt;&lt;img src="/assets/photo.jpg" alt="Diagram"&gt;&lt;/figure&gt;
+&lt;/slide-show&gt;</code></pre>
+                    </div>
+
+                    <div class="component-entry" id="comp-i18n-provider">
+                        <h3><code>&lt;i18n-provider&gt;</code> &mdash; <code>plugins/site/I18nProvider.js</code></h3>
+                        <p>Standard, zero-dependency Web Component (integrated from <code>IntlWebComponent</code>) compliant with W3C Custom Elements and native <code>Intl</code> APIs. Translates Light DOM elements and attributes declaratively via <code>data-i18n*</code> markers, observes dynamic DOM updates with a <code>MutationObserver</code>, supports CLDR plural rules and formatted interpolation tokens, synchronizes <code>&lt;html lang&gt;</code> / <code>dir</code> (LTR &amp; RTL), and exposes <code>I18nEngine</code>, <code>i18n</code>, and <code>t()</code>.</p>
+                        <ul>
+                            <li><strong>Attributes:</strong> <code>locale</code> (active BCP-47 code), <code>fallback-locale</code> (default <code>"en"</code>), <code>auto-detect</code> (reads <code>navigator.language</code>), <code>target</code> (CSS selector, default <code>document.body</code>), <code>controls</code> (renders built-in Shadow DOM language switcher), <code>storage-key</code> (<code>localStorage</code> key, default <code>"i18n_active_locale"</code>).</li>
+                            <li><strong>DOM Translation Attributes:</strong> <code>data-i18n</code>, <code>data-i18n-html</code>, <code>data-i18n-params</code>, <code>data-i18n-param-*</code>, <code>data-i18n-attr="attr:key,..."</code>, plus shorthands <code>data-i18n-placeholder</code>, <code>data-i18n-title</code>, <code>data-i18n-aria-label</code>, <code>data-i18n-alt</code>, and <code>data-i18n-value</code>.</li>
+                            <li><strong>Formatting Tokens:</strong> <code>{count}</code> pluralization (<code>key_one</code> / <code>key_other</code> / nested), <code>{val:number}</code>, <code>{price:currency:EUR}</code>, <code>{pct:percent}</code>, <code>{d:date:short}</code>, <code>{t:time}</code>, <code>{dt:datetime}</code>, <code>{n:relative:day}</code>, and <code>{items:list}</code>.</li>
+                            <li><strong>Exports &amp; Methods:</strong> <code>I18nProvider</code>, <code>I18nEngine</code>, <code>i18n</code>, <code>t(key, params, opts)</code>, <code>isRtlLocale</code>, <code>intlCache</code>; element methods <code>t()</code>, <code>setLocale()</code>, <code>getLocale()</code>, <code>addTranslations()</code>, <code>getTranslations()</code>, <code>getAvailableLocales()</code>, <code>formatNumber()</code>, <code>formatDate()</code>, <code>formatRelativeTime()</code>, <code>formatList()</code>.</li>
+                            <li><strong>CSS Properties &amp; Events:</strong> <code>--i18n-font-family</code>, <code>--i18n-bg</code>, <code>--i18n-border</code>, <code>--i18n-text-color</code>, <code>--i18n-icon-color</code>, <code>--i18n-badge-bg</code>, <code>--i18n-badge-text</code>, <code>--i18n-shadow</code>; fires <code>i18n:localechange</code> (on element &amp; <code>window</code>, with <code>detail: { locale, dir, isRtl }</code>).</li>
+                        </ul>
+                        <pre><code>&lt;i18n-provider auto-detect controls fallback-locale="en"&gt;
+  &lt;script type="application/json" data-locale="en"&gt;
+    { "hero": { "title": "Welcome" }, "items_one": "{count} item", "items_other": "{count} items" }
+  &lt;/script&gt;
+  &lt;script type="application/json" data-locale="it"&gt;
+    { "hero": { "title": "Benvenuto" }, "items_one": "{count} elemento", "items_other": "{count} elementi" }
+  &lt;/script&gt;
+&lt;/i18n-provider&gt;
+
+&lt;h2 data-i18n="hero.title"&gt;Welcome&lt;/h2&gt;
+&lt;p data-i18n="items" data-i18n-param-count="3"&gt;3 items&lt;/p&gt;</code></pre>
+                    </div>
+
+                    <div class="component-entry" id="comp-page-mesh-search">
+                        <h3><code>&lt;page-mesh-search&gt;</code> &mdash; <code>plugins/woosh/PageMeshSearch.js</code> + <code>/_WOOSH_/lib/pageMesh.js</code></h3>
+                        <p>
+                            Zero-dependency, offline-first client-side search Web Component refactored into Woosh&rsquo;s modular ES architecture. Pure indexing, tokenization, 6-language stemming (<code>en</code>, <code>es</code>, <code>fr</code>, <code>de</code>, <code>it</code>, <code>pt</code>), IndexedDB persistence (<code>PageMeshSearchDB</code> with canonical URL lookup and automatic in-memory fallback), sitemap sync, <code>WeakMap</code> pre-normalized caching, and <code>AbortSignal</code>-cancellable query ranking live as exportable functions in <code>/_WOOSH_/lib/pageMesh.js</code>, wrapped by <code>&lt;page-mesh-search&gt;</code> in <code>/_WOOSH_/plugins/woosh/PageMeshSearch.js</code>.
+                        </p>
+
+                        <h4>Woosh Infrastructure &amp; Header Integration</h4>
+                        <ul>
+                            <li><strong>Header &amp; Edit Integration:</strong> Embedded via <code>/assets/nav.html</code> (<code>⌘K</code> / <code>Ctrl+K</code> shortcut). <code>checkAdminStatus()</code> reads <code>woosh.editMode</code> (plus optional <code>admin-key</code>) to surface the <strong>Save Page Index JSON</strong> action.</li>
+                            <li><strong>Automated Index Sync &amp; Deletion:</strong> Hooks <code>woosh:after-save</code> and <code>woosh:after-publish</code> via <code>registerLifecycleHook()</code> to write co-located <code>*_pm.json</code> files through <code>saveFileSmart()</code>, excluding <code>_WOOSH_/</code> system paths and cleaning transient search DOM during exports. Also hooks <code>woosh:after-delete</code> to prune the deleted page from <code>PageMeshDB</code> and emit <code>woosh:delete-file</code> so WOOSH removes the corresponding index file across active storage layers.</li>
+                        </ul>
+
+                        <h4>Embed Snippet</h4>
+                        <pre><code>&lt;!-- Loaded via /_WOOSH_/woosh.js (or import PageMeshSearch.js directly) --&gt;
+&lt;page-mesh-search
+  sitemap="/sitemap.xml"
+  index-class="search-indexable"
+  reindex-interval="15m"
+  min-chars="2"
+  lang="en"
+  placeholder="Search site..."
+&gt;&lt;/page-mesh-search&gt;</code></pre>
+
+                        <h4>Marking Indexable Content &amp; Index Path Layout</h4>
+                        <ul>
+                            <li><strong>Section Discovery:</strong> Add <code>class="search-indexable"</code> (or your custom <code>index-class</code>) to indexable blocks or sections. Each section uses its element <code>id</code> (or first <code>h1</code>&ndash;<code>h6</code> <code>id</code>, falling back to <code>#section-1</code>, <code>#section-2</code>, etc.) to generate deep result anchors. If no element matches <code>index-class</code>, the indexer targets <code>#woosh-editable-content</code>, <code>block-editor</code>, or <code>main</code> (excluding <code>woosh-ui</code>, <code>page-mesh-search</code>, and <code>[data-woosh-artifact]</code>).</li>
+                            <li><strong>Canonical Index Paths (<code>getIndexUrlForPage</code>):</strong>
+                                <ul>
+                                    <li>By default, each index sits in the <strong>same folder as the indexed page</strong> with the <code>_pm.json</code> suffix (<code>DEFAULT_INDEX_SUFFIX</code>): <code>/</code> resolves to <code>/index_pm.json</code>, <code>/about.html</code> resolves to <code>/about.html_pm.json</code>, and <code>/docs/intro</code> resolves to <code>/docs/intro_pm.json</code> (with automatic candidate fallbacks for <code>/index.html_pm.json</code> and directory <code>index.html_pm.json</code> / <code>index_pm.json</code>).</li>
+                                    <li><strong><code>localStorage</code> Placement &amp; Suffix Overrides:</strong> Rather than HTML attributes (which can drift across templates), PageMesh reads two optional <code>localStorage</code> keys defined in <code>/_WOOSH_/lib/pageMesh.js</code>:
+                                        <ul>
+                                            <li><code>PM_INDEX_FOLDER_KEY</code> (<code>"pagemesh-folder"</code>): When non-null and set in <code>localStorage</code> (e.g. <code>localStorage.setItem("pagemesh-folder", "/indexes")</code>), places indexes under that root-relative folder (e.g. <code>/indexes/about.html_pm.json</code>). Unset or empty keeps co-located placement.</li>
+                                            <li><code>PM_INDEX_SUFFIX_KEY</code> (<code>"pagemesh-suffix"</code>): When non-null and set in <code>localStorage</code>, replaces the default <code>"_pm.json"</code> suffix.</li>
+                                        </ul>
+                                    </li>
+                                </ul>
+                            </li>
+                        </ul>
+
+                        <h4>Attributes, Properties, Methods &amp; Module Exports</h4>
+                        <div class="woosh-table-wrap">
+                            <table class="woosh-ref-table">
+                                <thead>
+                                    <tr>
+                                        <th>Attribute / Property</th>
+                                        <th>Default</th>
+                                        <th>Purpose</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr><td><code>sitemap</code> (<code>sitemap</code>, <code>sitemapUrl</code>)</td><td><code>"/sitemap.xml"</code></td><td>XML sitemap URL inspected for <code>&lt;loc&gt;</code> and <code>&lt;lastmod&gt;</code>. JS property <code>sitemapXml</code> accepts an inline XML string override.</td></tr>
+                                    <tr><td><code>index-class</code> (<code>indexClass</code>)</td><td><code>"search-indexable"</code></td><td>CSS class selector scanned when indexing a page via <code>buildCurrentPageIndex()</code>.</td></tr>
+                                    <tr><td><code>reindex-interval</code> (<code>reindexInterval</code>, <code>reindexIntervalMs</code>)</td><td><code>"15m"</code></td><td>Minimum age before automatic sitemap re-sync on mount (supports <code>s</code>, <code>m</code>, <code>h</code>, <code>d</code>, or raw milliseconds).</td></tr>
+                                    <tr><td><code>min-chars</code> (<code>minChars</code>)</td><td><code>2</code></td><td>Minimum query characters before search runs (minimum <code>1</code>).</td></tr>
+                                    <tr><td><code>debounce</code> (<code>debounce</code>, <code>debounceMs</code>)</td><td><code>120</code></td><td>Input debounce delay in milliseconds.</td></tr>
+                                    <tr><td><code>lang</code> (<code>lang</code>)</td><td><code>document.documentElement.lang || "en"</code></td><td>Language code for stop-words and stemming (<code>en</code>, <code>es</code>, <code>fr</code>, <code>de</code>, <code>it</code>, <code>pt</code>).</td></tr>
+                                    <tr><td><code>admin-key</code> (<code>adminKey</code>)</td><td><code>"page_mesh_admin"</code></td><td>Optional extra <code>localStorage</code> key (in addition to <code>woosh:editMode</code>) to show the Edit Mode Page Indexer bar.</td></tr>
+                                    <tr><td><code>placeholder</code> (<code>placeholder</code>)</td><td><code>"Search site..."</code></td><td>Input placeholder text.</td></tr>
+                                    <tr><td><code>results-limit</code> (<code>resultsLimit</code>)</td><td><code>8</code></td><td>Maximum number of ranked results displayed (minimum <code>1</code>).</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <ul>
+                            <li><strong>Element Methods:</strong> <code>reindex(force = false, customXml = null)</code>, <code>syncWithSitemap(force = false, customXml = null)</code>, <code>executeSearch(query)</code>, <code>reindexCurrentPage(options = {})</code>, <code>saveCurrentPageIndex(options = {})</code>, <code>downloadCurrentPageIndex(options = {})</code>, <code>deletePageIndexForUrl(pageUrl)</code>, <code>clearCache()</code>, <code>checkAdminStatus()</code>, <code>showWarning(message)</code>.</li>
+                            <li><strong>Custom Events:</strong> <code>pms:synced</code> (<code>detail: { total, updated, skipped, failed, timestamp }</code>), <code>pms:select</code> (cancelable; <code>detail: result</code>), <code>pms:index-generated</code> (<code>detail: pageIndexJson</code>), <code>pms:index-deleted</code> (<code>detail: { pageUrl, indexPath, candidatePaths, results, handledByBus }</code>), <code>pms:unsupported</code> (<code>detail: { supported, features, warnings }</code>). Also dispatches <code>woosh:delete-file</code> when deleting a page's index.</li>
+                            <li><strong>Exported Library API (<code>/_WOOSH_/lib/pageMesh.js</code>):</strong> Exports <code>DEFAULT_INDEX_SUFFIX</code>, <code>PM_INDEX_FOLDER_KEY</code>, <code>PM_INDEX_SUFFIX_KEY</code>, <code>resolveIndexFolder</code>, <code>resolveIndexSuffix</code>, <code>PageMeshDB</code>, <code>canonicalizeUrlKey</code>, <code>tokenize</code>, <code>stemWesternEuropean</code>, <code>porterStemmerEn</code>, <code>normalizeText</code>, <code>getNormalizedPageView</code>, <code>buildCurrentPageIndex</code>, <code>buildPageIndex</code>, <code>savePageIndexFile</code>, <code>deletePageIndex</code>, <code>getIndexUrlForPage</code>, <code>getCandidateIndexUrls</code>, <code>parseSitemapEntries</code>, <code>syncSitemapIndexes</code>, <code>searchIndex</code> (supports optional <code>signal: AbortSignal</code> and returns per-result <code>lang</code>), <code>extractSnippet</code>, <code>highlightMatches</code>, and <code>checkBrowserSupport</code>.</li>
+                        </ul>
+
+                        <h4>Background Pre-Indexing After Page Load</h4>
+                        <p>
+                            For documentation portals and knowledge bases where visitors will search, kick off background index merging right after page load without affecting paint performance.
+                        </p>
+                        <p><strong>Method 1 &mdash; Client-Side JS Snippet (via <code>requestIdleCallback</code>):</strong> Add this minimal snippet to your footer or layout template so sitemap fetching and IndexedDB merging run during browser idle time:</p>
+                        <pre><code>// Trigger search warmup in browser idle time after initial page load
+window.addEventListener('load', () =&gt; {
+  const warmSearchEngine = () =&gt; {
+    if (!('customElements' in window)) return;
+    customElements.whenDefined('page-mesh-search').then(() =&gt; {
+      const searchEl = document.querySelector('page-mesh-search');
+      if (searchEl &amp;&amp; typeof searchEl.reindex === 'function') {
+        // Incrementally syncs sitemap in the background without blocking render
+        searchEl.reindex(false);
+      }
+    });
+  };
+
+  if ('requestIdleCallback' in window) {
+    requestIdleCallback(warmSearchEngine, { timeout: 3000 });
+  } else {
+    setTimeout(warmSearchEngine, 800);
+  }
+});</code></pre>
+
+                        <p><strong>Method 2 &mdash; Service Worker Pre-Caching (<code>sw.js</code>):</strong> If your site uses a Service Worker for offline docs, add this handler to <code>sw.js</code> to prefetch all co-located <code>*_pm.json</code> index files on activation and serve them with Stale-While-Revalidate:</p>
+                        <pre><code>// In your sw.js (Service Worker): Prefetch &amp; cache all co-located indexes on activation
+const SEARCH_CACHE_NAME = 'pagemesh-cache-v1';
+
+function resolveIndexPath(locUrl) {
+  let path = new URL(locUrl, self.location.origin).pathname;
+  if (path.length &gt; 1 &amp;&amp; path.endsWith('/')) path = path.slice(0, -1);
+  if (!path || path === '/') path = '/index';
+  return `${path}_pm.json`;
+}
+
+self.addEventListener('activate', (event) =&gt; {
+  event.waitUntil(
+    (async () =&gt; {
+      try {
+        const sitemapRes = await fetch('/sitemap.xml');
+        const sitemapText = await sitemapRes.text();
+        const locMatches = sitemapText.matchAll(/&lt;loc&gt;(.*?)&lt;\/loc&gt;/g);
+        const indexUrls = [];
+
+        for (const match of locMatches) {
+          indexUrls.push(resolveIndexPath(match[1].trim()));
+        }
+
+        const cache = await caches.open(SEARCH_CACHE_NAME);
+        await Promise.all(indexUrls.map(url =&gt; cache.add(url).catch(() =&gt; null)));
+      } catch (err) {
+        console.warn('[SW] Search prefetch failed:', err);
+      }
+    })()
+  );
+});
+
+// Stale-While-Revalidate caching for instant offline search responses
+self.addEventListener('fetch', (event) =&gt; {
+  const url = new URL(event.request.url);
+  if (url.pathname.endsWith('_pm.json')) {
+    event.respondWith(
+      caches.match(event.request).then(cached =&gt; {
+        const fetchPromise = fetch(event.request).then(networkRes =&gt; {
+          if (networkRes.ok) {
+            caches.open(SEARCH_CACHE_NAME).then(c =&gt; c.put(event.request, networkRes.clone()));
+          }
+          return networkRes;
+        }).catch(() =&gt; cached);
+        return cached || fetchPromise;
+      })
+    );
+  }
+});</code></pre>
+
+                        <h4>Host CSS Skinning Guide (Ultra-Lightweight Web Component)</h4>
+                        <p>
+                            <code>&lt;page-mesh-search&gt;</code> renders into the light DOM (no Shadow DOM barrier) and injects only minimal structural positioning CSS (<code>.pms-container</code>, <code>.pms-input-wrapper</code>, <code>.pms-input</code>, <code>.pms-kbd</code>, <code>.pms-status-bar</code>, <code>.pms-age</code>, <code>.pms-reindex-btn</code>, <code>.pms-warning-banner</code>, <code>.pms-results</code>, <code>.pms-result-item</code>, <code>.pms-result-link</code>, <code>.pms-result-title</code>, <code>.pms-result-url</code>, <code>.pms-result-snippet</code>, <code>.pms-mark</code>, <code>.pms-admin-bar</code>). Style it directly in your site stylesheet:
+                        </p>
+                        <pre><code>/* PageMesh ships with ultra-light structural CSS.
+   Style it with your own site's fonts, colors, and borders! */
+
+.pms-input-wrapper {
+  background: var(--bg-surface, #ffffff);
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.75rem;
+}
+
+.pms-input {
+  /* Inherits site typography automatically */
+  font-family: inherit;
+  font-size: 0.875rem;
+}
+
+.pms-results {
+  background: var(--bg-surface, #ffffff);
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 0.5rem;
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+}
+
+.pms-result-item:hover,
+.pms-result-item.pms-active {
+  background-color: var(--bg-hover, #f1f5f9);
+}
+
+.pms-mark {
+  background-color: #fef08a; /* Query highlight */
+  color: #854d0e;
+  border-radius: 0.125rem;
+}</code></pre>
+                    </div>
+
+                    <div class="component-entry" id="comp-meta-fallbacks">
+                        <h3><code>MetaFallbacks</code> &mdash; <code>MetaFallbacks.js</code></h3>
+                        <p>Side-effect module automatically executed at <code>DOMContentLoaded</code> via <code>register.js</code>. Populates empty <code>og:title</code>, <code>og:description</code>, <code>og:url</code>, <code>og:image</code>, <code>twitter:*</code>, <code>link[rel="canonical"]</code>, and page JSON-LD fields from live document values without overwriting explicit author-defined tags.</p>
+                    </div>
+
+                    <div class="woosh-notice" id="converting-generic-components">
+                        <h2>Example: Splitting &amp; Converting a Generic Component to Work with WOOSH</h2>
+                        <p>
+                            When integrating third-party or reusable Web Components with Woosh, keep the core UI and domain logic in a framework-free <strong>vanilla component</strong> under <code>/_WOOSH_/plugins/site/</code>, and place all Woosh event wiring inside a lightweight <strong>adapter plugin</strong> under <code>/_WOOSH_/plugins/woosh/</code>.
+                        </p>
+                        <p>
+                            <code>&lt;seo-auditor&gt;</code> demonstrates this exact pattern in the codebase:
+                        </p>
+                        <ol>
+                            <li>
+                                <strong>Vanilla Component (<code>/_WOOSH_/plugins/site/SeoAuditor.js</code>):</strong> Exports pure utility functions (<code>runSeoAudit(doc)</code>, <code>formatSeoReportMarkdown(audit)</code>) alongside the custom element class <code>SeoAuditor</code>. It has <em>zero imports</em> from <code>/_WOOSH_/lib/engine.js</code> or <code>/_WOOSH_/CMS/</code>, exposes generic attributes/properties (<code>enabled</code>, <code>.active</code>), and provides clean methods (<code>openPanel()</code>, <code>closePanel()</code>, <code>refreshAudit()</code>).
+                            </li>
+                            <li>
+                                <strong>WOOSH Adapter Plugin (<code>/_WOOSH_/plugins/woosh/SeoAuditorAdapter.js</code>):</strong> Imports <code>{ SeoAuditor, runSeoAudit }</code> from <code>../site/SeoAuditor.js</code> plus <code>{ isEditMode, onWooshEvent, registerWooshPlugin, WOOSH_EVENTS }</code> from <code>../../lib/engine.js</code>. It syncs <code>el.active</code> on <code>&lt;seo-auditor&gt;</code> when <code>woosh:edit-mode-change</code> fires, calls <code>el.refreshAudit()</code> on <code>woosh:after-save</code>, and exports an optional <code>&lt;woosh-seo-auditor&gt;</code> subclass.
+                            </li>
+                            <li>
+                                <strong>Importing in Pages:</strong> Normal Woosh pages import the adapter (either automatically through <code>/_WOOSH_/woosh.js</code> &rarr; <code>plugins/register.js</code> or directly via <code>SeoAuditorAdapter.js</code>). Pages or external static sites that only want the generic component without Woosh events import <code>/_WOOSH_/plugins/site/SeoAuditor.js</code> directly.
+                            </li>
+                        </ol>
+                        <pre><code>// 1. Vanilla component (/_WOOSH_/plugins/site/SeoAuditor.js) — zero Woosh imports
+export function runSeoAudit(doc = document) { /* pure DOM inspection */ }
+export class SeoAuditor extends HTMLElement {
+  set active(val) { this._externalActive = Boolean(val); this.render(); }
+  refreshAudit() { if (this._isOpen) { this._lastAudit = this.runAudit(); this.render(); } }
+}
+if (!customElements.get("seo-auditor")) customElements.define("seo-auditor", SeoAuditor);
+
+// 2. WOOSH adapter plugin (/_WOOSH_/plugins/woosh/SeoAuditorAdapter.js)
+import { SeoAuditor } from "../site/SeoAuditor.js";
+import { isEditMode, onWooshEvent, registerWooshPlugin, WOOSH_EVENTS } from "../../lib/engine.js";
+
+const sync = () =&gt; document.querySelectorAll("seo-auditor").forEach((el) =&gt; { el.active = isEditMode(); });
+onWooshEvent(WOOSH_EVENTS.EDIT_MODE_CHANGE, sync);
+onWooshEvent(WOOSH_EVENTS.AFTER_SAVE, () =&gt; document.querySelectorAll("seo-auditor").forEach((el) =&gt; el.refreshAudit()));
+registerWooshPlugin({ id: "woosh-seo-auditor", category: "woosh", tagName: "seo-auditor" });</code></pre>
+                    </div>
+                </block-editor>
+            </article>
+            <include-html src="/_WOOSH_/site/assets/sidebar.html" shadow="none"></include-html>
+        </div>
+    </main>
+    <footer><include-html src="/_WOOSH_/site/assets/footer.html"></include-html></footer>
+    <seo-auditor></seo-auditor>
+</body>
+</html>

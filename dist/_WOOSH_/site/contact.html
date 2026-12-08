@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Contact &amp; Contributing - WOOSH CMS</title>
+    <meta name="description" content="Maintainer and contribution guidance for WOOSH CMS.">
+    <link rel="canonical" href="http://localhost:3000/_WOOSH_/site/contact.html">
+    <link rel="up" href="/" title="Home">
+    <script type="application/ld+json" id="woosh-jsonld-graph">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "ContactPage",
+      "@id": "/_WOOSH_/site/contact.html#webpage",
+      "url": "/_WOOSH_/site/contact.html",
+      "headline": "Contact & Contributing",
+      "description": "Maintainer and contribution guidance for WOOSH CMS.",
+      "datePublished": "2026-11-03",
+      "author": { "@type": "Organization", "name": "Woosh" },
+      "mainEntityOfPage": "/_WOOSH_/site/contact.html",
+      "breadcrumb": { "@id": "/_WOOSH_/site/contact.html#breadcrumb" }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "/_WOOSH_/site/contact.html#breadcrumb",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Home", "item": "/" },
+        { "@type": "ListItem", "position": 2, "name": "Contact & Contributing", "item": "/_WOOSH_/site/contact.html" }
+      ]
+    }
+  ]
+}
+    </script>
+    <link rel="icon" type="image/x-icon" href="/favicon.ico">
+    <link rel="icon" type="image/svg+xml" href="/favicon.ico">
+    <meta name="color-scheme" content="light dark">
+    <script>
+        try {
+            const store = JSON.parse(localStorage.getItem("site-theme") || "{}");
+            const t = store.theme || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+            if (t) document.documentElement.dataset.theme = t;
+        } catch(e) {}
+    </script>
+    <link rel="stylesheet" href="/_WOOSH_/site/blank/style.css">
+    <script type="module" src="/_WOOSH_/woosh.js"></script>
+</head>
+<body>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+    <header>
+        <a href="/_WOOSH_/site/index.html" class="logo" aria-label="WOOSH CMS Home"><img src="/_WOOSH_/site/blank/logo.svg" alt="Woosh Logo"></a>
+        <input class="menu-btn" type="checkbox" id="menu-btn">
+        <label class="menu-icon" for="menu-btn" aria-label="Toggle navigation menu"><span></span></label>
+        <nav>
+            <include-html src="/_WOOSH_/site/assets/nav.html" shadow="none"></include-html>
+            <noscript><a href="/_WOOSH_/sitemap.html">Static Navigation Map</a></noscript>
+        </nav>
+    </header>
+    <main id="main-content">
+        <section class="hero-section"><auto-page-title></auto-page-title></section>
+        <div class="content-layout">
+            <article>
+                <p><jsonld-breadcrumblist></jsonld-breadcrumblist></p>
+                <block-editor id="woosh-editable-content">
+                    <h2>Feedback &amp; Contributions</h2>
+                    <p>
+                        Bug reports, patches to components under <code>/_WOOSH_/</code>, and documentation improvements are welcome through your deployment's source repository.
+                    </p>
+                    <p>
+                        Before reporting saving or editing issues, check the <a href="/_WOOSH_/site/docs/manual.html">User Manual</a>, verify directory permissions in <a href="/_WOOSH_/CMS/config.html">Site Configuration</a>, and inspect the <a href="/_WOOSH_/site/docs/components.html">Components Reference</a>.
+                    </p>
+                </block-editor>
+            </article>
+            <include-html src="/_WOOSH_/site/assets/sidebar.html" shadow="none"></include-html>
+        </div>
+    </main>
+    <footer><include-html src="/_WOOSH_/site/assets/footer.html"></include-html></footer>
+    <seo-auditor></seo-auditor>
+</body>
+</html>
