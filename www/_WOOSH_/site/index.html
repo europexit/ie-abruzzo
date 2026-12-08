@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <!-- Primary Meta Tags -->
+    <title>WOOSH CMS</title>
+    <meta name="description" content="Plain ES6 JavaScript, HTML5, and CSS-variables Web Components for webmasters building database-free multi-page websites with browser-native File System editing.">
+    <meta name="keywords" content="woosh, woosh cms, web components, static cms, es6, html5, css variables, agpl-3.0-only">
+    <meta name="author" content="Woosh">
+
+    <!-- Open Graph / Facebook -->
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="http://localhost:3000/">
+    <meta property="og:title" content="WOOSH CMS">
+    <meta property="og:description" content="Plain ES6 JavaScript, HTML5, and CSS-variables Web Components for webmasters building database-free multi-page websites.">
+    <meta property="og:image" content="/_WOOSH_/site/blank/logo.svg">
+    <meta property="article:published_time" content="2026-11-03">
+    <meta property="article:author" content="Woosh">
+    <meta property="article:section" content="General">
+
+    <!-- Twitter/X -->
+    <meta property="twitter:card" content="summary_large_image">
+    <meta property="twitter:title" content="WOOSH CMS">
+    <meta property="twitter:description" content="Plain ES6 JavaScript, HTML5, and CSS-variables Web Components for webmasters building database-free multi-page websites.">
+    <meta property="twitter:image" content="/_WOOSH_/site/blank/logo.svg">
+
+    <!-- Canonical URL -->
+    <link rel="canonical" href="http://localhost:3000/">
+
+    <!-- Breadcrumb Navigation -->
+    <link rel="up" href="/" title="Home">
+
+    <!-- Page-Specific JSON-LD Structured Data -->
+    <script type="application/ld+json" id="woosh-jsonld-graph">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "/_WOOSH_/site/index.html#webpage",
+      "url": "/_WOOSH_/site/index.html",
+      "headline": "WOOSH CMS",
+      "description": "Plain ES6 JavaScript, HTML5, and CSS-variables Web Components for webmasters building database-free multi-page websites.",
+      "image": "/_WOOSH_/site/blank/logo.svg",
+      "datePublished": "2026-11-03",
+      "dateModified": "2026-11-13",
+      "author": {
+        "@type": "Organization",
+        "name": "Woosh"
+      },
+      "mainEntityOfPage": "/_WOOSH_/site/index.html",
+      "breadcrumb": { "@id": "/_WOOSH_/site/index.html#breadcrumb" }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "/_WOOSH_/site/index.html#breadcrumb",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Home", "item": "/" },
+        { "@type": "ListItem", "position": 2, "name": "WOOSH CMS", "item": "/_WOOSH_/site/index.html" }
+      ]
+    }
+  ]
+}
+    </script>
+
+    <link rel="icon" type="image/x-icon" href="/favicon.ico">
+    <link rel="icon" type="image/svg+xml" href="/favicon.ico">
+    <meta name="color-scheme" content="light dark">
+    <script>
+        try {
+            const store = JSON.parse(localStorage.getItem("site-theme") || "{}");
+            const t = store.theme || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+            if (t) document.documentElement.dataset.theme = t;
+        } catch(e) {}
+    </script>
+    <link rel="stylesheet" href="/_WOOSH_/site/blank/style.css">
+
+    <!-- Single Woosh entry-point script (handles themes, components & CMS toolbar) -->
+    <script type="module" src="/_WOOSH_/woosh.js"></script>
+</head>
+
+<body>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+    <header>
+        <a href="/_WOOSH_/site/index.html" class="logo" aria-label="WOOSH CMS Home">
+            <img src="/_WOOSH_/site/blank/logo.svg" alt="Woosh Logo">
+        </a>
+        <input class="menu-btn" type="checkbox" id="menu-btn">
+        <label class="menu-icon" for="menu-btn" aria-label="Toggle navigation menu">
+            <span></span>
+        </label>
+
+        <nav>
+            <include-html src="/_WOOSH_/site/assets/nav.html" shadow="none"></include-html>
+            <noscript><a href="/sitemap.html">Static Navigation Map</a></noscript>
+        </nav>
+    </header>
+
+    <main id="main-content">
+        <section class="hero-section">
+            <auto-page-title></auto-page-title>
+        </section>
+        <div class="content-layout">
+            <article>
+                <p>
+                    <jsonld-breadcrumblist></jsonld-breadcrumblist>
+                </p>
+                <block-editor id="woosh-editable-content">
+                    <h2>Web Components CMS for Standard Multi-Page Websites</h2>
+                    <p>
+                        <strong>WOOSH CMS</strong> turns plain HTML5 files into an editable multi-page site using standard ES6 Web Components and CSS variables&mdash;no database, bundler, or build pipeline required. Back up your site directory before enabling direct disk writes.
+                    </p>
+
+                    <div class="woosh-actions-row">
+                        <a href="/_WOOSH_/site/docs/index.html" class="btn">
+                            <svg-icon src="/_WOOSH_/ionicons/svg/book.svg" class="icon"></svg-icon>
+                            <span>Read Documentation</span>
+                        </a>
+                        <a href="/_WOOSH_/site/docs/packaging.html" class="btn">
+                            <svg-icon src="/_WOOSH_/ionicons/svg/archive.svg" class="icon"></svg-icon>
+                            <span>Packaging Guide</span>
+                        </a>
+                        <a href="/_WOOSH_/site/docs/client-guide.html" class="btn">
+                            <svg-icon src="/_WOOSH_/ionicons/svg/desktop.svg" class="icon"></svg-icon>
+                            <span>Client Guide</span>
+                        </a>
+                        <a href="/_WOOSH_/CMS/config.html" class="btn">
+                            <svg-icon src="/_WOOSH_/ionicons/svg/settings.svg" class="icon"></svg-icon>
+                            <span>Site Config &amp; Edit Mode</span>
+                        </a>
+                        <a href="/_WOOSH_/site/blank/index.html" class="btn">
+                            <svg-icon src="/_WOOSH_/ionicons/svg/document-text.svg" class="icon"></svg-icon>
+                            <span>Blank Starter Page</span>
+                        </a>
+                        <a href="/sitemap.html" class="btn">
+                            <svg-icon src="/_WOOSH_/ionicons/svg/map.svg" class="icon"></svg-icon>
+                            <span>Static Navigation Map</span>
+                        </a>
+                    </div>
+
+                    <h3>Core Capabilities</h3>
+                    <div class="woosh-grid">
+                        <div class="woosh-card">
+                            <h4>File-Based Storage</h4>
+                            <p>Content, metadata, and site-wide defaults live in your HTML files and <code>sitemap.html</code> instead of an external database.</p>
+                        </div>
+                        <div class="woosh-card">
+                            <h4>Local &amp; Remote Persistence</h4>
+                            <p>Write edits straight to a local folder via the browser File System Access API, preview in OPFS/Service Worker Cache, download files, or publish via Workers.</p>
+                        </div>
+                        <div class="woosh-card">
+                            <h4>Editor &amp; Admin Roles</h4>
+                            <p>Authors get safe inline HTML/Markdown blocks, forms, and metadata forms; Admins unlock full <code>&lt;head&gt;</code>, <code>&lt;body&gt;</code>, CSS, and fragment editing.</p>
+                        </div>
+                        <div class="woosh-card">
+                            <h4>Dynamic or Static Output</h4>
+                            <p>Keep structural component tags intact by default, or uncheck <code>Orig</code> to export pre-rendered static HTML alongside <code>&lt;noscript&gt;</code> fallback links.</p>
+                        </div>
+                        <div class="woosh-card">
+                            <h4>Metadata &amp; Sitemaps</h4>
+                            <p>Synchronizes page SEO, Open Graph, Twitter Cards, and Schema.org graphs while automatically regenerating <code>sitemap.xml</code> and Atom <code>feed.xml</code>.</p>
+                        </div>
+                        <div class="woosh-card">
+                            <h4>Offline Search &amp; Audits</h4>
+                            <p>Includes client-side <code>&lt;page-mesh-search&gt;</code> indexing, an inline <code>&lt;seo-auditor&gt;</code>, and extensible lifecycle hooks via DOM events.</p>
+                        </div>
+                    </div>
+                </block-editor>
+            </article>
+            <include-html src="/_WOOSH_/site/assets/sidebar.html" shadow="none"></include-html>
+        </div>
+    </main>
+
+    <footer>
+        <include-html src="/_WOOSH_/site/assets/footer.html"></include-html>
+    </footer>
+    <seo-auditor></seo-auditor>
+</body>
+</html>

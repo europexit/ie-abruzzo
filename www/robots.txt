@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+Disallow: /_WOOSH_/
+Sitemap: /sitemap.xml

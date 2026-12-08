@@ -1,0 +1,726 @@
+  /* --- Styles for WooshComponent Shadow DOM --- */
+  :host {
+      --background-main: var(--bg-color, #f4f8f5);
+      --background-alt: var(--surface-color, #ffffff);
+      --text-main: var(--text-color, #23382b);
+      --text-alt: #3b5946;
+      --text-link: var(--link-color, #1b7a43);
+      --text-h: var(--heading-color, #122218);
+      --accent: var(--link-color, #1b7a43);
+      --accent-hover: #156235;
+      --accent-contrast: #ffffff;
+      --accent-glow: rgba(27, 122, 67, 0.2);
+      --danger: #b91c1c;
+      --success: #1b7a43;
+      --warning: #b45309;
+      --border: var(--border-color, #cde2d3);
+      --radius: 10px;
+      --shadow: 0 4px 12px rgba(11, 20, 16, 0.14);
+      --font-ui: 'Iosevka Custom', monospace;
+      --transition: 200ms cubic-bezier(0.16, 1, 0.3, 1);
+      --toolbar-height: 54px;
+  }
+
+  /* If parent doc has data-theme=dark, override */
+  :host-context([data-theme="dark"]) {
+      --background-main: var(--bg-color, #0b1410);
+      --background-alt: var(--surface-color, #122019);
+      --text-main: var(--text-color, #c8ebd0);
+      --text-alt: #8fb89b;
+      --text-link: var(--link-color, #5fe082);
+      --text-h: var(--heading-color, #e2f8e8);
+      --accent: var(--link-color, #5fe082);
+      --accent-hover: #7ae898;
+      --accent-contrast: #0b1410;
+      --accent-glow: rgba(95, 224, 130, 0.22);
+      --danger: #f87171;
+      --success: #5fe082;
+      --warning: #fbbf24;
+      --border: var(--border-color, #1e3629);
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  }
+
+  :host {
+      display: block;
+      position: relative;
+      z-index: 10000;
+  }
+
+  .icon, svg-icon, svg {
+      width: 17px;
+      height: 17px;
+      display: inline-block;
+      vertical-align: middle;
+      fill: currentColor;
+      flex-shrink: 0;
+  }
+
+  svg.ionicon {
+      stroke: currentColor;
+  }
+
+  /* Mobile-first floating toolbar */
+  #woosh-toolbar {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: max-content;
+      max-width: 96vw;
+      justify-content: center;
+      border-radius: 16px;
+      min-height: var(--toolbar-height);
+      height: auto;
+      background: var(--background-alt);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 6px 10px;
+      z-index: 10000;
+      isolation: isolate;
+      text-shadow: none;
+      filter: none;
+      box-shadow: 0 10px 32px rgba(0, 0, 0, 0.22);
+      font-family: var(--font-ui);
+      font-size: 13px;
+      transition: transform var(--transition), background var(--transition), opacity var(--transition);
+      user-select: none;
+  }
+
+  /* Reduced state: compact toolbar showing only the unified Show/Hide button */
+  #woosh-toolbar.reduced {
+      min-height: auto;
+      padding: 5px;
+      gap: 0;
+      border-radius: 26px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  }
+
+  #woosh-toolbar.reduced > *:not(#woosh-toggle-btn) {
+      display: none !important;
+  }
+
+  #woosh-toolbar.reduced #woosh-toggle-btn {
+      display: inline-flex !important;
+      border-radius: 20px;
+  }
+
+  #woosh-toggle-btn {
+      cursor: move;
+      touch-action: none;
+      user-select: none;
+  }
+
+  #woosh-toggle-btn.dragging,
+  #woosh-toggle-btn.dragging:hover {
+      cursor: grabbing;
+      cursor: -webkit-grabbing;
+      background: var(--accent);
+      color: var(--accent-contrast);
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+      transform: none;
+  }
+
+  /* Mobile-first button sizing: >=44px touch targets with compact padding */
+  .woosh-btn {
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--background-alt);
+      color: var(--text-main);
+      cursor: pointer;
+      font-family: var(--font-ui);
+      font-weight: 600;
+      font-size: 13px;
+      min-height: 44px;
+      min-width: 44px;
+      transition: background var(--transition), color var(--transition), border-color var(--transition), box-shadow var(--transition), transform var(--transition);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+      position: relative;
+      overflow: hidden;
+      pointer-events: auto;
+  }
+
+  .woosh-btn:hover {
+      background: var(--accent);
+      color: var(--accent-contrast);
+      border-color: var(--accent);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px var(--accent-glow);
+  }
+
+  .woosh-btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+  }
+
+  .woosh-btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: none;
+  }
+
+  .woosh-btn:disabled:hover {
+      background: var(--background-alt);
+      color: var(--text-main);
+      border-color: var(--border);
+      transform: none;
+      box-shadow: none;
+  }
+
+  .woosh-btn.active {
+      background: var(--accent);
+      color: var(--accent-contrast);
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+  }
+
+  .woosh-btn.woosh-save-btn {
+      border-color: var(--success);
+      color: var(--success);
+      background: rgba(27, 122, 67, 0.08);
+  }
+
+  .woosh-btn.woosh-save-btn:hover {
+      background: var(--success);
+      color: var(--accent-contrast);
+      box-shadow: 0 0 14px var(--accent-glow);
+  }
+
+  .woosh-btn.woosh-publish-btn {
+      background: var(--success);
+      color: var(--accent-contrast);
+      border-color: var(--success);
+  }
+
+  .woosh-btn.woosh-publish-btn:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+      color: var(--accent-contrast);
+      box-shadow: 0 0 14px var(--accent-glow);
+  }
+
+  .woosh-btn[hidden] {
+      display: none !important;
+  }
+
+  .woosh-btn.woosh-admin-btn {
+      border-color: var(--warning);
+      color: var(--warning);
+      background: rgba(180, 83, 9, 0.08);
+  }
+
+  .woosh-btn.woosh-admin-btn:hover {
+      background: var(--warning);
+      border-color: var(--warning);
+      color: #0b1410;
+      box-shadow: 0 0 14px rgba(251, 191, 36, 0.3);
+  }
+
+  #woosh-toolbar[data-woosh-role="admin"] {
+      border-color: var(--warning);
+  }
+
+  #woosh-toolbar[data-woosh-role="social"] {
+      border-color: var(--accent);
+  }
+
+  .woosh-btn.woosh-delete-btn:hover {
+      background: var(--danger);
+      border-color: var(--danger);
+      color: #ffffff;
+      box-shadow: 0 0 14px rgba(185, 28, 28, 0.3);
+  }
+
+  .woosh-btn.error {
+      border-color: var(--danger);
+      color: var(--danger);
+      background: rgba(185, 28, 28, 0.08);
+  }
+
+  .woosh-btn.error:hover {
+      background: var(--danger);
+      color: #ffffff;
+  }
+
+  :host-context([data-theme="dark"]) .woosh-btn.woosh-save-btn {
+      background: rgba(95, 224, 130, 0.07);
+  }
+
+  :host-context([data-theme="dark"]) .woosh-btn.woosh-save-btn:hover {
+      color: #0b1410;
+      box-shadow: 0 0 14px rgba(95, 224, 130, 0.3);
+  }
+
+  :host-context([data-theme="dark"]) .woosh-btn.woosh-publish-btn {
+      color: #0b1410;
+  }
+
+  :host-context([data-theme="dark"]) .woosh-btn.woosh-delete-btn:hover,
+  :host-context([data-theme="dark"]) .woosh-btn.error:hover {
+      color: #0b1410;
+  }
+
+  :host-context([data-theme="dark"]) .woosh-btn.error {
+      background: rgba(248, 113, 113, 0.08);
+  }
+
+  .woosh-dirty-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--danger);
+      display: none;
+  }
+
+  .woosh-dirty-dot.visible {
+      display: inline-block;
+  }
+
+  .woosh-pending-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 5px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      background: rgba(11, 20, 16, 0.16);
+      color: inherit;
+      line-height: 1;
+  }
+
+  .woosh-pending-badge[hidden] {
+      display: none;
+  }
+
+  .woosh-cfw-checklist {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--background-main);
+      max-height: 220px;
+      overflow-y: auto;
+      margin-bottom: 12px;
+  }
+
+  .woosh-cfw-checkrow {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.82rem;
+  }
+
+  .woosh-cfw-checkrow:last-child {
+      border-bottom: none;
+  }
+
+  .woosh-cfw-checkrow label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0;
+      flex: 1;
+      min-width: 0;
+      cursor: pointer;
+      font-weight: 500;
+  }
+
+  .woosh-cfw-checkrow input[type="checkbox"] {
+      width: 15px;
+      height: 15px;
+      accent-color: var(--accent);
+      flex-shrink: 0;
+  }
+
+  .woosh-cfw-path {
+      font-family: var(--font-ui);
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+  }
+
+  .woosh-cfw-tag {
+      font-size: 0.72rem;
+      padding: 2px 6px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--background-alt);
+      white-space: nowrap;
+  }
+
+  .woosh-cfw-draft-banner {
+      padding: 10px 12px;
+      border: 1px solid var(--warning);
+      border-radius: 8px;
+      background: rgba(245, 158, 11, 0.1);
+      margin-bottom: 12px;
+      font-size: 0.84rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+  }
+
+  .woosh-cfw-draft-banner[hidden] {
+      display: none;
+  }
+
+  .woosh-separator {
+      width: 1px;
+      height: 24px;
+      background: var(--border);
+      margin: 0 2px;
+      align-self: center;
+  }
+
+  .woosh-spacer {
+      flex: 1;
+  }
+
+  /* Overlays */
+  #woosh-meta-overlay,
+  #woosh-clone-overlay,
+  #woosh-conflict-overlay,
+  #woosh-cfworker-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(11, 20, 16, 0.78);
+      backdrop-filter: blur(12px) saturate(160%);
+      z-index: 10010;
+      text-shadow: none;
+      filter: none;
+      display: none;
+      flex-direction: column;
+      padding: 24px;
+      overflow-y: auto;
+  }
+
+  #woosh-meta-overlay.visible,
+  #woosh-clone-overlay.visible,
+  #woosh-conflict-overlay.visible,
+  #woosh-cfworker-overlay.visible {
+      display: flex;
+  }
+
+  #woosh-meta-modal h2,
+  #woosh-clone-modal h2,
+  #woosh-cfworker-modal h2 {
+      color: var(--text-h);
+      font-size: 1.2em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 0;
+  }
+
+  .woosh-form-group {
+      margin-bottom: 15px;
+  }
+
+  label {
+      display: block;
+      margin-bottom: 5px;
+      font-weight: 600;
+      font-size: 14px;
+      color: var(--text-main);
+  }
+
+  input[type="text"],
+  input[type="password"],
+  input[type="file"],
+  textarea,
+  select {
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--background-main);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+      box-sizing: border-box;
+  }
+
+  input[type="text"]:focus,
+  input[type="password"]:focus,
+  textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+  }
+
+  input[type="file"] {
+      padding: 7px 10px;
+      cursor: pointer;
+  }
+
+  select {
+      cursor: pointer;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%235fe082' d='M6 8.825L.35 3.175l.7-.7L6 7.4l4.95-4.925.7.7z'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 12px center;
+      padding-right: 36px;
+  }
+
+  select:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+  }
+
+  /* Collapsible meta sections */
+  .woosh-meta-section {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 16px;
+      overflow: hidden;
+  }
+
+  .woosh-meta-section > summary {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 16px;
+      font-weight: 700;
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-alt);
+      background: rgba(27, 122, 67, 0.05);
+      cursor: pointer;
+      user-select: none;
+      list-style: none;
+      transition: background 200ms;
+  }
+
+  .woosh-meta-section > summary::-webkit-details-marker {
+      display: none;
+  }
+
+  .woosh-meta-section > summary::before {
+      content: '\25B6';
+      font-size: 10px;
+      transition: transform 200ms;
+  }
+
+  .woosh-meta-section[open] > summary::before {
+      transform: rotate(90deg);
+  }
+
+  .woosh-meta-section > summary:hover {
+      background: rgba(27, 122, 67, 0.1);
+  }
+
+  .woosh-meta-section-body {
+      padding: 16px;
+  }
+
+  /* JSON-LD two-column grid */
+  .woosh-jsonld-grid {
+      display: grid;
+      grid-template-columns: 1fr 2fr;
+      gap: 12px;
+      align-items: end;
+  }
+
+  #woosh-meta-modal,
+  #woosh-clone-modal,
+  #woosh-conflict-modal,
+  #woosh-cfworker-modal {
+      background: var(--background-alt);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px;
+      max-width: 700px;
+      width: 90%;
+      margin: auto;
+      box-shadow: 0 30px 60px rgba(0, 0, 0, 0.4);
+      animation: woosh-modal-slide 320ms cubic-bezier(0.16, 1, 0.3, 1);
+      color: var(--text-main);
+  }
+
+  #woosh-meta-modal {
+      max-width: 1080px;
+      width: 94%;
+      padding: 24px 28px;
+  }
+
+  @keyframes woosh-modal-slide {
+      from {
+          transform: translateY(20px);
+          opacity: 0;
+      }
+
+      to {
+          transform: translateY(0);
+          opacity: 1;
+      }
+  }
+
+  #woosh-flash {
+      position: fixed;
+      bottom: 30px;
+      right: 30px;
+      background: var(--success);
+      color: var(--accent-contrast);
+      padding: 12px 24px;
+      border-radius: 50px;
+      font-family: var(--font-ui);
+      font-size: 14px;
+      font-weight: 600;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+      z-index: 10020;
+      text-shadow: none;
+      filter: none;
+      transform: translateY(100px);
+      opacity: 0;
+      transition: all 320ms cubic-bezier(0.16, 1, 0.3, 1);
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      gap: 15px;
+  }
+
+  :host-context([data-theme="dark"]) #woosh-flash {
+      color: #0b1410;
+  }
+
+  #woosh-flash.visible {
+      transform: translateY(0);
+      opacity: 1;
+  }
+
+  #woosh-flash.error {
+      background: var(--danger);
+      color: #ffffff;
+  }
+
+  :host-context([data-theme="dark"]) #woosh-flash.error {
+      color: #0b1410;
+  }
+
+  .woosh-flash-action {
+      background: #0b1410;
+      color: #e2f8e8;
+      border: 1px solid #1e3629;
+      padding: 6px 14px;
+      border-radius: 20px;
+      cursor: pointer;
+      font-family: var(--font-ui);
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      line-height: 1;
+      transition: transform var(--transition), background var(--transition);
+  }
+
+  .woosh-flash-action:hover {
+      transform: scale(1.05);
+      background: #16291f;
+  }
+
+  .woosh-flash-close {
+      background: transparent;
+      border: none;
+      color: inherit;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px;
+      border-radius: 50%;
+      transition: background var(--transition);
+  }
+
+  .woosh-flash-close:hover {
+      background: rgba(0, 0, 0, 0.12);
+  }
+
+  /* Responsive Mobile-First & Desktop Fine-Pointer Sizing */
+  @media (max-width: 768px) {
+      .woosh-btn-label {
+          display: none;
+      }
+
+      #woosh-meta-modal,
+      #woosh-clone-modal,
+      #woosh-cfworker-modal {
+          padding: 16px;
+          border-radius: 12px;
+          width: 96%;
+      }
+  }
+
+  @media (min-width: 769px) and (pointer: fine) {
+      #woosh-toolbar {
+          bottom: 20px;
+          gap: 6px;
+          padding: 6px 12px;
+          min-height: 48px;
+      }
+
+      .woosh-btn {
+          padding: 5px 10px;
+          min-height: 36px;
+          min-width: 36px;
+          gap: 6px;
+          border-radius: 8px;
+      }
+  }
+
+  /* Print */
+  @media print {
+      :host {
+          display: none;
+      }
+  }
+
+  /* Custom Utilities */
+  .site-nav,
+  .site-footer {
+      display: none;
+  }
+
+  /* Checkbox Styles */
+  .woosh-checkbox-label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-alt);
+      padding: 0 4px;
+      user-select: none;
+      transition: color var(--transition);
+  }
+
+  .woosh-checkbox-label:hover {
+      color: var(--accent);
+  }
+
+  .woosh-checkbox-label input {
+      margin: 0;
+      cursor: pointer;
+      width: 14px;
+      height: 14px;
+      accent-color: var(--accent);
+  }
