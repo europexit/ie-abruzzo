@@ -179,7 +179,7 @@ async function hasPageInSubdir(dirHandle, subdirPath, preferredFiles = []) {
  * @param {Object} [options={}]
  * @param {Object|null} [options.config=null] - Loaded WOOSH site config.
  * @param {string} [options.systemFolder] - Override system folder name (default `_WOOSH_`).
- * @param {string} [options.sitemapHtmlPath] - Override HTML sitemap path (default `<systemFolder>/sitemap.html`).
+ * @param {string} [options.sitemapHtmlPath] - Override HTML sitemap path (default `sitemap.html`).
  * @returns {Promise<{
  *   ok: boolean,
  *   warnings: string[],
@@ -194,8 +194,8 @@ export async function validateMasterDirectory(dirHandle, options = {}) {
   const systemFolder =
     normalizeRelPath(options.systemFolder || cfg?.systemFolder || "_WOOSH_") || "_WOOSH_";
   const sitemapHtmlPath =
-    normalizeRelPath(options.sitemapHtmlPath || cfg?.sitemap?.path || `${systemFolder}/sitemap.html`) ||
-    `${systemFolder}/sitemap.html`;
+    normalizeRelPath(options.sitemapHtmlPath || cfg?.sitemap?.path || "sitemap.html") ||
+    "sitemap.html";
 
   const [hasSitemapHtml, hasCmsPage, hasSitePage] = await Promise.all([
     hasFileAtPath(dirHandle, sitemapHtmlPath),

@@ -51,6 +51,9 @@ import {
   onCmsLocaleChange,
   applyCmsTranslationsToRoot,
 } from "../lib/cmsI18n.js";
+import { getSystemRootPrefix } from "../../lib/siteConfigStore.js";
+
+const SYS_ROOT = getSystemRootPrefix(null, import.meta.url);
 
 /**
  * Writes an arbitrary File/Blob/bytes payload directly to the exact path under `rootDirHandle`
@@ -503,7 +506,7 @@ export class AssetUploaderPlugin extends HTMLElement {
         <div id="woosh-asset-modal">
           <div class="wau-header">
             <h2 id="wau-modal-title">
-              <svg-icon src="/_WOOSH_/ionicons/svg/push.svg" class="icon"></svg-icon>
+              <svg-icon src="${SYS_ROOT}/ionicons/svg/push.svg" class="icon"></svg-icon>
               <span id="wau-title-text" data-cms-i18n="uploader.titleUpload">Upload Asset</span>
             </h2>
             <button type="button" class="woosh-btn wau-close-btn" id="wau-close-btn" data-cms-i18n-title="common.close" data-cms-i18n-aria-label="common.close" title="Close" aria-label="Close">✕</button>
@@ -544,7 +547,7 @@ export class AssetUploaderPlugin extends HTMLElement {
             <div class="wau-actions">
               <button type="button" class="woosh-btn" id="wau-cancel-btn" data-cms-i18n="common.cancel">Cancel</button>
               <button type="button" class="woosh-btn woosh-publish-btn" id="wau-submit-btn" disabled>
-                <svg-icon src="/_WOOSH_/ionicons/svg/push.svg" class="icon"></svg-icon>
+                <svg-icon src="${SYS_ROOT}/ionicons/svg/push.svg" class="icon"></svg-icon>
                 <span id="wau-submit-label" data-cms-i18n="uploader.submit">Upload Asset</span>
               </button>
             </div>
@@ -559,7 +562,7 @@ export class AssetUploaderPlugin extends HTMLElement {
               <div class="wau-uri-copy-row">
                 <input type="text" id="wau-result-uri" readonly data-cms-i18n-aria-label="uploader.resultUriLabel" aria-label="Uploaded Asset URI">
                 <button type="button" class="woosh-btn woosh-publish-btn" id="wau-copy-uri-btn">
-                  <svg-icon src="/_WOOSH_/ionicons/svg/copy.svg" class="icon" id="wau-copy-icon"></svg-icon>
+                  <svg-icon src="${SYS_ROOT}/ionicons/svg/copy.svg" class="icon" id="wau-copy-icon"></svg-icon>
                   <span id="wau-copy-label" data-cms-i18n="uploader.copyUri">Copy URI</span>
                 </button>
               </div>
@@ -612,11 +615,11 @@ export class AssetUploaderPlugin extends HTMLElement {
       const ok = await copyTextSafe(uri, uriInput);
       if (ok && copyLabel) {
         copyLabel.textContent = cmt("uploader.copied");
-        copyIcon?.setAttribute("src", "/_WOOSH_/ionicons/svg/checkmark.svg");
+        copyIcon?.setAttribute("src", `${SYS_ROOT}/ionicons/svg/checkmark.svg`);
         if (this._copyResetTimer) clearTimeout(this._copyResetTimer);
         this._copyResetTimer = setTimeout(() => {
           copyLabel.textContent = cmt("uploader.copyUri");
-          copyIcon?.setAttribute("src", "/_WOOSH_/ionicons/svg/copy.svg");
+          copyIcon?.setAttribute("src", `${SYS_ROOT}/ionicons/svg/copy.svg`);
         }, 2000);
       } else {
         emitWooshEvent(WOOSH_EVENTS.FLASH, {
@@ -978,7 +981,7 @@ export class AssetUploaderPlugin extends HTMLElement {
                 : w.detail;
             return `
               <div class="wau-warning-item">
-                <svg-icon src="/_WOOSH_/ionicons/svg/warning.svg" class="icon"></svg-icon>
+                <svg-icon src="${SYS_ROOT}/ionicons/svg/warning.svg" class="icon"></svg-icon>
                 <div>
                   <div class="wau-warning-title">${escapeHtml(titleText)}</div>
                   <div class="wau-warning-detail">${escapeHtml(detailText)}</div>
@@ -1026,7 +1029,7 @@ export class AssetUploaderPlugin extends HTMLElement {
     banner.dataset.source = source;
     banner.removeAttribute("hidden");
     banner.innerHTML = `
-      <svg-icon src="/_WOOSH_/ionicons/svg/alert-circle.svg" class="icon" style="flex-shrink:0;margin-top:2px;"></svg-icon>
+      <svg-icon src="${SYS_ROOT}/ionicons/svg/alert-circle.svg" class="icon" style="flex-shrink:0;margin-top:2px;"></svg-icon>
       <span>${escapeHtml(message)}</span>
     `;
   }
@@ -1222,9 +1225,9 @@ export class AssetUploaderPlugin extends HTMLElement {
     if (statusBox) {
       statusBox.className = `wau-result-status${allOk ? "" : " is-partial"}`;
       statusBox.innerHTML = allOk
-        ? `<svg-icon src="/_WOOSH_/ionicons/svg/checkmark-circle.svg" class="icon" style="color:var(--success);"></svg-icon>
+        ? `<svg-icon src="${SYS_ROOT}/ionicons/svg/checkmark-circle.svg" class="icon" style="color:var(--success);"></svg-icon>
            <span>${escapeHtml(cmt("uploader.completeClean"))}</span>`
-        : `<svg-icon src="/_WOOSH_/ionicons/svg/warning.svg" class="icon" style="color:var(--warning);"></svg-icon>
+        : `<svg-icon src="${SYS_ROOT}/ionicons/svg/warning.svg" class="icon" style="color:var(--warning);"></svg-icon>
            <span>${escapeHtml(cmt("uploader.completePartial"))}</span>`;
     }
 
@@ -1235,7 +1238,7 @@ export class AssetUploaderPlugin extends HTMLElement {
       copyLabel.textContent = cmt("uploader.copyUri");
     }
     if (copyIcon) {
-      copyIcon.setAttribute("src", "/_WOOSH_/ionicons/svg/copy.svg");
+      copyIcon.setAttribute("src", `${SYS_ROOT}/ionicons/svg/copy.svg`);
     }
 
     if (targetsList) {

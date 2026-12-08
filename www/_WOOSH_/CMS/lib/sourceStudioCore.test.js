@@ -384,16 +384,17 @@ test("resolveRootSitePath & getSitemapPathCandidates anchor /sitemap.html to ser
   assert.equal(resolveRootSitePath("sitemap.html?v=2#nav"), "/sitemap.html");
   assert.equal(resolveRootSitePath("_WOOSH_/sitemap.html"), "/_WOOSH_/sitemap.html");
   assert.equal(resolveRootSitePath("../escape.html", "/_WOOSH_/sitemap.html"), "/_WOOSH_/sitemap.html");
-  assert.equal(resolveRootSitePath("https://evil.example/sitemap.html"), "/_WOOSH_/sitemap.html");
+  assert.equal(resolveRootSitePath("https://evil.example/sitemap.html"), "/sitemap.html");
 
   // Default config checks website-root /sitemap.html first, then /_WOOSH_/sitemap.html
   assert.deepEqual(getSitemapPathCandidates(null), [
     "/sitemap.html",
     "/_WOOSH_/sitemap.html",
   ]);
+  // Explicit legacy config checks configured path first, then root fallback
   assert.deepEqual(
     getSitemapPathCandidates({ systemFolder: "_WOOSH_", sitemap: { path: "_WOOSH_/sitemap.html" } }),
-    ["/sitemap.html", "/_WOOSH_/sitemap.html"]
+    ["/_WOOSH_/sitemap.html", "/sitemap.html"]
   );
 
   // Explicit root config keeps /sitemap.html first without duplicating
@@ -402,10 +403,10 @@ test("resolveRootSitePath & getSitemapPathCandidates anchor /sitemap.html to ser
     ["/sitemap.html", "/_WOOSH_/sitemap.html"]
   );
 
-  // Custom configured path + custom system folder checks custom -> root -> sys -> default
+  // Custom configured path + custom system folder checks custom -> root -> configured sys folder
   assert.deepEqual(
     getSitemapPathCandidates({ systemFolder: "_SYS_", sitemap: { path: "nav/map.html" } }),
-    ["/nav/map.html", "/sitemap.html", "/_SYS_/sitemap.html", "/_WOOSH_/sitemap.html"]
+    ["/nav/map.html", "/sitemap.html", "/_SYS_/sitemap.html"]
   );
 
   // Same-origin full URLs in resolveSameSiteLink normalize cleanly while external origins fail

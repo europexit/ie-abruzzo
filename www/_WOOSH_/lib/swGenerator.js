@@ -7,6 +7,10 @@
  * @license AGPL-3.0-only
  */
 
+import { getSystemRootPrefix } from "./siteConfigStore.js";
+
+const DEFAULT_SYSTEM_ROOT = getSystemRootPrefix(null, import.meta.url);
+
 /**
  * Default configuration baked into a freshly generated `/woosh-sw.js`.
  * @type {Readonly<{ useOpfs: boolean, useSwCache: boolean, swPrecachePath: string }>}
@@ -14,7 +18,7 @@
 export const DEFAULT_SW_OPTIONS = Object.freeze({
   useOpfs: false,
   useSwCache: false,
-  swPrecachePath: "/_WOOSH_/cached",
+  swPrecachePath: `${DEFAULT_SYSTEM_ROOT}/cached`,
 });
 
 /**

@@ -21,7 +21,13 @@
 
 import { escapeHtml } from "../../lib/utils.js";
 import { createNSStore } from "../../lib/nsstore.js";
-import { loadSiteConfig } from "../../lib/siteConfigStore.js";
+import {
+  DEFAULT_SITEMAP_PATH,
+  loadSiteConfig,
+  resolveConfiguredSitemapUrlPath,
+  resolveConfiguredSystemFolder,
+} from "../../lib/siteConfigStore.js";
+import { getSitemapXmlSequence, resolveSitemapXmlFilePath } from "../../lib/sitemap-generator.js";
 import { registerLifecycleHook } from "../../lib/lifecycleRegistry.js";
 import {
   isEditMode,
@@ -266,7 +272,7 @@ export class PageMeshSearch extends HTMLElement {
 
   // ── Attribute & Property Accessors ────────────────────────────────────────
   get sitemap() {
-    return this.getAttribute("sitemap") || "/sitemap.xml";
+    return this.getAttribute("sitemap") || this._resolvedSitemapUrl || DEFAULT_SITEMAP_PATH;
   }
   set sitemap(val) {
     if (val !== undefined && val !== null) this.setAttribute("sitemap", String(val));
@@ -613,17 +619,50 @@ export class PageMeshSearch extends HTMLElement {
     }
 
     try {
-      let systemFolder = "_WOOSH_";
+      let cfg = null;
       try {
-        const cfg = await loadSiteConfig();
-        if (cfg?.systemFolder) systemFolder = cfg.systemFolder;
+        cfg = await loadSiteConfig();
       } catch {}
+
+      const systemFolder = resolveConfiguredSystemFolder(cfg);
+      const configuredSitemapUrl = resolveConfiguredSitemapUrlPath(cfg);
+      const configuredXmlUrl = `/${resolveSitemapXmlFilePath(cfg)}`;
+      this._resolvedSitemapUrl = configuredSitemapUrl;
+
+      const explicitAttr = this.getAttribute("sitemap");
+      const hasExplicitCustomXml = Boolean(
+        explicitAttr &&
+        !explicitAttr.toLowerCase().endsWith(".html") &&
+        explicitAttr !== "/sitemap.xml" &&
+        explicitAttr !== configuredXmlUrl
+      );
+
+      let syncSitemapUrl = configuredSitemapUrl;
+      let derivedEntries = null;
+
+      if (customXml || this.sitemapXmlOverride) {
+        syncSitemapUrl = explicitAttr || configuredSitemapUrl;
+      } else if (hasExplicitCustomXml) {
+        syncSitemapUrl = explicitAttr;
+      } else {
+        try {
+          const seq = await getSitemapXmlSequence();
+          if (Array.isArray(seq) && seq.length > 0) {
+            derivedEntries = seq;
+          } else {
+            syncSitemapUrl = configuredXmlUrl;
+          }
+        } catch {
+          syncSitemapUrl = configuredXmlUrl;
+        }
+      }
 
       const detail = await syncSitemapIndexes({
         db: this.db,
         pagesMap: this.pagesMap,
-        sitemapUrl: this.sitemapUrl,
+        sitemapUrl: syncSitemapUrl,
         sitemapXml: customXml || this.sitemapXmlOverride,
+        sitemapEntries: derivedEntries,
         indexFolder: resolveIndexFolder(),
         indexSuffix: resolveIndexSuffix(),
         systemFolder,

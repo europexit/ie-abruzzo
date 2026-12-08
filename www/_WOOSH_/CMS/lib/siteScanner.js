@@ -10,8 +10,16 @@ import { getStoredDirHandle, verifyDirPermission } from "../../lib/dirStore.js";
 import { resolvePath, readFileFromDir } from "../../lib/fileIO.js";
 import { createNSStore } from "../../lib/async-nsstore.js";
 import { isRuntimeHeadArtifact } from "./syncMetadata.js";
-import { getSitemapSequence, parseSitemapEntries } from "../../lib/sitemap-generator.js";
-import { loadSiteConfig } from "../../lib/siteConfigStore.js";
+import {
+  getSitemapSequence,
+  parseSitemapEntries,
+  resolveSitemapXmlFilePath,
+} from "../../lib/sitemap-generator.js";
+import {
+  loadSiteConfig,
+  resolveConfiguredSystemFolder,
+  resolveConfiguredSitemapUrlPath,
+} from "../../lib/siteConfigStore.js";
 import { getPendingChanges, readLocalPersistedText } from "../../lib/persistStore.js";
 import { fetchWithTimeout, runWithConcurrency } from "../../lib/net.js";
 import {
@@ -320,9 +328,10 @@ export async function markDraftPublishedInCache(draftPath) {
  * Normalizes a candidate site link to a pathname starting with `/`.
  * Returns null for external origins, hash links, or CMS-internal tools.
  * @param {string} rawHref
+ * @param {{ systemFolder?: string, sitemapPath?: string }} [opts]
  * @returns {string|null}
  */
-function normalizeInternalPagePath(rawHref) {
+function normalizeInternalPagePath(rawHref, opts = {}) {
   if (!rawHref || typeof rawHref !== "string") return null;
   const trimmed = rawHref.trim();
   if (
@@ -348,11 +357,17 @@ function normalizeInternalPagePath(rawHref) {
     const lower = pathname.toLowerCase();
     if (!lower.endsWith(".html") && !lower.endsWith(".htm")) return null;
 
-    // Exclude CMS control panels & internal tooling pages
+    const sysFolder = resolveConfiguredSystemFolder({ systemFolder: opts.systemFolder });
+    const sysPrefix = `/${sysFolder.toLowerCase()}`;
+    const configuredSitemap = opts.sitemapPath ? String(opts.sitemapPath).toLowerCase() : "";
+
+    // Exclude CMS control panels, internal tooling pages, and sitemap files
     if (
-      lower.startsWith("/_woosh_/cms/") ||
-      lower.startsWith("/_woosh_/cached/") ||
-      lower === "/_woosh_/sitemap.html"
+      lower.startsWith(`${sysPrefix}/cms/`) ||
+      lower.startsWith(`${sysPrefix}/cached/`) ||
+      lower === `${sysPrefix}/sitemap.html` ||
+      lower === "/sitemap.html" ||
+      (configuredSitemap && lower === configuredSitemap)
     ) {
       return null;
     }
@@ -372,6 +387,11 @@ function normalizeInternalPagePath(rawHref) {
  */
 export async function gatherSiteHeadSnapshots({ forceRescan = false, maxFetch = 15 } = {}) {
   const byPath = new Map();
+  const siteConfig = await loadSiteConfig().catch(() => null);
+  const pathOpts = {
+    systemFolder: resolveConfiguredSystemFolder(siteConfig),
+    sitemapPath: resolveConfiguredSitemapUrlPath(siteConfig),
+  };
 
   if (forceRescan) {
     _headSnapshotSessionCache.clear();
@@ -386,7 +406,7 @@ export async function gatherSiteHeadSnapshots({ forceRescan = false, maxFetch = 
     const existingCache = await getSiteCache();
     if (existingCache?.pages) {
       Object.entries(existingCache.pages).forEach(([rawPath, info]) => {
-        const normPath = normalizeInternalPagePath(rawPath) || rawPath;
+        const normPath = normalizeInternalPagePath(rawPath, pathOpts) || rawPath;
         if (!byPath.has(normPath) && info) {
           byPath.set(normPath, { ...info, path: normPath });
         }
@@ -401,7 +421,7 @@ export async function gatherSiteHeadSnapshots({ forceRescan = false, maxFetch = 
     const activeEntries = Array.isArray(seq) ? seq : (seq?.active || []);
     activeEntries.forEach((entry) => {
       const rawLoc = typeof entry === "string" ? entry : entry?.loc;
-      const norm = normalizeInternalPagePath(rawLoc);
+      const norm = normalizeInternalPagePath(rawLoc, pathOpts);
       if (norm) candidatePaths.add(norm);
     });
   } catch {}
@@ -411,13 +431,13 @@ export async function gatherSiteHeadSnapshots({ forceRescan = false, maxFetch = 
       'nav a, header a, footer a, .woosh-dynamic-indexer-list a, jsonld-breadcrumblist a, auto-breadcrumbs a, block-editor a[href$=".html"], link[rel="up"], link[rel="prev"], link[rel="next"], link[rel="alternate"]'
     );
     linkEls.forEach((el) => {
-      const norm = normalizeInternalPagePath(el.getAttribute("href"));
+      const norm = normalizeInternalPagePath(el.getAttribute("href"), pathOpts);
       if (norm) candidatePaths.add(norm);
     });
   }
 
   const currentNormPath =
-    typeof window !== "undefined" ? normalizeInternalPagePath(window.location.pathname) : null;
+    typeof window !== "undefined" ? normalizeInternalPagePath(window.location.pathname, pathOpts) : null;
 
   // 3. Lazily fetch pages that don't yet have `headTags`
   const toFetch = [];
@@ -540,17 +560,23 @@ export async function listEditableSiteFiles({
   }
 
   // 2. Always include core site metadata/config/feed files & sitemap sequence
+  const siteConfig = await loadSiteConfig().catch(() => null);
+  const sysFolder = resolveConfiguredSystemFolder(siteConfig);
+  const sitemapUrl = resolveConfiguredSitemapUrlPath(siteConfig);
+  const sitemapXmlUrl = "/" + resolveSitemapXmlFilePath(siteConfig);
+  const atomRaw = String(siteConfig?.atom?.path || "feed.xml").trim().replace(/^\/+/, "");
+  const atomUrl = "/" + (atomRaw || "feed.xml");
+
   const baselinePaths = [
     "/index.html",
-    "/sitemap.xml",
-    "/feed.xml",
-    "/_WOOSH_/sitemap.html",
-    "/_WOOSH_/site-config.json",
-    "/_WOOSH_/site/assets/nav.html",
-    "/_WOOSH_/site/assets/footer.html",
-    "/_WOOSH_/site/assets/sidebar.html",
-    "/_WOOSH_/site/assets/site.css",
-    "/_WOOSH_/site/blank/style.css",
+    sitemapXmlUrl,
+    atomUrl,
+    sitemapUrl,
+    `/${sysFolder}/site/assets/nav.html`,
+    `/${sysFolder}/site/assets/footer.html`,
+    `/${sysFolder}/site/assets/sidebar.html`,
+    `/${sysFolder}/site/assets/site.css`,
+    `/${sysFolder}/site/blank/style.css`,
   ];
   baselinePaths.forEach((p) => discovered.add(p));
 
@@ -561,8 +587,6 @@ export async function listEditableSiteFiles({
   }
 
   try {
-    const siteConfig = await loadSiteConfig().catch(() => null);
-    const sysFolder = siteConfig?.systemFolder || "_WOOSH_";
     const candidates = getSitemapPathCandidates(siteConfig);
     let activeEntries = [];
 

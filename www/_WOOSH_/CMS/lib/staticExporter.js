@@ -11,7 +11,11 @@
  */
 
 import { STATIC_EXPORT_WINDOW_NAME } from "../../lib/engine.js";
-import { loadSiteConfig } from "../../lib/siteConfigStore.js";
+import {
+  DEFAULT_SITEMAP_PATH,
+  loadSiteConfig,
+  resolveConfiguredSystemFolder,
+} from "../../lib/siteConfigStore.js";
 import {
   parseSitemapEntries,
   buildSitemapXmlFromMap,
@@ -142,7 +146,7 @@ export function buildSubfolderMetadataFiles(exportedEntries = [], config = null,
       title: config?.name?.title || "Static Site",
       description: config?.name?.description || "",
     },
-    systemFolder: config?.systemFolder || "_WOOSH_",
+    systemFolder: resolveConfiguredSystemFolder(config),
     baseUrl: config?.baseUrl || "",
     domain: config?.domain || "",
     sitemapXml: {
@@ -193,21 +197,22 @@ export function buildSubfolderMetadataFiles(exportedEntries = [], config = null,
 
 /**
  * Discovers active, exportable website pages from the resolved `sitemap.html`
- * (checking custom configured sitemap path, website root `/sitemap.html`, and `/_WOOSH_/sitemap.html`).
+ * (checking custom configured sitemap path, website root `/sitemap.html`, and the configured system folder).
  *
  * @param {Object|null} [configOverride=null]
  * @returns {Promise<{ pages: Array<Object>, sourcePath: string, config: Object }>}
  */
 export async function loadExportableSitemapPages(configOverride = null) {
+  const defaultSysFolder = resolveConfiguredSystemFolder();
   const config = configOverride || (await loadSiteConfig().catch(() => null)) || {
     name: { title: "WOOSH CMS", description: "" },
-    systemFolder: "_WOOSH_",
-    sitemap: { path: "_WOOSH_/sitemap.html" },
+    systemFolder: defaultSysFolder,
+    sitemap: { path: DEFAULT_SITEMAP_PATH },
     sitemapXml: { path: "sitemap.xml" },
     atom: { path: "feed.xml" },
   };
 
-  const sysFolder = config?.systemFolder || "_WOOSH_";
+  const sysFolder = resolveConfiguredSystemFolder(config);
   const candidates = getSitemapPathCandidates(config);
   const configuredNorm = config?.sitemap?.path
     ? candidates[0]
@@ -221,7 +226,7 @@ export async function loadExportableSitemapPages(configOverride = null) {
     }
   } catch {}
 
-  let chosenSource = candidates[0] || "/_WOOSH_/sitemap.html";
+  let chosenSource = candidates[0] || DEFAULT_SITEMAP_PATH;
   let activeEntries = [];
 
   for (const candPath of candidates) {

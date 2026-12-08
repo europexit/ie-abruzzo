@@ -46,7 +46,8 @@ import {
   resolveBreadcrumbListFromRelUp,
   resolvePageItemUrl,
 } from "../lib/breadcrumbJsonLd.js";
-import { loadSiteConfig } from "../../lib/siteConfigStore.js";
+import { loadSiteConfig, getSystemRootPrefix } from "../../lib/siteConfigStore.js";
+const SYS_ROOT = getSystemRootPrefix(null, import.meta.url);
 import {
   WOOSH_EVENTS,
   emitWooshEvent,
@@ -200,7 +201,7 @@ export class PageActionsPlugin extends HTMLElement {
       <div id="woosh-clone-overlay" hidden>
         <div id="woosh-clone-modal">
           <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.25rem;">
-            <h2 style="margin: 0;"><svg-icon src="/_WOOSH_/ionicons/svg/add-circle.svg" class="icon"></svg-icon> <span data-cms-i18n="pageActions.clone.title">Create New Page</span></h2>
+            <h2 style="margin: 0;"><svg-icon src="${SYS_ROOT}/ionicons/svg/add-circle.svg" class="icon"></svg-icon> <span data-cms-i18n="pageActions.clone.title">Create New Page</span></h2>
             <button type="button" class="woosh-btn woosh-overlay-cancel" id="woosh-clone-close-btn" title="Close" aria-label="Close" data-cms-i18n-title="common.close" data-cms-i18n-aria-label="common.close" style="min-height: 36px; min-width: 36px; padding: 4px 10px; font-size: 14px; border-radius: 8px;">✕</button>
           </div>
           <div class="woosh-form-group">
@@ -229,7 +230,7 @@ export class PageActionsPlugin extends HTMLElement {
       <div id="woosh-snap-overlay" class="woosh-modal-backdrop" hidden style="position:fixed;inset:0;background:rgba(11,20,16,0.72);display:none;align-items:center;justify-content:center;z-index:10050;padding:16px;">
         <div id="woosh-snap-modal" style="background:var(--background-alt,#fff);color:var(--text-main,#23382b);border:1px solid var(--border,#cde2d3);border-radius:14px;padding:22px;width:min(440px,94vw);box-shadow:var(--shadow);">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
-            <h2 style="margin:0;font-size:1.15rem;"><svg-icon src="/_WOOSH_/ionicons/svg/camera.svg" class="icon"></svg-icon> <span data-cms-i18n="pageActions.snap.title">Save Version Snapshot</span></h2>
+            <h2 style="margin:0;font-size:1.15rem;"><svg-icon src="${SYS_ROOT}/ionicons/svg/camera.svg" class="icon"></svg-icon> <span data-cms-i18n="pageActions.snap.title">Save Version Snapshot</span></h2>
             <button type="button" class="woosh-btn" id="woosh-snap-close-btn" aria-label="Close" data-cms-i18n-aria-label="common.close" style="min-height:32px;min-width:32px;padding:4px 8px;">✕</button>
           </div>
           <div class="woosh-form-group">
@@ -247,7 +248,7 @@ export class PageActionsPlugin extends HTMLElement {
       <div id="woosh-delete-overlay" hidden style="position:fixed;inset:0;background:rgba(11,20,16,0.72);display:none;align-items:center;justify-content:center;z-index:10050;padding:16px;">
         <div id="woosh-delete-modal" style="background:var(--background-alt,#fff);color:var(--text-main,#23382b);border:1px solid var(--border,#cde2d3);border-radius:14px;padding:22px;width:min(460px,94vw);box-shadow:var(--shadow);">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
-            <h2 style="margin:0;font-size:1.15rem;color:var(--danger,#b91c1c);"><svg-icon src="/_WOOSH_/ionicons/svg/trash.svg" class="icon"></svg-icon> <span data-cms-i18n="pageActions.delete.title">Mark Page for Deletion</span></h2>
+            <h2 style="margin:0;font-size:1.15rem;color:var(--danger,#b91c1c);"><svg-icon src="${SYS_ROOT}/ionicons/svg/trash.svg" class="icon"></svg-icon> <span data-cms-i18n="pageActions.delete.title">Mark Page for Deletion</span></h2>
             <button type="button" class="woosh-btn" id="woosh-delete-close-btn" aria-label="Close" data-cms-i18n-aria-label="common.close" style="min-height:32px;min-width:32px;padding:4px 8px;">✕</button>
           </div>
           <p id="woosh-delete-prompt" style="margin:0 0 18px 0;font-size:0.92rem;line-height:1.5;"></p>
@@ -262,7 +263,7 @@ export class PageActionsPlugin extends HTMLElement {
       <div id="woosh-social-import-overlay" hidden style="position:fixed;inset:0;background:rgba(11,20,16,0.72);display:none;align-items:center;justify-content:center;z-index:10050;padding:16px;">
         <div id="woosh-social-import-modal" role="dialog" aria-modal="true" aria-labelledby="woosh-social-import-title" style="background:var(--background-alt,#fff);color:var(--text-main,#23382b);border:1px solid var(--border,#cde2d3);border-radius:14px;padding:22px;width:min(480px,94vw);box-shadow:var(--shadow);">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
-            <h2 id="woosh-social-import-title" style="margin:0;font-size:1.15rem;color:var(--warning,#b45309);display:flex;align-items:center;gap:8px;"><svg-icon src="/_WOOSH_/ionicons/svg/warning.svg" class="icon"></svg-icon> <span data-cms-i18n="pageActions.socialImport.title">Replace Content with Import</span></h2>
+            <h2 id="woosh-social-import-title" style="margin:0;font-size:1.15rem;color:var(--warning,#b45309);display:flex;align-items:center;gap:8px;"><svg-icon src="${SYS_ROOT}/ionicons/svg/warning.svg" class="icon"></svg-icon> <span data-cms-i18n="pageActions.socialImport.title">Replace Content with Import</span></h2>
             <button type="button" class="woosh-btn" id="woosh-social-import-close-btn" aria-label="Close" data-cms-i18n-aria-label="common.close" style="min-height:36px;min-width:36px;padding:4px 8px;">✕</button>
           </div>
           <p style="margin:0 0 18px 0;font-size:0.92rem;line-height:1.55;" data-cms-i18n-html="pageActions.socialImport.bodyHtml">Importing an HTML file will <strong>substitute the entire content</strong> of this post (body, top image, and attachments) with the imported document. You can undo immediately afterward if needed.</p>

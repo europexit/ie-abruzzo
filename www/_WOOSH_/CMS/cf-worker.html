@@ -5,27 +5,27 @@
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>CF Worker Configuration - WOOSH CMS</title>
         <meta name="description" content="Configure Cloudflare Worker publishing, stateless ECDSA P-256 keys, password-protected key storage, and deploy instructions for WOOSH CMS" />
-        <link rel="up" href="/_WOOSH_/CMS/config.html" title="Site Configuration" />
+        <link rel="up" href="./config.html" title="Site Configuration" />
         <script type="application/ld+json" id="woosh-jsonld-graph">
 {
   "@context": "https://schema.org",
   "@graph": [
     {
       "@type": "WebPage",
-      "@id": "/_WOOSH_/CMS/cf-worker.html#webpage",
-      "url": "/_WOOSH_/CMS/cf-worker.html",
+      "@id": "./cf-worker.html#webpage",
+      "url": "./cf-worker.html",
       "headline": "CF Worker Configuration - WOOSH CMS",
       "description": "Configure Cloudflare Worker publishing, stateless ECDSA P-256 keys, password-protected key storage, and deploy instructions for WOOSH CMS",
-      "mainEntityOfPage": "/_WOOSH_/CMS/cf-worker.html",
-      "breadcrumb": { "@id": "/_WOOSH_/CMS/cf-worker.html#breadcrumb" }
+      "mainEntityOfPage": "./cf-worker.html",
+      "breadcrumb": { "@id": "./cf-worker.html#breadcrumb" }
     },
     {
       "@type": "BreadcrumbList",
-      "@id": "/_WOOSH_/CMS/cf-worker.html#breadcrumb",
+      "@id": "./cf-worker.html#breadcrumb",
       "itemListElement": [
         { "@type": "ListItem", "position": 1, "name": "Home", "item": "/" },
-        { "@type": "ListItem", "position": 2, "name": "Site Configuration", "item": "/_WOOSH_/CMS/config.html" },
-        { "@type": "ListItem", "position": 3, "name": "CF Worker Configuration", "item": "/_WOOSH_/CMS/cf-worker.html" }
+        { "@type": "ListItem", "position": 2, "name": "Site Configuration", "item": "./config.html" },
+        { "@type": "ListItem", "position": 3, "name": "CF Worker Configuration", "item": "./cf-worker.html" }
       ]
     }
   ]
@@ -40,7 +40,7 @@
                 if (t) document.documentElement.dataset.theme = t;
             } catch(e) {}
         </script>
-        <link rel="stylesheet" href="/_WOOSH_/site/blank/style.css" />
+        <link rel="stylesheet" href="../site/blank/style.css" />
         <link rel="stylesheet" href="./config.css" />
 
         <!-- Unified Woosh loader script -->
@@ -51,7 +51,7 @@
         <a href="#main-content" class="skip-link">Skip to main content</a>
         <header>
             <a href="/" class="logo" aria-label="WOOSH CMS Home">
-                <img src="/_WOOSH_/site/blank/logo.svg" alt="Woosh Logo" />
+                <img src="../site/blank/logo.svg" alt="Woosh Logo" />
             </a>
             <input class="menu-btn" type="checkbox" id="menu-btn" />
             <label class="menu-icon" for="menu-btn" aria-label="Toggle navigation menu">
@@ -59,8 +59,8 @@
             </label>
 
             <nav>
-                <include-html src="/_WOOSH_/site/assets/nav.html" shadow="none"></include-html>
-                <noscript><a href="/_WOOSH_/sitemap.html">Static Navigation Map</a></noscript>
+                <include-html src="../site/assets/nav.html" shadow="none"></include-html>
+                <noscript><a href="/sitemap.html">Static Navigation Map</a></noscript>
             </nav>
         </header>
 
@@ -222,10 +222,10 @@
                         <!-- ═══ DOWNLOAD & DEPLOY GUIDE ═══ -->
                         <div class="settings-panel" id="cf-worker-deploy-guide">
                             <h3><svg-icon src="../ionicons/svg/terminal.svg" class="icon"></svg-icon> <span>Download &amp; Deploy the Cloudflare Worker</span></h3>
-                            <p>The Worker code lives inside <code>_WOOSH_/CMS/cf-worker/</code> and runs on the Cloudflare Workers Free tier (unlimited static asset reads, 100k/day Worker KV + API invocations). Keep its folder structure identical when copying to a deploy directory. For bundling an OS-specific Win/macOS/Linux client archive with portable Node, Wrangler, and Chrome instructions, see the <a href="/_WOOSH_/site/docs/packaging.html">Packaging Guide</a> and <a href="/_WOOSH_/site/docs/client-guide.html">Client Guide</a>.</p>
+                            <p>The Worker code lives inside <code><span data-sys-folder>_WOOSH_</span>/CMS/cf-worker/</code> and runs on the Cloudflare Workers Free tier (unlimited static asset reads, 100k/day Worker KV + API invocations). Keep its folder structure identical when copying to a deploy directory. For bundling an OS-specific Win/macOS/Linux client archive with portable Node, Wrangler, and Chrome instructions, see the <a href="../site/docs/packaging.html">Packaging Guide</a> and <a href="../site/docs/client-guide.html">Client Guide</a>.</p>
 
                             <div class="woosh-form-group">
-                                <label>1. Download or Copy Worker Files (<code>/_WOOSH_/CMS/cf-worker/</code>)</label>
+                                <label>1. Download or Copy Worker Files (<code><span data-sys-root>/_WOOSH_</span>/CMS/cf-worker/</code>)</label>
                                 <p class="woosh-help-text" style="margin-bottom: 0.75rem;">Download each file into a local <code>cf-worker/</code> directory preserving subdirectories (<code>src/</code> and <code>src/adapters/</code>), or copy the file URLs directly.</p>
                                 <div class="cfw-file-list" id="cfw-file-list"></div>
                             </div>
@@ -276,16 +276,17 @@ PORT=8080 DATA_DIR=/var/www/woosh-data node _WOOSH_/CMS/cf-worker/vps-server.js<
                         </div>
                     </div>
                 </article>
-                <include-html src="/_WOOSH_/site/assets/sidebar.html" shadow="none"></include-html>
+                <include-html src="../site/assets/sidebar.html" shadow="none"></include-html>
             </div>
         </main>
         <footer>
-            <include-html src="/_WOOSH_/site/assets/footer.html"></include-html>
+            <include-html src="../site/assets/footer.html"></include-html>
         </footer>
 
         <script type="module">
             import { escapeHtml } from "../lib/utils.js";
             import { downloadAsBlob } from "../lib/fileIO.js";
+            import { getSystemRootPrefix, resolveConfiguredSystemFolder } from "../lib/siteConfigStore.js";
             import {
                 generatePublisherKeypair,
                 formatWorkerAuthorizedKeysSnippet,
@@ -708,15 +709,26 @@ PORT=8080 DATA_DIR=/var/www/woosh-data node _WOOSH_/CMS/cf-worker/vps-server.js<
             });
 
             // ── Render Downloadable / Copyable Worker Files List ──
+            const SYS_FOLDER = resolveConfiguredSystemFolder(null, import.meta.url);
+            const SYS_ROOT = getSystemRootPrefix(null, import.meta.url);
+            document.querySelectorAll("[data-sys-folder]").forEach((el) => { el.textContent = SYS_FOLDER; });
+            document.querySelectorAll("[data-sys-root]").forEach((el) => { el.textContent = SYS_ROOT; });
+            const cmdSecretPut = document.getElementById("cmd-secret-put");
+            if (cmdSecretPut) cmdSecretPut.textContent = `npx wrangler secret put AUTHORIZED_KEYS --config ${SYS_FOLDER}/CMS/cf-worker/wrangler.toml`;
+            const cmdDeploy = document.getElementById("cmd-wrangler-deploy");
+            if (cmdDeploy) cmdDeploy.textContent = `npx wrangler deploy --config ${SYS_FOLDER}/CMS/cf-worker/wrangler.toml`;
+            const cmdWgetVps = document.getElementById("cmd-wget-vps");
+            if (cmdWgetVps) cmdWgetVps.textContent = `wget -i woosh-urls.txt -x -nH -P ./public\n# Or run portable VPS mode:\nPORT=8080 DATA_DIR=/var/www/woosh-data node ${SYS_FOLDER}/CMS/cf-worker/vps-server.js`;
+
             const WORKER_FILES = [
-                { path: "/_WOOSH_/CMS/cf-worker/wrangler.toml", desc: "Cloudflare Workers config ([assets], KV binding, custom domain & vars)" },
-                { path: "/_WOOSH_/CMS/cf-worker/src/index.js", desc: "Cloudflare Worker fetch entrypoint" },
-                { path: "/_WOOSH_/CMS/cf-worker/src/router.js", desc: "Edge HTTP request & publish/export router" },
-                { path: "/_WOOSH_/CMS/cf-worker/src/core.js", desc: "Stateless ECDSA P-256 verification, tier routing & TTL versioning" },
-                { path: "/_WOOSH_/CMS/cf-worker/src/adapters/kvAdapter.js", desc: "Cloudflare KV + Static Assets Upload adapter" },
-                { path: "/_WOOSH_/CMS/cf-worker/src/adapters/fsAdapter.js", desc: "Node filesystem & in-memory KV adapter for portable VPS scaling" },
-                { path: "/_WOOSH_/CMS/cf-worker/vps-server.js", desc: "Standalone Node server for VPS migration beyond Free tier" },
-                { path: "/_WOOSH_/CMS/cf-worker/README.md", desc: "Architecture and deployment documentation" },
+                { path: `${SYS_ROOT}/CMS/cf-worker/wrangler.toml`, desc: "Cloudflare Workers config ([assets], KV binding, custom domain & vars)" },
+                { path: `${SYS_ROOT}/CMS/cf-worker/src/index.js`, desc: "Cloudflare Worker fetch entrypoint" },
+                { path: `${SYS_ROOT}/CMS/cf-worker/src/router.js`, desc: "Edge HTTP request & publish/export router" },
+                { path: `${SYS_ROOT}/CMS/cf-worker/src/core.js`, desc: "Stateless ECDSA P-256 verification, tier routing & TTL versioning" },
+                { path: `${SYS_ROOT}/CMS/cf-worker/src/adapters/kvAdapter.js`, desc: "Cloudflare KV + Static Assets Upload adapter" },
+                { path: `${SYS_ROOT}/CMS/cf-worker/src/adapters/fsAdapter.js`, desc: "Node filesystem & in-memory KV adapter for portable VPS scaling" },
+                { path: `${SYS_ROOT}/CMS/cf-worker/vps-server.js`, desc: "Standalone Node server for VPS migration beyond Free tier" },
+                { path: `${SYS_ROOT}/CMS/cf-worker/README.md`, desc: "Architecture and deployment documentation" },
             ];
 
             async function copyText(text, btn, defaultLabel) {

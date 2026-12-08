@@ -39,7 +39,7 @@ import {
   normalizeBreadcrumbItems,
 } from "../lib/breadcrumbJsonLd.js";
 import { gatherSiteHeadSnapshots } from "../lib/siteScanner.js";
-import { loadSiteConfig } from "../../lib/siteConfigStore.js";
+import { loadSiteConfig, getSystemRootPrefix } from "../../lib/siteConfigStore.js";
 import { OverlayManager } from "../../lib/OverlayManager.js";
 import { escapeHtml, formatReadableDate } from "../../lib/utils.js";
 import {
@@ -256,7 +256,7 @@ export class MetaPlugin extends HTMLElement {
           <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.65rem; gap: 12px;">
             <div style="min-width: 0;">
               <h2 style="margin: 0;" id="woosh-meta-heading">
-                <svg-icon src="/_WOOSH_/ionicons/svg/pricetag.svg" class="icon"></svg-icon>
+                <svg-icon src="${getSystemRootPrefix(null, import.meta.url)}/ionicons/svg/pricetag.svg" class="icon"></svg-icon>
                 <span id="woosh-meta-title-text">Page Metadata Editor</span>
               </h2>
               <p id="woosh-meta-subtitle" style="margin: 4px 0 0 0; font-size: 0.82rem; color: var(--text-alt, #3b5946);">
@@ -377,7 +377,7 @@ export class MetaPlugin extends HTMLElement {
               <div class="woosh-form-group">
                 <label for="wsm-image">Featured / Social Image URL</label>
                 <div class="wsm-input-with-btn">
-                  <input type="text" id="wsm-image" placeholder="/_WOOSH_/site/blank/logo.svg" />
+                  <input type="text" id="wsm-image" placeholder="${getSystemRootPrefix(null, import.meta.url)}/site/blank/logo.svg" />
                   <button type="button" class="woosh-btn wsm-autofill-btn" data-autofill-field="image" title="Scan page images">Autofill</button>
                 </div>
               </div>
@@ -435,7 +435,7 @@ export class MetaPlugin extends HTMLElement {
 
             <div style="display: flex; justify-content: flex-start;">
               <button type="button" class="woosh-btn" id="wsm-fill-defaults-btn" style="min-height: 36px; padding: 6px 12px; font-size: 0.82rem;">
-                <svg-icon src="/_WOOSH_/ionicons/svg/sparkles.svg" class="icon"></svg-icon>
+                <svg-icon src="${getSystemRootPrefix(null, import.meta.url)}/ionicons/svg/sparkles.svg" class="icon"></svg-icon>
                 <span>Auto-Fill Empty SEO Fields</span>
               </button>
             </div>
@@ -456,7 +456,7 @@ export class MetaPlugin extends HTMLElement {
         <div id="woosh-conflict-modal">
           <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.25rem;">
             <h2 style="margin: 0; color: var(--warning, #b45309); font-size: 1.25rem; display: flex; align-items: center; gap: 8px;">
-              <svg-icon src="/_WOOSH_/ionicons/svg/alert-circle.svg" class="icon" style="color: var(--warning, #b45309);"></svg-icon>
+              <svg-icon src="${getSystemRootPrefix(null, import.meta.url)}/ionicons/svg/alert-circle.svg" class="icon" style="color: var(--warning, #b45309);"></svg-icon>
               Online Site Changed
             </h2>
             <button type="button" class="woosh-btn woosh-overlay-cancel" id="woosh-conflict-close-btn" title="Close" aria-label="Close" style="min-height: 36px; min-width: 36px; padding: 4px 10px; font-size: 14px; border-radius: 8px;">✕</button>
@@ -471,7 +471,7 @@ export class MetaPlugin extends HTMLElement {
           </div>
           <div style="display: flex; gap: 10px; justify-content: flex-end;">
             <a id="woosh-conflict-review-btn" href="#" target="_blank" rel="noopener noreferrer" class="woosh-btn" style="text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">
-              <svg-icon src="/_WOOSH_/ionicons/svg/globe.svg" class="icon"></svg-icon> Open Online Site
+              <svg-icon src="${getSystemRootPrefix(null, import.meta.url)}/ionicons/svg/globe.svg" class="icon"></svg-icon> Open Online Site
             </a>
             <button type="button" class="woosh-btn active woosh-overlay-apply" id="woosh-conflict-dismiss-btn">Understood, Dismiss</button>
           </div>

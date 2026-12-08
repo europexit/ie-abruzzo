@@ -12,19 +12,19 @@
   "@graph": [
     {
       "@type": "WebPage",
-      "@id": "/_WOOSH_/CMS/config.html#webpage",
-      "url": "/_WOOSH_/CMS/config.html",
+      "@id": "./config.html#webpage",
+      "url": "./config.html",
       "headline": "Site Configuration - WOOSH CMS",
       "description": "Global configuration for the WOOSH CMS installation",
-      "mainEntityOfPage": "/_WOOSH_/CMS/config.html",
-      "breadcrumb": { "@id": "/_WOOSH_/CMS/config.html#breadcrumb" }
+      "mainEntityOfPage": "./config.html",
+      "breadcrumb": { "@id": "./config.html#breadcrumb" }
     },
     {
       "@type": "BreadcrumbList",
-      "@id": "/_WOOSH_/CMS/config.html#breadcrumb",
+      "@id": "./config.html#breadcrumb",
       "itemListElement": [
         { "@type": "ListItem", "position": 1, "name": "Home", "item": "/" },
-        { "@type": "ListItem", "position": 2, "name": "Site Configuration", "item": "/_WOOSH_/CMS/config.html" }
+        { "@type": "ListItem", "position": 2, "name": "Site Configuration", "item": "./config.html" }
       ]
     }
   ]
@@ -39,7 +39,7 @@
                 if (t) document.documentElement.dataset.theme = t;
             } catch(e) {}
         </script>
-        <link rel="stylesheet" href="/_WOOSH_/site/blank/style.css" />
+        <link rel="stylesheet" href="../site/blank/style.css" />
         <link rel="stylesheet" href="./config.css" />
 
         <!-- Unified Woosh loader script -->
@@ -50,7 +50,7 @@
         <a href="#main-content" class="skip-link">Skip to main content</a>
         <header>
             <a href="/" class="logo" aria-label="WOOSH CMS Home">
-                <img src="/_WOOSH_/site/blank/logo.svg" alt="Woosh Logo" />
+                <img src="../site/blank/logo.svg" alt="Woosh Logo" />
             </a>
             <input class="menu-btn" type="checkbox" id="menu-btn" />
             <label class="menu-icon" for="menu-btn" aria-label="Toggle navigation menu">
@@ -58,8 +58,8 @@
             </label>
 
             <nav>
-                <include-html src="/_WOOSH_/site/assets/nav.html" shadow="none"></include-html>
-                <noscript><a href="/_WOOSH_/sitemap.html">Static Navigation Map</a></noscript>
+                <include-html src="../site/assets/nav.html" shadow="none"></include-html>
+                <noscript><a href="/sitemap.html">Static Navigation Map</a></noscript>
             </nav>
         </header>
 
@@ -215,7 +215,7 @@
                         <!-- ═══ PERSISTENCE & LOCAL PREVIEW OPTIONS ═══ -->
                         <div class="settings-panel" id="persist-options-panel">
                             <h3><svg-icon src="../ionicons/svg/save.svg" class="icon"></svg-icon> <span>Persistence &amp; Local Preview Options</span></h3>
-                            <p>Choose where clicking <strong>Persist</strong> stores edited pages and their dependent artifacts (<code>_WOOSH_/sitemap.html</code>, <code>sitemap.xml</code>, <code>feed.xml</code>, directory indexes, and search indexes). Browser capabilities are checked automatically below.</p>
+                            <p>Choose where clicking <strong>Persist</strong> stores edited pages and their dependent artifacts (<code>sitemap.html</code>, <code>sitemap.xml</code>, <code>feed.xml</code>, directory indexes, and search indexes). Browser capabilities are checked automatically below.</p>
 
                             <div class="woosh-form-group persist-checkbox-row" id="persist-row-opfs">
                                 <div class="persist-option-header">
@@ -282,8 +282,8 @@
                             <div class="persist-subbox" id="persist-sw-options-subbox" hidden>
                                 <div class="woosh-form-group woosh-form-group--borderless">
                                     <label for="persist-sw-precache-path">Service Worker Startup Precache Path</label>
-                                    <input type="text" id="persist-sw-precache-path" value="/_WOOSH_/cached" placeholder="/_WOOSH_/cached" />
-                                    <p class="woosh-help-text">Website folder path (e.g. <code>/_WOOSH_/cached</code>) whose assets (such as <code>include-html</code> partials and logos) are precached when the Service Worker starts so they load instantaneously on every page. The generated <code>/woosh-sw.js</code> lives at your site root (<code>/</code>) so it needs zero custom HTTP headers (no <code>Service-Worker-Allowed</code>).</p>
+                                    <input type="text" id="persist-sw-precache-path" value="" placeholder="/&lt;system-folder&gt;/cached" />
+                                    <p class="woosh-help-text">Website folder path (e.g. <code>/_WOOSH_/cached</code> by default) whose assets (such as <code>include-html</code> partials and logos) are precached when the Service Worker starts so they load instantaneously on every page. The generated <code>/woosh-sw.js</code> lives at your site root (<code>/</code>) so it needs zero custom HTTP headers (no <code>Service-Worker-Allowed</code>).</p>
                                     <div id="sw-status-text" class="status-text" style="margin-top: 0.5rem;">Checking Service Worker status...</div>
                                     <div class="btn-row btn-row--compact">
                                         <button type="button" class="config-btn secondary config-btn--sm" id="btn-sw-regenerate">
@@ -354,7 +354,7 @@
                         <!-- ═══ SITEMAP & PAGE RE-ARRANGER ═══ -->
                         <div class="settings-panel">
                             <h3><svg-icon src="../ionicons/svg/map.svg" class="icon"></svg-icon> <span>Sitemap &amp; Page Hierarchy</span></h3>
-                            <p>Manage the public sitemap order, organize pages and folders, restore or exclude drafts, or rebuild <code>_WOOSH_/sitemap.html</code> from <code>sitemap.xml</code> after a CMS update.</p>
+                            <p>Manage the public sitemap order, organize pages and folders, restore or exclude drafts, or rebuild <code>sitemap.html</code> from <code>sitemap.xml</code> after a CMS update.</p>
 
                             <div class="btn-row">
                                 <button type="button" class="config-btn primary" id="btn-open-sitemap-editor">
@@ -541,8 +541,8 @@
 
                                 <div class="woosh-form-group">
                                     <label for="config-sitemapPath">HTML Sitemap Filename / Path</label>
-                                    <input type="text" id="config-sitemapPath" name="sitemap.path" placeholder="_WOOSH_/sitemap.html" required />
-                                    <p class="woosh-help-text">Path relative to the website root (e.g. <code>/sitemap.html</code> for site root, or <code>_WOOSH_/sitemap.html</code>).</p>
+                                    <input type="text" id="config-sitemapPath" name="sitemap.path" placeholder="/sitemap.html" required />
+                                    <p class="woosh-help-text">Path relative to the website root (default <code>/sitemap.html</code> at site root, or <code>_WOOSH_/sitemap.html</code>).</p>
                                 </div>
 
                                 <div class="woosh-form-group">
@@ -640,7 +640,7 @@
                                 <div class="woosh-form-group">
                                     <label for="config-jsonld-raw">Global JSON-LD Structured Data (JSON Snippet)</label>
                                     <textarea id="config-jsonld-raw" class="jsonld-textarea" name="jsonLd.raw" rows="9" placeholder='{ "@context": "https://schema.org", ... }'></textarea>
-                                    <p class="woosh-help-text">Source of truth for global JSON-LD saved into <code>_WOOSH_/sitemap.html</code>. You can tweak the form fields above or directly edit this JSON snippet.</p>
+                                    <p class="woosh-help-text">Source of truth for global JSON-LD saved into the configured <code>sitemap.html</code>. You can tweak the form fields above or directly edit this JSON snippet.</p>
                                     <div class="btn-row btn-row--compact">
                                         <button type="button" class="config-btn secondary config-btn--sm" id="btn-sync-jsonld-from-fields">
                                             <svg-icon src="../ionicons/svg/sync.svg" class="icon"></svg-icon>
@@ -700,11 +700,11 @@
                         </div>
                     </div>
                 </article>
-                <include-html src="/_WOOSH_/site/assets/sidebar.html" shadow="none"></include-html>
+                <include-html src="../site/assets/sidebar.html" shadow="none"></include-html>
             </div>
         </main>
         <footer>
-            <include-html src="/_WOOSH_/site/assets/footer.html"></include-html>
+            <include-html src="../site/assets/footer.html"></include-html>
         </footer>
 
         <script type="module">
@@ -719,7 +719,13 @@
                 applyCmsTranslationsToRoot,
                 cmt,
             } from "./lib/cmsI18n.js";
-            import { loadSiteConfig, saveSiteConfig } from "../lib/siteConfigStore.js";
+            import {
+                DEFAULT_SITEMAP_PATH,
+                loadSiteConfig,
+                saveSiteConfig,
+                resolveConfiguredSystemFolder,
+                resolveConfiguredSitemapUrlPath,
+            } from "../lib/siteConfigStore.js";
             import { reindexSitemapFromXml } from "../lib/sitemap-generator.js";
             import { getStoredDirHandle, storeDirHandle, clearStoredDirHandle, verifyDirPermission, validateMasterDirectory } from "../lib/dirStore.js";
             import { writeFileToDir, downloadAsBlob } from "../lib/fileIO.js";
@@ -744,6 +750,7 @@
                 getPendingChanges,
                 clearPendingChanges,
                 normalizePrecachePath,
+                getDefaultPrecachePath,
             } from "../lib/persistStore.js";
 
             const wooshStore = createNSStore({ storage: localStorage, namespace: "woosh" });
@@ -766,6 +773,10 @@
             let warningTimeoutId = null;
             let onRoleChangedForExport = null;
             let onFolderStatusForExport = null;
+
+            function getActiveDefaultPrecache() {
+                return getDefaultPrecachePath(resolveConfiguredSystemFolder(loadedSiteConfig, import.meta.url));
+            }
 
             // Live derivation of domain from base URL
             baseUrlInput.addEventListener("input", () => {
@@ -931,7 +942,7 @@
                     try {
                         const result = await reindexSitemapFromXml({ save: true });
                         showSuccess(
-                            `Reindexed ${result.count} ${result.count === 1 ? "page" : "pages"} from ${result.xmlPath} into _WOOSH_/sitemap.html.`
+                            `Reindexed ${result.count} ${result.count === 1 ? "page" : "pages"} from ${result.xmlPath} into ${result.targetSitemapPath || DEFAULT_SITEMAP_PATH}.`
                         );
                     } catch (err) {
                         console.error("Reindex from sitemap.xml failed:", err);
@@ -1010,8 +1021,8 @@
                     if (configData) {
                         document.getElementById("config-title").value = configData.name?.title || "My Website";
                         document.getElementById("config-desc").value = configData.name?.description || "";
-                        document.getElementById("config-systemFolder").value = configData.systemFolder || "_WOOSH_";
-                        document.getElementById("config-sitemapPath").value = configData.sitemap?.path || "_WOOSH_/sitemap.html";
+                        document.getElementById("config-systemFolder").value = resolveConfiguredSystemFolder(configData, import.meta.url);
+                        document.getElementById("config-sitemapPath").value = resolveConfiguredSitemapUrlPath(configData);
                         document.getElementById("config-sitemapXmlPath").value = configData.sitemapXml?.path || "sitemap.xml";
                         document.getElementById("config-atomPath").value = configData.atom?.path || "feed.xml";
                         document.getElementById("config-domain").value = configData.domain || "";
@@ -1109,8 +1120,23 @@
                 }
 
                 try {
+                    const prevSysFolder = resolveConfiguredSystemFolder(loadedSiteConfig, import.meta.url);
                     const result = await saveSiteConfig(data);
                     if (result.aborted) return;
+                    const nextSysFolder = resolveConfiguredSystemFolder(data, import.meta.url);
+                    if (nextSysFolder !== prevSysFolder) {
+                        const prevDefaultPrecache = getDefaultPrecachePath(prevSysFolder);
+                        const currentPrefs = loadPersistPrefs();
+                        if (!currentPrefs.swPrecachePath || currentPrefs.swPrecachePath === prevDefaultPrecache) {
+                            const nextPrecache = getDefaultPrecachePath(nextSysFolder);
+                            const updatedPrefs = savePersistPrefs({ swPrecachePath: nextPrecache });
+                            if (persistPrecacheInput) {
+                                persistPrecacheInput.value = nextPrecache;
+                                persistPrecacheInput.placeholder = nextPrecache;
+                            }
+                            syncServiceWorkerWithPrefs(updatedPrefs).catch(() => {});
+                        }
+                    }
                     await loadConfig();
                     await updateFolderStatus();
                     showSuccess("Configuration saved successfully.");
@@ -1481,18 +1507,22 @@
                         if (status.config?.useSwCache) modeParts.push("SW Cache");
                         const modeStr = modeParts.length ? modeParts.join(" + ") : "Network passthrough";
                         swStatusText.textContent =
-                            `SW active (${modeStr}) · Precache ${status.config?.swPrecachePath || "/_WOOSH_/cached"}: ${status.precacheCount || 0} asset(s) cached · Local edit overrides: ${status.editsCount || 0}.`;
+                            `SW active (${modeStr}) · Precache ${status.config?.swPrecachePath || getActiveDefaultPrecache()}: ${status.precacheCount || 0} asset(s) cached · Local edit overrides: ${status.editsCount || 0}.`;
                     }
                 } catch {}
             }
 
             async function renderPersistPanel() {
                 const prefs = loadPersistPrefs();
+                const defaultPrecache = getActiveDefaultPrecache();
                 if (persistOpfsCheck) persistOpfsCheck.checked = prefs.useOpfs;
                 if (persistSwCacheCheck) persistSwCacheCheck.checked = prefs.useSwCache;
                 if (persistDownloadCheck) persistDownloadCheck.checked = prefs.useDownload;
                 if (persistFsApiCheck) persistFsApiCheck.checked = prefs.useFsApi;
-                if (persistPrecacheInput) persistPrecacheInput.value = prefs.swPrecachePath || "/_WOOSH_/cached";
+                if (persistPrecacheInput) {
+                    persistPrecacheInput.placeholder = defaultPrecache;
+                    persistPrecacheInput.value = prefs.swPrecachePath || defaultPrecache;
+                }
 
                 const caps = await refreshBrowserCapabilities();
 
@@ -1516,7 +1546,7 @@
                 let useSwCache = Boolean(persistSwCacheCheck?.checked);
                 const useDownload = Boolean(persistDownloadCheck?.checked && !persistDownloadCheck?.disabled);
                 const useFsApi = Boolean(persistFsApiCheck?.checked && !persistFsApiCheck?.disabled);
-                const swPrecachePath = normalizePrecachePath(persistPrecacheInput?.value || "/_WOOSH_/cached");
+                const swPrecachePath = normalizePrecachePath(persistPrecacheInput?.value || getActiveDefaultPrecache());
                 if (persistPrecacheInput) persistPrecacheInput.value = swPrecachePath;
 
                 let fallbackMsg = "";
@@ -1577,7 +1607,7 @@
                 try {
                     const useOpfs = Boolean(persistOpfsCheck?.checked);
                     const useSwCache = Boolean(persistSwCacheCheck?.checked);
-                    const swPrecachePath = normalizePrecachePath(persistPrecacheInput?.value || "/_WOOSH_/cached");
+                    const swPrecachePath = normalizePrecachePath(persistPrecacheInput?.value || getActiveDefaultPrecache());
                     const script = generateRootServiceWorkerScript({ useOpfs, useSwCache, swPrecachePath });
 
                     const rootDirHandle = await getStoredDirHandle();
@@ -1601,7 +1631,7 @@
 
             btnSwWarmPrecache?.addEventListener("click", async () => {
                 try {
-                    const path = normalizePrecachePath(persistPrecacheInput?.value || "/_WOOSH_/cached");
+                    const path = normalizePrecachePath(persistPrecacheInput?.value || getActiveDefaultPrecache());
                     await applyAndSavePersistPrefs({ showToast: false });
                     const res = await warmSwPrecache(path);
                     await refreshSwAndPendingStatus();

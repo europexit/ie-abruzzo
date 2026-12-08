@@ -26,6 +26,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+const DEFAULT_SYSTEM_FOLDER_NAME = path.basename(__dirname) || "_WOOSH_";
+const DEFAULT_PRECACHE_DIR = `/${DEFAULT_SYSTEM_FOLDER_NAME}/cached`;
 
 /**
  * Standard extension-to-MIME lookup table for static site assets.
@@ -428,7 +430,7 @@ async function tryLoadCmsSandboxes(sandboxEnabled) {
  * @returns {Promise<{ ok: boolean, status: number, payload: Record<string, unknown> }>}
  */
 async function listPrecacheFiles(rootDir, realRootDir, rawDir) {
-  const cleanRaw = typeof rawDir === "string" && rawDir.trim() ? rawDir.trim() : "/_WOOSH_/cached";
+  const cleanRaw = typeof rawDir === "string" && rawDir.trim() ? rawDir.trim() : DEFAULT_PRECACHE_DIR;
   const relDir = cleanRaw.replace(/^\/+/, "").replace(/\/+$/, "");
   if (!relDir || relDir.includes("\0") || relDir.includes("\\")) {
     return { ok: false, status: 400, payload: { ok: false, error: "Invalid precache directory path." } };
@@ -635,7 +637,7 @@ export async function createWooshRequestHandler(options = {}) {
           const result = await listPrecacheFiles(
             rootDir,
             realRootDir,
-            reqUrl.searchParams.get("dir") || "/_WOOSH_/cached"
+            reqUrl.searchParams.get("dir") || DEFAULT_PRECACHE_DIR
           );
           sendJson(res, result.status, result.payload);
         } catch (err) {

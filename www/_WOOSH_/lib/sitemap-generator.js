@@ -1,8 +1,8 @@
 /**
  * @file sitemap-generator.js
  * @description Sitemap Generator Library for WOOSH CMS.
- * Handles website discovery, HTML sitemap parsing/building for _WOOSH_/sitemap.html,
- * and the full generate-and-save workflow invoked after page saves.
+ * Handles website discovery, HTML sitemap parsing/building for the configured HTML sitemap
+ * (default `/sitemap.html`), and derives `sitemap.xml` and `feed.xml` from it as single source of truth.
  * @license AGPL-3.0-only
  */
 
@@ -10,7 +10,10 @@ import {
     loadSiteConfig,
     checkOnlineSitemapChanged,
     extractLastUpdatedFromSitemap,
-    resolveConfiguredSitemapRelPath
+    resolveConfiguredSitemapRelPath,
+    resolveConfiguredSitemapUrlPath,
+    resolveConfiguredSystemFolder,
+    DEFAULT_SITEMAP_PATH,
 } from "./siteConfigStore.js";
 import { saveFileSmart, readFileFromDir } from "./fileIO.js";
 import { getStoredDirHandle, verifyDirPermission } from "./dirStore.js";
@@ -31,12 +34,27 @@ export function resolveSitemapFilePath(config = null) {
 }
 
 /**
+ * Resolves the XML sitemap path relative to the served website root (default `"sitemap.xml"`).
+ * @param {Object|null} [config=null]
+ * @returns {string}
+ */
+export function resolveSitemapXmlFilePath(config = null) {
+    const raw = config?.sitemapXml?.path ? String(config.sitemapXml.path).trim() : "";
+    if (!raw || raw.includes("\\") || raw.includes("..") || /^https?:\/\//i.test(raw) || raw.startsWith("//")) {
+        return "sitemap.xml";
+    }
+    const clean = raw.split("?")[0].split("#")[0].replace(/^\/+/, "");
+    if (!clean || clean.endsWith("/")) return "sitemap.xml";
+    return clean;
+}
+
+/**
  * Checks whether a path or URL resides inside the configured system folder.
  * @param {string} loc - Relative path or full URL.
- * @param {string} [systemFolder="_WOOSH_"] - Name of the system folder.
+ * @param {string|null} [systemFolder=null] - Name of the system folder.
  * @returns {boolean}
  */
-export function isSystemFolderPath(loc, systemFolder = "_WOOSH_") {
+export function isSystemFolderPath(loc, systemFolder = null) {
     if (!loc) return false;
     let cleanLoc = loc;
     try {
@@ -45,7 +63,7 @@ export function isSystemFolderPath(loc, systemFolder = "_WOOSH_") {
         }
     } catch (e) {}
     cleanLoc = cleanLoc.replace(/^\/+/, "");
-    const cleanSys = (systemFolder || "_WOOSH_").replace(/^\/+|\/+$/g, "");
+    const cleanSys = resolveConfiguredSystemFolder(systemFolder ? { systemFolder } : null);
     return cleanLoc === cleanSys || cleanLoc.startsWith(`${cleanSys}/`);
 }
 
@@ -53,10 +71,10 @@ export function isSystemFolderPath(loc, systemFolder = "_WOOSH_") {
  * Discovers the website tree by following rel links, strictly ignoring files in the system folder.
  * @param {string} startUrl - The URL to start discovery from.
  * @param {boolean} deepScan - Whether to fetch discovered pages to find more links.
- * @param {string} [systemFolder="_WOOSH_"] - Name of the system folder to ignore.
+ * @param {string|null} [systemFolder=null] - Name of the system folder to ignore.
  * @returns {Promise<Set<string>>} - A set of discovered URLs.
  */
-export async function discoverSite(startUrl, deepScan = false, systemFolder = "_WOOSH_") {
+export async function discoverSite(startUrl, deepScan = false, systemFolder = null) {
     const visited = new Set();
     const queue = [startUrl];
     const siteUrls = new Set();
@@ -150,7 +168,7 @@ export function parseSitemapHtml(htmlText, systemFolder = null) {
         if (typeof DOMParser !== "undefined") {
             const parser = new DOMParser();
             const doc = parser.parseFromString(htmlText, "text/html");
-            const sysFolder = systemFolder || doc.querySelector('meta[name="system-folder"]')?.getAttribute("content") || "_WOOSH_";
+            const sysFolder = systemFolder || doc.querySelector('meta[name="system-folder"]')?.getAttribute("content") || resolveConfiguredSystemFolder();
             let links = doc.querySelectorAll("#sitemap-nav a, .sitemap-list a, nav a");
             if (links.length === 0) {
                 links = doc.querySelectorAll("main a[href], ul li a[href], ol li a[href]");
@@ -235,7 +253,7 @@ export function parseSitemapHtml(htmlText, systemFolder = null) {
         } else {
             // Regex fallback for non-browser/Node environments
             const sysMatch = /<meta\s+name=["']system-folder["']\s+content=["']([^"']*)["']/i.exec(htmlText);
-            const sysFolder = systemFolder || (sysMatch && sysMatch[1]) || "_WOOSH_";
+            const sysFolder = systemFolder || (sysMatch && sysMatch[1]) || resolveConfiguredSystemFolder();
 
             const draftRegex = /<!--\s*DRAFT:\s*<li><a\s+[^>]*href=["']([^"']+)["'][^>]*>(.*?)<\/a>.*?-->/gi;
             const drafts = [];
@@ -305,11 +323,12 @@ export function buildSitemapHtmlFromMap(siteIndexMap, config = {}, drafts = null
 
     const title = config.name?.title || "WOOSH CMS";
     const desc = config.name?.description || "";
-    const systemFolder = config.systemFolder || "_WOOSH_";
+    const systemFolder = resolveConfiguredSystemFolder(config);
+    const sitemapPath = resolveConfiguredSitemapUrlPath(config);
     const baseUrl = config.baseUrl || "";
     const domain = config.domain || "";
     const autoGen = config.sitemap?.autoGenerate !== false;
-    const sitemapXmlPath = config.sitemapXml?.path || "sitemap.xml";
+    const sitemapXmlPath = resolveSitemapXmlFilePath(config);
     const sitemapXmlAutoGen = config.sitemapXml?.autoGenerate !== false;
     const atomPath = config.atom?.path || "feed.xml";
     const atomAutoGen = config.atom?.autoGenerate !== false;
@@ -317,9 +336,25 @@ export function buildSitemapHtmlFromMap(siteIndexMap, config = {}, drafts = null
     const isoLastUpdated = lastUpdated || config.lastUpdated || new Date().toISOString();
     config.lastUpdated = isoLastUpdated;
 
+    const resolvedConfig = {
+        ...config,
+        systemFolder,
+        sitemap: {
+            ...(config.sitemap || {}),
+            path: config.sitemap?.path || sitemapPath,
+            autoGenerate: autoGen,
+        },
+        sitemapXml: {
+            ...(config.sitemapXml || {}),
+            path: sitemapXmlPath,
+            autoGenerate: sitemapXmlAutoGen,
+        },
+        lastUpdated: isoLastUpdated,
+    };
+
     const formattedDate = formatReadableDate(isoLastUpdated, isoLastUpdated);
 
-    const jsonConfig = JSON.stringify(config, null, 2);
+    const jsonConfig = JSON.stringify(resolvedConfig, null, 2);
 
     let globalJsonLdScript = "";
     if (config.jsonLd) {
@@ -382,6 +417,7 @@ export function buildSitemapHtmlFromMap(siteIndexMap, config = {}, drafts = null
         <meta name="site-title" content="${escapeXml(title)}" />
         <meta name="site-description" content="${escapeXml(desc)}" />
         <meta name="system-folder" content="${escapeXml(systemFolder)}" />
+        <meta name="sitemap-path" content="${escapeXml(resolvedConfig.sitemap.path)}" />
         <meta name="base-url" content="${escapeXml(baseUrl)}" />
         <meta name="domain" content="${escapeXml(domain)}" />
         <meta name="sitemap-autogenerate" content="${autoGen}" />
@@ -597,7 +633,7 @@ export function parseSitemapXml(xmlString) {
  * @returns {string} XML string
  */
 export function buildSitemapXmlFromMap(siteIndexMap, config = {}, drafts = null) {
-    const systemFolder = config.systemFolder || "_WOOSH_";
+    const systemFolder = resolveConfiguredSystemFolder(config);
     const baseUrl = resolveBaseUrl(config);
     const entries = Array.isArray(siteIndexMap) ? siteIndexMap : Array.from(siteIndexMap.values());
     const draftList = drafts || (siteIndexMap && siteIndexMap.drafts ? siteIndexMap.drafts : []);
@@ -679,7 +715,7 @@ export function buildAtomFeedFromMap(siteIndexMap, config = {}) {
  * @returns {Promise<Object>}
  */
 export async function generateSitemapXml(siteIndexMap, config, drafts = null) {
-    const targetFile = config.sitemapXml?.path || "sitemap.xml";
+    const targetFile = resolveSitemapXmlFilePath(config);
     const suggestedFilename = targetFile.split("/").pop() || "sitemap.xml";
     const xmlContent = buildSitemapXmlFromMap(siteIndexMap, config, drafts);
     const types = [
@@ -731,15 +767,16 @@ export async function generateSitemap() {
     const config = await loadSiteConfig();
     if (!config || config.sitemap?.autoGenerate === false) return;
 
+    const systemFolder = resolveConfiguredSystemFolder(config);
     const sitemapFile = resolveSitemapFilePath(config);
     const sitemapUrl = `/${sitemapFile}`;
 
-    // 1. Load existing sitemap.html (prefer locally persisted copy, then dir/server, then _WOOSH_ fallback)
+    // 1. Load existing configured sitemap.html (prefer configured path, with legacy fallback only when missing)
     let siteIndexMap = new Map();
     try {
       let existingHtml = await _readSiteTextFile(sitemapUrl);
-      if (!existingHtml && sitemapFile !== "_WOOSH_/sitemap.html") {
-        existingHtml = await _readSiteTextFile("/_WOOSH_/sitemap.html");
+      if (!existingHtml && sitemapFile !== `${systemFolder}/sitemap.html`) {
+        existingHtml = await _readSiteTextFile(`/${systemFolder}/sitemap.html`);
       }
       if (!existingHtml) {
         const fallbackUrl = new URL("../sitemap.html", import.meta.url).href;
@@ -747,14 +784,13 @@ export async function generateSitemap() {
         if (response.ok) existingHtml = await response.text();
       }
       if (existingHtml) {
-        siteIndexMap = parseSitemapHtml(existingHtml, config.systemFolder || "_WOOSH_");
+        siteIndexMap = parseSitemapHtml(existingHtml, systemFolder);
       }
     } catch (e) {
       console.log("Starting new sitemap index.");
     }
 
     // Determine current page path, title, and description
-    const systemFolder = config.systemFolder || "_WOOSH_";
     const currentPath = window.location.pathname || "/index.html";
 
     // Strictly ignore files in the system folder
@@ -848,19 +884,20 @@ export async function generateSitemap() {
     config.lastUpdated = nowIso;
     const sitemapHtml = buildSitemapHtmlFromMap(siteIndexMap, config, siteIndexMap.drafts, nowIso);
 
-    // 3. Save sitemap.html locally using saveFileSmart
+    // 3. Save configured sitemap.html locally using saveFileSmart
     const types = [
       {
         description: "HTML Sitemap",
         accept: { "text/html": [".html"] },
       },
     ];
-    await saveFileSmart(sitemapFile, sitemapHtml, "sitemap.html", types, {
+    const suggestedSitemapName = sitemapFile.split("/").pop() || "sitemap.html";
+    await saveFileSmart(sitemapFile, sitemapHtml, suggestedSitemapName, types, {
       kind: "sitemap",
       isDependent: true,
     });
 
-    // 4. Save standard sitemap.xml if autoGenerate is enabled
+    // 4. Derive and save standard sitemap.xml from the sitemap.html source-of-truth index
     if (config.sitemapXml?.autoGenerate !== false) {
       try {
         await generateSitemapXml(siteIndexMap, config, siteIndexMap.drafts);
@@ -887,7 +924,7 @@ export async function generateSitemap() {
           detail: {
             count: siteIndexMap.size,
             sitemapHtmlPath: sitemapFile,
-            sitemapXmlPath: config.sitemapXml?.path || "sitemap.xml",
+            sitemapXmlPath: resolveSitemapXmlFilePath(config),
             atomPath: config.atom?.path || "feed.xml",
             lastUpdated: nowIso,
           },
@@ -920,19 +957,16 @@ export function normalizeSitemapPath(p) {
 export async function getSitemapSequence() {
   try {
     const config = await loadSiteConfig().catch(() => null);
-    const sysFolder = config?.systemFolder || "_WOOSH_";
+    const sysFolder = resolveConfiguredSystemFolder(config);
     const configuredRel = resolveSitemapFilePath(config);
     const candidates = [];
     const addCand = (rel) => {
       if (rel && !candidates.includes(rel)) candidates.push(rel);
     };
 
-    if (configuredRel && configuredRel !== `${sysFolder}/sitemap.html` && configuredRel !== "sitemap.html") {
-      addCand(configuredRel);
-    }
+    addCand(configuredRel);
     addCand("sitemap.html");
     addCand(`${sysFolder}/sitemap.html`);
-    addCand("_WOOSH_/sitemap.html");
 
     for (const rel of candidates) {
       const html = await _readSiteTextFile(`/${rel}`);
@@ -984,47 +1018,40 @@ export async function getAdjacentPages(currentPath = (typeof window !== "undefin
 }
 
 /**
- * Loads the active sitemap entries strictly in the order of sitemap.xml.
- * Tries fetching /sitemap.xml first, then falls back to getSitemapSequence().
+ * Loads the active sitemap entries using the configured HTML sitemap (`sitemap.html`)
+ * as the single source of truth, deriving sitemap.xml entry metadata from it.
+ * Falls back to reading `sitemap.xml` only when `sitemap.html` returns no active entries.
  *
  * @returns {Promise<Array<Object>>}
  */
 export async function getSitemapXmlSequence() {
   try {
-    const sitemapXmlUrl = typeof window !== "undefined" && window.location?.origin
-      ? new URL("/sitemap.xml", window.location.origin).href
-      : "/sitemap.xml";
+    const { active: htmlEntries } = await getSitemapSequence();
+    if (Array.isArray(htmlEntries) && htmlEntries.length > 0) {
+      return htmlEntries;
+    }
+  } catch (err) {
+    console.warn("Could not read sitemap.html sequence, falling back to sitemap.xml:", err);
+  }
 
-    const res = await fetchWithRetry(sitemapXmlUrl, { timeoutMs: 5000, retries: 1 });
-    if (res.ok) {
-      const xmlText = await res.text();
-      if (xmlText.includes("<urlset")) {
+  try {
+    const config = await loadSiteConfig().catch(() => null);
+    const xmlRel = resolveSitemapXmlFilePath(config);
+    const xmlPaths = xmlRel === "sitemap.xml" ? ["/sitemap.xml"] : [`/${xmlRel}`, "/sitemap.xml"];
+
+    for (const relUrl of xmlPaths) {
+      const xmlText = await _readSiteTextFile(relUrl);
+      if (xmlText && xmlText.includes("<urlset")) {
         const xmlMap = parseSitemapXml(xmlText);
         const entries = Array.from(xmlMap.values());
-        if (entries.length > 0) {
-          // Augment with rich titles & metadata from sitemap.html if available
-          const { active: htmlEntries } = await getSitemapSequence();
-          const infoMap = new Map(
-            (htmlEntries || []).map((e) => [normalizeSitemapPath(e.loc), e])
-          );
-          return entries.map((e) => {
-            const rich = infoMap.get(normalizeSitemapPath(e.loc));
-            return {
-              ...e,
-              title: rich?.title || e.title,
-              description: rich?.description || "",
-              priority: rich?.priority ?? e.priority,
-            };
-          });
-        }
+        if (entries.length > 0) return entries;
       }
     }
   } catch (err) {
-    console.warn("Could not read sitemap.xml directly, falling back to sitemap.html sequence:", err);
+    console.warn("Could not read fallback sitemap.xml:", err);
   }
 
-  const { active } = await getSitemapSequence();
-  return active || [];
+  return [];
 }
 
 /**
@@ -1114,17 +1141,20 @@ export async function reindexSitemapFromXml(options = {}) {
   } = options;
 
   const loadedConfig = config || (await loadSiteConfig());
+  const detectedSysFolder = resolveConfiguredSystemFolder(loadedConfig);
   const resolvedConfig = loadedConfig || {
     name: { title: "WOOSH CMS", description: "" },
-    systemFolder: "_WOOSH_",
-    sitemap: { path: "_WOOSH_/sitemap.html", autoGenerate: true },
+    systemFolder: detectedSysFolder,
+    sitemap: { path: DEFAULT_SITEMAP_PATH, autoGenerate: true },
     sitemapXml: { path: "sitemap.xml", autoGenerate: true },
     atom: { path: "feed.xml", autoGenerate: true },
     version: "2.0.0",
   };
 
-  const systemFolder = resolvedConfig.systemFolder || "_WOOSH_";
-  const targetXmlRel = (xmlPath || resolvedConfig.sitemapXml?.path || "sitemap.xml").replace(/^\/+/, "");
+  const systemFolder = resolveConfiguredSystemFolder(resolvedConfig);
+  const targetXmlRel = xmlPath
+    ? String(xmlPath).replace(/^\/+/, "")
+    : resolveSitemapXmlFilePath(resolvedConfig);
   const targetXmlUrl = `/${targetXmlRel}`;
 
   let rawXml = xmlText;
@@ -1156,6 +1186,9 @@ export async function reindexSitemapFromXml(options = {}) {
       let html = await _readSiteTextFile(`/${targetSitemapFile}`);
       if (!html && targetSitemapFile !== "sitemap.html") {
         html = await _readSiteTextFile("/sitemap.html");
+      }
+      if (!html && targetSitemapFile !== `${systemFolder}/sitemap.html`) {
+        html = await _readSiteTextFile(`/${systemFolder}/sitemap.html`);
       }
       if (!html) {
         const sitemapUrl = new URL("../sitemap.html", import.meta.url).href;
@@ -1246,7 +1279,8 @@ export async function reindexSitemapFromXml(options = {}) {
         accept: { "text/html": [".html"] },
       },
     ];
-    await saveFileSmart(targetSitemapFile, sitemapHtml, "sitemap.html", types, {
+    const suggestedName = targetSitemapFile.split("/").pop() || "sitemap.html";
+    await saveFileSmart(targetSitemapFile, sitemapHtml, suggestedName, types, {
       kind: "sitemap",
       isDependent: true,
     });
@@ -1276,5 +1310,6 @@ export async function reindexSitemapFromXml(options = {}) {
     count: enrichedEntries.length,
     saved,
     xmlPath: usedXmlPath,
+    targetSitemapPath: `/${targetSitemapFile}`,
   };
 }

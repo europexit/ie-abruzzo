@@ -12,6 +12,7 @@
  */
 
 import { getSitemapXmlSequence, normalizeSitemapPath, isSystemFolderPath } from "../../lib/sitemap-generator.js";
+import { loadSiteConfig, resolveConfiguredSystemFolder } from "../../lib/siteConfigStore.js";
 import { onWooshEvent, registerWooshPlugin, WOOSH_EVENTS } from "../../lib/engine.js";
 import { fetchWithRetry, runWithConcurrency } from "../../lib/net.js";
 
@@ -203,7 +204,9 @@ export class PeerPageIndexer extends HTMLElement {
             }
             const targetRelUp = targetRes.relUp;
 
-            // 2. Load active pages strictly in sitemap.xml order
+            // 2. Load active pages from configured sitemap.html source of truth
+            const siteConfig = await loadSiteConfig().catch(() => null);
+            const sysFolder = resolveConfiguredSystemFolder(siteConfig);
             const sitemapEntries = await getSitemapXmlSequence();
             if (!this.isConnected) return;
             if (!sitemapEntries || sitemapEntries.length === 0) {
@@ -215,7 +218,7 @@ export class PeerPageIndexer extends HTMLElement {
             const candidateEntries = [];
             for (const entry of sitemapEntries) {
                 const candPath = normalizeSitemapPath(entry.loc);
-                if (isSystemFolderPath(candPath)) continue;
+                if (isSystemFolderPath(candPath, sysFolder)) continue;
                 if (!isSameLevelCandidate(candPath, targetPath)) continue;
                 candidateEntries.push({ entry, candPath });
             }

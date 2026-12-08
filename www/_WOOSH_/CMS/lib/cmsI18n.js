@@ -15,6 +15,9 @@
 
 import { I18nEngine } from "../../plugins/site/I18nProvider.js";
 import { createNSStore } from "../../lib/nsstore.js";
+import { getSystemRootPrefix } from "../../lib/siteConfigStore.js";
+
+const CMS_CONFIG_HREF = `${getSystemRootPrefix(null, import.meta.url)}/CMS/config.html`;
 
 export const CMS_LOCALE_STORAGE_KEY = "woosh.cmsLocale";
 export const CMS_LOCALE_CHANGE_EVENT = "woosh:cms-locale-change";
@@ -237,7 +240,7 @@ const EN_MESSAGES = {
   "sitemap.draftsEmptyDesc":
     "When you remove a page from the active sitemap, it is preserved here as an HTML comment so you can resuscitate it anytime.",
   "sitemap.draftsBannerHtml":
-    "<strong>Commented Drafts:</strong> These URLs are commented out in <code>_WOOSH_/sitemap.html</code>. They are excluded from <code>sitemap.xml</code> and site reading progression, but their HTML files remain safely on your server. Click <strong>Resuscitate</strong> to restore them into the sitemap.",
+    "<strong>Commented Drafts:</strong> These URLs are commented out in <code>sitemap.html</code>. They are excluded from <code>sitemap.xml</code> and site reading progression, but their HTML files remain safely on your server. Click <strong>Resuscitate</strong> to restore them into the sitemap.",
   "sitemap.resuscitateBtn": "✨ Resuscitate / Add Back",
   "sitemap.resuscitateTitle": "Restore this page back to active sitemap",
   "sitemap.unlistedEmptyTitle": "✅ All known site pages are in the sitemap",
@@ -370,7 +373,7 @@ const EN_MESSAGES = {
   "uploader.destUri": "Destination URI:",
   "uploader.destFolder": "Destination Folder:",
   "uploader.noTargetsBoxHtml":
-    'No asset upload targets are currently enabled. Enable File System API, CF Worker, or Git Worker in <a href="/_WOOSH_/CMS/config.html" style="color: var(--text-link, var(--accent)); font-weight: 600;">Site Configuration</a>.',
+    `No asset upload targets are currently enabled. Enable File System API, CF Worker, or Git Worker in <a href="${CMS_CONFIG_HREF}" style="color: var(--text-link, var(--accent)); font-weight: 600;">Site Configuration</a>.`,
   "uploader.noActiveErr":
     "No active upload persistence targets available. Connect a Master Directory (File System API), enable Git Worker, or enable Cloudflare Worker API in Site Configuration.",
   "uploader.chooseFileErr": "Please choose a file to upload.",
@@ -646,7 +649,7 @@ const IT_MESSAGES = {
   "sitemap.draftsEmptyDesc":
     "Quando rimuovi una pagina dalla mappa attiva, viene conservata qui come commento HTML per poterla ripristinare in qualsiasi momento.",
   "sitemap.draftsBannerHtml":
-    "<strong>Bozze commentate:</strong> Questi URL sono commentati in <code>_WOOSH_/sitemap.html</code>. Sono esclusi da <code>sitemap.xml</code> e dalla sequenza di lettura, ma i rispettivi file HTML restano sul server. Clicca <strong>Ripristina</strong> per reinserirli nella mappa.",
+    "<strong>Bozze commentate:</strong> Questi URL sono commentati in <code>sitemap.html</code>. Sono esclusi da <code>sitemap.xml</code> e dalla sequenza di lettura, ma i rispettivi file HTML restano sul server. Clicca <strong>Ripristina</strong> per reinserirli nella mappa.",
   "sitemap.resuscitateBtn": "✨ Ripristina / Reinserisci",
   "sitemap.resuscitateTitle": "Ripristina questa pagina nella mappa attiva",
   "sitemap.unlistedEmptyTitle": "✅ Tutte le pagine note sono nella mappa",
@@ -780,7 +783,7 @@ const IT_MESSAGES = {
   "uploader.destUri": "URI di destinazione:",
   "uploader.destFolder": "Cartella di destinazione:",
   "uploader.noTargetsBoxHtml":
-    'Nessuna destinazione di caricamento è attiva. Abilita File System API, CF Worker o Git Worker nella <a href="/_WOOSH_/CMS/config.html" style="color: var(--text-link, var(--accent)); font-weight: 600;">Configurazione sito</a>.',
+    `Nessuna destinazione di caricamento è attiva. Abilita File System API, CF Worker o Git Worker nella <a href="${CMS_CONFIG_HREF}" style="color: var(--text-link, var(--accent)); font-weight: 600;">Configurazione sito</a>.`,
   "uploader.noActiveErr":
     "Nessuna destinazione attiva disponibile per il caricamento. Collega una cartella principale (File System API), abilita Git Worker o Cloudflare Worker API nella Configurazione sito.",
   "uploader.chooseFileErr": "Seleziona un file da caricare.",

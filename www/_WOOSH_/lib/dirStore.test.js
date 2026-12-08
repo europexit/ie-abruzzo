@@ -53,10 +53,10 @@ function createMockDirHandle(name, tree = {}) {
   };
 }
 
-test("validateMasterDirectory passes when configured sitemap.html and CMS/site page exist", async () => {
+test("validateMasterDirectory passes when default root sitemap.html and CMS/site page exist", async () => {
   const wwwDir = createMockDirHandle("www", {
+    "sitemap.html": "<html></html>",
     _WOOSH_: {
-      "sitemap.html": "<html></html>",
       CMS: { "config.html": "<html></html>" },
       site: { "index.html": "<html></html>" },
     },
@@ -65,6 +65,7 @@ test("validateMasterDirectory passes when configured sitemap.html and CMS/site p
   const res = await validateMasterDirectory(wwwDir);
   assert.equal(res.ok, true);
   assert.deepEqual(res.warnings, []);
+  assert.equal(res.checks.sitemapHtml.path, "sitemap.html");
   assert.equal(res.checks.sitemapHtml.exists, true);
   assert.equal(res.checks.cmsOrSitePage.hasCmsPage, true);
   assert.equal(res.checks.cmsOrSitePage.hasSitePage, true);
@@ -72,8 +73,8 @@ test("validateMasterDirectory passes when configured sitemap.html and CMS/site p
 
 test("validateMasterDirectory passes when only CMS or only site subdir has a page", async () => {
   const cmsOnly = createMockDirHandle("www", {
+    "sitemap.html": "<html></html>",
     _WOOSH_: {
-      "sitemap.html": "<html></html>",
       CMS: { "cf-worker.html": "<html></html>" },
     },
   });
@@ -81,8 +82,8 @@ test("validateMasterDirectory passes when only CMS or only site subdir has a pag
   assert.equal(resCms.ok, true);
 
   const siteOnly = createMockDirHandle("www", {
+    "sitemap.html": "<html></html>",
     _WOOSH_: {
-      "sitemap.html": "<html></html>",
       site: { "about.html": "<html></html>" },
     },
   });

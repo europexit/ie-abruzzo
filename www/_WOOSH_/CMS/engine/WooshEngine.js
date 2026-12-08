@@ -47,7 +47,11 @@
  */
 
 import { generateSitemap } from "../../lib/sitemap-generator.js";
-import { loadSiteConfig, checkOnlineSitemapChanged } from "../../lib/siteConfigStore.js";
+import {
+  loadSiteConfig,
+  checkOnlineSitemapChanged,
+  getSystemRootPrefix,
+} from "../../lib/siteConfigStore.js";
 import { getCleanHTML } from "../lib/serializer.js";
 import {
   saveFileSmart,
@@ -287,6 +291,8 @@ export class WooshEngine extends HTMLElement {
    */
   initWooshUi() {
     const cssUrl = new URL("./WooshComponent.css", import.meta.url).href;
+    const sysRoot = getSystemRootPrefix(null, import.meta.url);
+    this._sysRoot = sysRoot;
     this.shadowRoot.innerHTML = `
       <style>
         @import '${cssUrl}';
@@ -294,72 +300,72 @@ export class WooshEngine extends HTMLElement {
 
       <div id="woosh-toolbar">
         <button class="woosh-btn" id="woosh-edit-btn" title="Toggle Edit Mode" data-cms-i18n-title="toolbar.edit.title">
-          <svg-icon src="/_WOOSH_/ionicons/svg/pencil.svg" class="icon"></svg-icon> <span class="woosh-btn-label" data-cms-i18n="toolbar.edit.label">Edit</span>
+          <svg-icon src="${sysRoot}/ionicons/svg/pencil.svg" class="icon"></svg-icon> <span class="woosh-btn-label" data-cms-i18n="toolbar.edit.label">Edit</span>
         </button>
         <button class="woosh-btn" id="woosh-import-btn" title="Import HTML Document" data-cms-i18n-title="toolbar.import.title">
-          <svg-icon src="/_WOOSH_/ionicons/svg/log-in.svg" class="icon"></svg-icon> <span class="woosh-btn-label" data-cms-i18n="toolbar.import.label">Import</span>
+          <svg-icon src="${sysRoot}/ionicons/svg/log-in.svg" class="icon"></svg-icon> <span class="woosh-btn-label" data-cms-i18n="toolbar.import.label">Import</span>
         </button>
         <button class="woosh-btn" id="woosh-meta-btn" title="Edit Page Metadata (Editor Mode)">
-          <svg-icon src="/_WOOSH_/ionicons/svg/pricetag.svg" class="icon"></svg-icon> <span class="woosh-btn-label">Meta</span>
+          <svg-icon src="${sysRoot}/ionicons/svg/pricetag.svg" class="icon"></svg-icon> <span class="woosh-btn-label">Meta</span>
         </button>
         <button class="woosh-btn woosh-admin-btn" id="woosh-source-btn" title="Admin Source Studio: Edit &lt;body&gt;, CSS, Fragments &amp; Site Files" hidden>
-          <svg-icon src="/_WOOSH_/ionicons/svg/code-slash.svg" class="icon"></svg-icon> <span class="woosh-btn-label">Source</span>
+          <svg-icon src="${sysRoot}/ionicons/svg/code-slash.svg" class="icon"></svg-icon> <span class="woosh-btn-label">Source</span>
         </button>
         <button class="woosh-btn" id="woosh-sitemap-btn" title="Sitemap &amp; Order Re-arranger" data-cms-i18n-title="toolbar.sitemap.title">
-          <svg-icon src="/_WOOSH_/ionicons/svg/map.svg" class="icon"></svg-icon> <span class="woosh-btn-label" data-cms-i18n="toolbar.sitemap.label">Sitemap</span>
+          <svg-icon src="${sysRoot}/ionicons/svg/map.svg" class="icon"></svg-icon> <span class="woosh-btn-label" data-cms-i18n="toolbar.sitemap.label">Sitemap</span>
         </button>
         <button class="woosh-btn" id="woosh-baseurl-btn" title="Base URL Page Tester (test pages with site assets)">
-          <svg-icon src="/_WOOSH_/ionicons/svg/globe.svg" class="icon"></svg-icon> <span class="woosh-btn-label">Base</span>
+          <svg-icon src="${sysRoot}/ionicons/svg/globe.svg" class="icon"></svg-icon> <span class="woosh-btn-label">Base</span>
         </button>
         <button class="woosh-btn" id="woosh-forms-btn" title="Form Editor (manage page forms)">
-          <svg-icon src="/_WOOSH_/ionicons/svg/clipboard.svg" class="icon"></svg-icon> <span class="woosh-btn-label">Forms</span>
+          <svg-icon src="${sysRoot}/ionicons/svg/clipboard.svg" class="icon"></svg-icon> <span class="woosh-btn-label">Forms</span>
         </button>
 
         <div class="woosh-separator"></div>
 
         <button class="woosh-btn" id="woosh-undo-btn" title="Undo (Ctrl+Z)" data-cms-i18n-title="toolbar.undo.title">
-          <svg-icon src="/_WOOSH_/ionicons/svg/arrow-undo.svg" class="icon"></svg-icon> <span class="woosh-btn-label" data-cms-i18n="toolbar.undo.label">Undo</span>
+          <svg-icon src="${sysRoot}/ionicons/svg/arrow-undo.svg" class="icon"></svg-icon> <span class="woosh-btn-label" data-cms-i18n="toolbar.undo.label">Undo</span>
         </button>
         <button class="woosh-btn" id="woosh-redo-btn" title="Redo (Ctrl+Y)" data-cms-i18n-title="toolbar.redo.title">
-          <svg-icon src="/_WOOSH_/ionicons/svg/arrow-redo.svg" class="icon"></svg-icon> <span class="woosh-btn-label" data-cms-i18n="toolbar.redo.label">Redo</span>
+          <svg-icon src="${sysRoot}/ionicons/svg/arrow-redo.svg" class="icon"></svg-icon> <span class="woosh-btn-label" data-cms-i18n="toolbar.redo.label">Redo</span>
         </button>
 
         <div class="woosh-separator"></div>
 
         <button class="woosh-btn" id="woosh-version-save-btn" title="Save Snapshot/Version" data-cms-i18n-title="toolbar.snap.title">
-          <svg-icon src="/_WOOSH_/ionicons/svg/camera.svg" class="icon"></svg-icon> <span class="woosh-btn-label" data-cms-i18n="toolbar.snap.label">Snap</span>
+          <svg-icon src="${sysRoot}/ionicons/svg/camera.svg" class="icon"></svg-icon> <span class="woosh-btn-label" data-cms-i18n="toolbar.snap.label">Snap</span>
         </button>
 
         <div class="woosh-separator"></div>
 
         <button class="woosh-btn woosh-save-btn" id="woosh-save-btn" title="Persist Page &amp; Dependent Files (Ctrl+S)" data-cms-i18n-title="toolbar.save.title">
-          <svg-icon src="/_WOOSH_/ionicons/svg/save.svg" class="icon"></svg-icon> <span class="woosh-dirty-dot" id="woosh-dirty-dot"></span>
+          <svg-icon src="${sysRoot}/ionicons/svg/save.svg" class="icon"></svg-icon> <span class="woosh-dirty-dot" id="woosh-dirty-dot"></span>
           <span class="woosh-btn-label" data-cms-i18n="toolbar.save.label">Persist</span>
         </button>
 
         <button class="woosh-btn woosh-publish-btn" id="woosh-publish-btn" title="Review Pending Edits &amp; Publish" data-cms-i18n-title="toolbar.publish.title">
-          <svg-icon src="/_WOOSH_/ionicons/svg/cloud-upload.svg" class="icon"></svg-icon>
+          <svg-icon src="${sysRoot}/ionicons/svg/cloud-upload.svg" class="icon"></svg-icon>
           <span class="woosh-btn-label" data-cms-i18n="toolbar.publish.label">Publish</span>
           <span class="woosh-pending-badge" id="woosh-pending-badge" hidden>0</span>
         </button>
 
         <button class="woosh-btn" id="woosh-upload-btn" title="Upload Asset (checking persistence targets...)" disabled>
-          <svg-icon src="/_WOOSH_/ionicons/svg/push.svg" class="icon"></svg-icon>
+          <svg-icon src="${sysRoot}/ionicons/svg/push.svg" class="icon"></svg-icon>
           <span class="woosh-btn-label">Upload</span>
         </button>
 
         <button class="woosh-btn woosh-save-btn" id="woosh-download-btn" title="Download HTML file" data-cms-i18n-title="toolbar.download.title">
-          <svg-icon src="/_WOOSH_/ionicons/svg/download.svg" class="icon"></svg-icon> <span class="woosh-btn-label" data-cms-i18n="toolbar.download.label">Download</span>
+          <svg-icon src="${sysRoot}/ionicons/svg/download.svg" class="icon"></svg-icon> <span class="woosh-btn-label" data-cms-i18n="toolbar.download.label">Download</span>
         </button>
 
         <div class="woosh-separator"></div>
 
         <button class="woosh-btn" id="woosh-clone-btn" title="Create New Page" data-cms-i18n-title="toolbar.clone.title">
-          <svg-icon src="/_WOOSH_/ionicons/svg/add-circle.svg" class="icon"></svg-icon> <span class="woosh-btn-label" data-cms-i18n="toolbar.clone.label">New Page</span>
+          <svg-icon src="${sysRoot}/ionicons/svg/add-circle.svg" class="icon"></svg-icon> <span class="woosh-btn-label" data-cms-i18n="toolbar.clone.label">New Page</span>
         </button>
 
         <button class="woosh-btn woosh-delete-btn" id="woosh-delete-btn" title="Delete this page" data-cms-i18n-title="toolbar.delete.title">
-          <svg-icon src="/_WOOSH_/ionicons/svg/trash.svg" class="icon"></svg-icon> <span class="woosh-btn-label" data-cms-i18n="toolbar.delete.label">Delete</span>
+          <svg-icon src="${sysRoot}/ionicons/svg/trash.svg" class="icon"></svg-icon> <span class="woosh-btn-label" data-cms-i18n="toolbar.delete.label">Delete</span>
         </button>
 
         <div class="woosh-spacer"></div>
@@ -372,7 +378,7 @@ export class WooshEngine extends HTMLElement {
           data-cms-i18n-title="toolbar.config.title"
           data-cms-i18n-aria-label="toolbar.config.title"
         >
-          <svg-icon src="/_WOOSH_/ionicons/svg/settings.svg" class="icon"></svg-icon>
+          <svg-icon src="${sysRoot}/ionicons/svg/settings.svg" class="icon"></svg-icon>
           <span class="woosh-btn-label" data-cms-i18n="toolbar.config.label">Config</span>
         </button>
         <button
@@ -382,7 +388,7 @@ export class WooshEngine extends HTMLElement {
           title="Click to hide toolbar · Hold to move"
           aria-label="Hide toolbar (click) or move toolbar (hold)"
         >
-          <svg-icon src="/_WOOSH_/ionicons/svg/eye-off.svg" class="icon" id="woosh-toggle-icon"></svg-icon>
+          <svg-icon src="${sysRoot}/ionicons/svg/eye-off.svg" class="icon" id="woosh-toggle-icon"></svg-icon>
           <span class="woosh-btn-label" id="woosh-toggle-label">Hide</span>
         </button>
       </div>
@@ -1432,10 +1438,11 @@ export class WooshEngine extends HTMLElement {
     const flash = this.$ui.flash;
     if (!flash) return;
 
+    const sysRoot = this._sysRoot || getSystemRootPrefix(null, import.meta.url);
     flash.innerHTML = "";
     const icon = document.createElement("svg-icon");
     const iconName = isError ? "alert-circle" : action ? "rocket" : "checkmark-circle";
-    icon.setAttribute("src", `/_WOOSH_/ionicons/svg/${iconName}.svg`);
+    icon.setAttribute("src", `${sysRoot}/ionicons/svg/${iconName}.svg`);
     icon.setAttribute("class", "icon");
     flash.appendChild(icon);
 
@@ -1456,7 +1463,7 @@ export class WooshEngine extends HTMLElement {
 
       const closeBtn = document.createElement("button");
       closeBtn.className = "woosh-flash-close";
-      closeBtn.innerHTML = '<svg-icon src="/_WOOSH_/ionicons/svg/close.svg" class="icon"></svg-icon>';
+      closeBtn.innerHTML = `<svg-icon src="${sysRoot}/ionicons/svg/close.svg" class="icon"></svg-icon>`;
       closeBtn.onclick = () => flash.classList.remove("visible");
       flash.appendChild(closeBtn);
       flash.style.pointerEvents = "auto";
@@ -1571,9 +1578,10 @@ export class WooshEngine extends HTMLElement {
     const isReduced = toolbar.classList.contains("reduced");
     toggleBtn.classList.toggle("active", isReduced);
     if (toggleIcon) {
+      const sysRoot = this._sysRoot || getSystemRootPrefix(null, import.meta.url);
       toggleIcon.setAttribute(
         "src",
-        isReduced ? "/_WOOSH_/ionicons/svg/eye.svg" : "/_WOOSH_/ionicons/svg/eye-off.svg"
+        isReduced ? `${sysRoot}/ionicons/svg/eye.svg` : `${sysRoot}/ionicons/svg/eye-off.svg`
       );
     }
     if (toggleLabel) {

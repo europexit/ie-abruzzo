@@ -18,6 +18,7 @@
  */
 
 import { getSitemapXmlSequence, normalizeSitemapPath, isSystemFolderPath } from "../../lib/sitemap-generator.js";
+import { loadSiteConfig, resolveConfiguredSystemFolder } from "../../lib/siteConfigStore.js";
 import { onWooshEvent, registerWooshPlugin, WOOSH_EVENTS } from "../../lib/engine.js";
 
 /**
@@ -70,7 +71,9 @@ export class Indexer extends HTMLElement {
             if (!cleanFolder.startsWith("/")) cleanFolder = `/${cleanFolder}`;
             if (!cleanFolder.endsWith("/")) cleanFolder = `${cleanFolder}/`;
 
-            // Load sitemap sequence strictly in sitemap.xml order
+            // Load sitemap sequence derived from configured sitemap.html source of truth
+            const siteConfig = await loadSiteConfig().catch(() => null);
+            const sysFolder = resolveConfiguredSystemFolder(siteConfig);
             const sitemapEntries = await getSitemapXmlSequence();
             if (!sitemapEntries || sitemapEntries.length === 0) {
                 this.innerHTML = `<!-- dynamic-indexer: No active pages found in sitemap -->`;
@@ -81,7 +84,7 @@ export class Indexer extends HTMLElement {
             // Must start with cleanFolder, not be in system folder, AND have no additional subfolder slashes
             const folderEntries = sitemapEntries.filter((entry) => {
                 const norm = normalizeSitemapPath(entry.loc);
-                if (isSystemFolderPath(norm)) return false;
+                if (isSystemFolderPath(norm, sysFolder)) return false;
                 if (!norm.startsWith(cleanFolder)) return false;
                 const remainder = norm.substring(cleanFolder.length);
                 // Exclude deeper subfolders

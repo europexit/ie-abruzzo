@@ -8,6 +8,10 @@
  */
 
 import { resolvePath } from "../../lib/fileIO.js";
+import {
+  DEFAULT_SITEMAP_PATH,
+  resolveConfiguredSystemFolder,
+} from "../../lib/siteConfigStore.js";
 
 export const EDITABLE_TEXT_EXTENSIONS = new Set([
   "html",
@@ -766,12 +770,12 @@ export function resolveChildPagesFromSitemap({
  * strictly relative to the served website root (`/`), never relative to the active subpage folder.
  *
  * @param {string} rawPath
- * @param {string} [fallback="/_WOOSH_/sitemap.html"]
+ * @param {string} [fallback="/sitemap.html"]
  * @returns {string}
  */
-export function resolveRootSitePath(rawPath, fallback = "/_WOOSH_/sitemap.html") {
+export function resolveRootSitePath(rawPath, fallback = DEFAULT_SITEMAP_PATH) {
   const cleanFallback = sanitizeSitePath(fallback, "/");
-  const safeFallback = cleanFallback.ok ? cleanFallback.path : "/_WOOSH_/sitemap.html";
+  const safeFallback = cleanFallback.ok ? cleanFallback.path : DEFAULT_SITEMAP_PATH;
 
   const trimmed = String(rawPath || "").trim();
   if (!trimmed) return safeFallback;
@@ -785,34 +789,30 @@ export function resolveRootSitePath(rawPath, fallback = "/_WOOSH_/sitemap.html")
 
 /**
  * Returns ordered, deduplicated sitemap HTML candidate paths resolved against the served
- * website root (`/`). Checks custom configured paths first, then root `/sitemap.html`,
- * and falls back to the system folder sitemap (`/_WOOSH_/sitemap.html`).
+ * website root (`/`). Checks the configured `config.sitemap.path` first (default `/sitemap.html`),
+ * then root `/sitemap.html`, and falls back to the configured system folder sitemap.
  *
  * @param {Object|null} [config=null]
  * @returns {string[]}
  */
 export function getSitemapPathCandidates(config = null) {
-  const rawSys = String(config?.systemFolder || "_WOOSH_")
-    .trim()
-    .replace(/^\/+|\/+$/g, "");
-  const cleanSys = rawSys && !rawSys.includes("..") && !rawSys.startsWith(".") ? rawSys : "_WOOSH_";
-  const sysSitemap = resolveRootSitePath(`/${cleanSys}/sitemap.html`, "/_WOOSH_/sitemap.html");
-  const rootSitemap = "/sitemap.html";
+  const cleanSys = resolveConfiguredSystemFolder(config);
+  const rootSitemap = DEFAULT_SITEMAP_PATH;
+  const sysSitemap = resolveRootSitePath(`/${cleanSys}/sitemap.html`, rootSitemap);
 
   const rawConfigured = config?.sitemap?.path ? String(config.sitemap.path).trim() : "";
-  const configured = rawConfigured ? resolveRootSitePath(rawConfigured, sysSitemap) : null;
+  const configured = rawConfigured ? resolveRootSitePath(rawConfigured, rootSitemap) : null;
 
   const ordered = [];
   const add = (p) => {
     if (p && !ordered.includes(p)) ordered.push(p);
   };
 
-  if (configured && configured !== sysSitemap && configured !== rootSitemap) {
+  if (configured) {
     add(configured);
   }
   add(rootSitemap);
   add(sysSitemap);
-  add("/_WOOSH_/sitemap.html");
 
   return ordered;
 }
