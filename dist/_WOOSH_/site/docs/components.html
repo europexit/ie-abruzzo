@@ -55,7 +55,7 @@
         <label class="menu-icon" for="menu-btn" aria-label="Toggle navigation menu"><span></span></label>
         <nav>
             <include-html src="/_WOOSH_/site/assets/nav.html" shadow="none"></include-html>
-            <noscript><a href="/_WOOSH_/sitemap.html">Static Navigation Map</a></noscript>
+            <noscript><a href="/sitemap.html">Static Navigation Map</a></noscript>
         </nav>
     </header>
     <main id="main-content">
@@ -312,7 +312,7 @@ import "./woosh/PageMeshSearch.js";
 
                     <div class="component-entry" id="comp-sitemap-editor">
                         <h3><code>&lt;sitemap-editor&gt;</code> &mdash; <code>SitemapEditor.js</code></h3>
-                        <p>Visual manager for <code>/_WOOSH_/sitemap.html</code> and <code>/sitemap.xml</code>. Supports reordering folders and pages (controlling indexers and sequence), inspecting/restoring commented drafts, and discovering unlisted HTML files.</p>
+                        <p>Visual manager for <code>/sitemap.html</code> (or custom configured HTML sitemap) and <code>/sitemap.xml</code>. Supports reordering folders and pages (controlling indexers and sequence), inspecting/restoring commented drafts, and discovering unlisted HTML files.</p>
                         <ul>
                             <li><strong>Attributes:</strong> <code>mode</code> (<code>"modal"</code> default or <code>"inline"</code>).</li>
                             <li><strong>Methods:</strong> <code>open()</code>, <code>close()</code>, <code>show()</code>, <code>toggle()</code>, <code>loadData()</code>.</li>
@@ -322,7 +322,7 @@ import "./woosh/PageMeshSearch.js";
 
                     <div class="component-entry" id="comp-base-url-editor">
                         <h3><code>&lt;base-url-editor&gt;</code> / <code>&lt;base-url&gt;</code> &mdash; <code>BaseUrlEditor.js</code></h3>
-                        <p>Resolves the configured site base URL from element attributes, page <code>&lt;meta&gt;</code> tags, or <code>_WOOSH_/sitemap.html</code>, and lets authors test or inject <code>&lt;base href="..."&gt;</code> resolution on relative links and assets.</p>
+                        <p>Resolves the configured site base URL from element attributes, page <code>&lt;meta&gt;</code> tags, or <code>sitemap.html</code>, and lets authors test or inject <code>&lt;base href="..."&gt;</code> resolution on relative links and assets.</p>
                         <ul>
                             <li><strong>Attributes:</strong> <code>siteurl</code>, <code>base-url</code>, <code>mode</code> (<code>"inline"</code> or <code>"floating"</code>), <code>collapsed</code>.</li>
                             <li><strong>Aliases:</strong> Registered as both <code>&lt;base-url-editor&gt;</code> and <code>&lt;base-url&gt;</code>.</li>

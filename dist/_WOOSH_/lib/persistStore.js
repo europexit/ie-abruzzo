@@ -19,6 +19,25 @@ export const SW_SCRIPT_PATH = "/woosh-sw.js";
 const IDB_PAYLOAD_DB = "woosh-persist-payloads";
 const IDB_PAYLOAD_STORE = "files";
 
+const DETECTED_SYS_FOLDER = (() => {
+  try {
+    const pathname = new URL(import.meta.url, "http://localhost/").pathname || "";
+    const match = /\/([^/]+)\/lib(?:\/|$)/i.exec(pathname);
+    const candidate = match ? match[1].trim() : "";
+    if (candidate && candidate !== "." && candidate !== ".." && candidate.toLowerCase() !== "www") {
+      return candidate;
+    }
+  } catch {}
+  return "_WOOSH_";
+})();
+
+export function getDefaultPrecachePath(systemFolder = DETECTED_SYS_FOLDER) {
+  const cleanSys = String(systemFolder || DETECTED_SYS_FOLDER).trim().replace(/^\/+|\/+$/g, "") || "_WOOSH_";
+  return `/${cleanSys}/cached`;
+}
+
+const DEFAULT_PRECACHE_DIR = getDefaultPrecachePath(DETECTED_SYS_FOLDER);
+
 /**
  * Default persistence configuration used when no saved preferences exist.
  * @type {Readonly<{ useOpfs: boolean, useSwCache: boolean, useDownload: boolean, useFsApi: boolean, swPrecachePath: string }>}
@@ -28,7 +47,7 @@ export const DEFAULT_PERSIST_PREFS = Object.freeze({
   useSwCache: false,
   useDownload: false,
   useFsApi: true,
-  swPrecachePath: "/_WOOSH_/cached",
+  swPrecachePath: DEFAULT_PRECACHE_DIR,
 });
 
 const MIME_MAP = {
@@ -80,10 +99,10 @@ function getSafeStorage(overrideStorage = null) {
  * @returns {string} Clean normalized precache directory path.
  */
 export function normalizePrecachePath(raw) {
-  let clean = String(raw ?? "/_WOOSH_/cached").trim();
-  if (!clean) return "/_WOOSH_/cached";
+  let clean = String(raw ?? DEFAULT_PRECACHE_DIR).trim();
+  if (!clean) return DEFAULT_PRECACHE_DIR;
   if (!clean.startsWith("/")) clean = "/" + clean;
-  return clean.replace(/\/+$/, "") || "/_WOOSH_/cached";
+  return clean.replace(/\/+$/, "") || DEFAULT_PRECACHE_DIR;
 }
 
 /**
@@ -121,7 +140,7 @@ export function guessContentTypeForPath(sitePath) {
  */
 export function inferChangeKind(sitePath) {
   const p = normalizeSiteRelativePath(sitePath);
-  if (p === "_WOOSH_/sitemap.html" || p.endsWith("/sitemap.html")) return "sitemap";
+  if (p === "sitemap.html" || p.endsWith("/sitemap.html")) return "sitemap";
   if (p === "sitemap.xml" || p.endsWith("/sitemap.xml")) return "sitemap-xml";
   if (p === "feed.xml" || p.endsWith(".atom")) return "feed";
   if (p.endsWith("_pm.json") || p.endsWith("-pagemesh.json") || p.startsWith("pagemesh-indexes/") || p.startsWith("indexes/")) return "search-index";

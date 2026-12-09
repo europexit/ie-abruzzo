@@ -1,0 +1,663 @@
+{
+  "version": 1,
+  "url": "/20261125-comunicato/",
+  "title": "Comunicato stampa: Una soluzione per il mercato ittico di Pescara",
+  "description": "Proposta a costo zero per il Comune: nuovo polo per il mercato ittico di Pescara nell'area del Retroporto Sud.",
+  "lang": "it",
+  "lastmod": "2026-12-08T18:37:29.905Z",
+  "sections": [
+    {
+      "id": "section-1",
+      "heading": "25.11.2026 - Comunicato stampa: proposta a costo zero per il Comune: una soluzione per il mercato ittico di Pescara",
+      "text": "Annunciato il deposito di una nota integrativa con la proposta di realizzare un nuovo polo per il mercato ittico di Pescara nell'area del Retroporto Sud. Secondo quanto riportato dal coordinatore Marius Creati, il progetto prevede una superficie di circa 12 mila metri quadrati e un investimento stim",
+      "anchor": "#main-content"
+    }
+  ],
+  "terms": {
+    "comunicato": {
+      "tf": 3,
+      "headings": [
+        "Comunicato stampa: Una soluzione per il mercato ittico di Pescara",
+        "25.11.2026 - Comunicato stampa: proposta a costo zero per il Comune: una soluzione per il mercato ittico di Pescara"
+      ],
+      "positions": [
+        0,
+        19,
+        108
+      ]
+    },
+    "stampa": {
+      "tf": 2,
+      "headings": [
+        "Comunicato stampa: Una soluzione per il mercato ittico di Pescara",
+        "25.11.2026 - Comunicato stampa: proposta a costo zero per il Comune: una soluzione per il mercato ittico di Pescara"
+      ],
+      "positions": [
+        1,
+        20
+      ]
+    },
+    "soluzione": {
+      "tf": 2,
+      "headings": [
+        "Comunicato stampa: Una soluzione per il mercato ittico di Pescara",
+        "25.11.2026 - Comunicato stampa: proposta a costo zero per il Comune: una soluzione per il mercato ittico di Pescara"
+      ],
+      "positions": [
+        2,
+        25
+      ]
+    },
+    "mercato": {
+      "tf": 5,
+      "headings": [
+        "Comunicato stampa: Una soluzione per il mercato ittico di Pescara",
+        "25.11.2026 - Comunicato stampa: proposta a costo zero per il Comune: una soluzione per il mercato ittico di Pescara"
+      ],
+      "positions": [
+        3,
+        12,
+        26,
+        37,
+        76
+      ]
+    },
+    "ittico": {
+      "tf": 5,
+      "headings": [
+        "Comunicato stampa: Una soluzione per il mercato ittico di Pescara",
+        "25.11.2026 - Comunicato stampa: proposta a costo zero per il Comune: una soluzione per il mercato ittico di Pescara"
+      ],
+      "positions": [
+        4,
+        13,
+        27,
+        38,
+        77
+      ]
+    },
+    "pescara": {
+      "tf": 4,
+      "headings": [
+        "Comunicato stampa: Una soluzione per il mercato ittico di Pescara",
+        "25.11.2026 - Comunicato stampa: proposta a costo zero per il Comune: una soluzione per il mercato ittico di Pescara"
+      ],
+      "positions": [
+        5,
+        14,
+        28,
+        39
+      ]
+    },
+    "proposta": {
+      "tf": 3,
+      "headings": [
+        "25.11.2026 - Comunicato stampa: proposta a costo zero per il Comune: una soluzione per il mercato ittico di Pescara"
+      ],
+      "positions": [
+        6,
+        21,
+        33
+      ]
+    },
+    "costo": {
+      "tf": 2,
+      "headings": [
+        "25.11.2026 - Comunicato stampa: proposta a costo zero per il Comune: una soluzione per il mercato ittico di Pescara"
+      ],
+      "positions": [
+        7,
+        22
+      ]
+    },
+    "zero": {
+      "tf": 2,
+      "headings": [
+        "25.11.2026 - Comunicato stampa: proposta a costo zero per il Comune: una soluzione per il mercato ittico di Pescara"
+      ],
+      "positions": [
+        8,
+        23
+      ]
+    },
+    "comune": {
+      "tf": 3,
+      "headings": [
+        "25.11.2026 - Comunicato stampa: proposta a costo zero per il Comune: una soluzione per il mercato ittico di Pescara"
+      ],
+      "positions": [
+        9,
+        24,
+        69
+      ]
+    },
+    "nuovo": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        10,
+        35
+      ]
+    },
+    "polo": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        11,
+        36
+      ]
+    },
+    "nell'area": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        15,
+        40
+      ]
+    },
+    "retroporto": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        16,
+        41
+      ]
+    },
+    "sud": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        17,
+        42
+      ]
+    },
+    "25.11.2026": {
+      "tf": 1,
+      "headings": [
+        "25.11.2026 - Comunicato stampa: proposta a costo zero per il Comune: una soluzione per il mercato ittico di Pescara"
+      ],
+      "positions": [
+        18
+      ]
+    },
+    "annunciato": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        29
+      ]
+    },
+    "deposito": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        30
+      ]
+    },
+    "nota": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        31
+      ]
+    },
+    "integrativa": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        32
+      ]
+    },
+    "realizzare": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        34
+      ]
+    },
+    "secondo": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        43
+      ]
+    },
+    "quanto": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        44
+      ]
+    },
+    "riportato": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        45
+      ]
+    },
+    "coordin": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        46
+      ]
+    },
+    "marius": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        47
+      ]
+    },
+    "creati": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        48
+      ]
+    },
+    "progetto": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        49
+      ]
+    },
+    "prevede": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        50
+      ]
+    },
+    "superficie": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        51
+      ]
+    },
+    "circa": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        52
+      ]
+    },
+    "mila": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        53
+      ]
+    },
+    "metri": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        54
+      ]
+    },
+    "quadrati": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        55
+      ]
+    },
+    "investimento": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        56
+      ]
+    },
+    "stimato": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        57
+      ]
+    },
+    "milioni": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        58
+      ]
+    },
+    "euro": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        59
+      ]
+    },
+    "coperto": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        60
+      ]
+    },
+    "fondi": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        61
+      ]
+    },
+    "europei": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        62
+      ]
+    },
+    "feampa": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        63
+      ]
+    },
+    "regionali": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        64
+      ]
+    },
+    "fsc": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        65
+      ]
+    },
+    "senza": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        66
+      ]
+    },
+    "oneri": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        67
+      ]
+    },
+    "carico": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        68
+      ]
+    },
+    "l'iniziativa": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        70
+      ]
+    },
+    "si": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        71
+      ]
+    },
+    "inserisce": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        72
+      ]
+    },
+    "dibattito": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        73
+      ]
+    },
+    "sul": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        74
+      ]
+    },
+    "trasferimento": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        75
+      ]
+    },
+    "verso": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        78
+      ]
+    },
+    "nuova": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        79
+      ]
+    },
+    "sede": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        80
+      ]
+    },
+    "cui": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        81
+      ]
+    },
+    "apertura": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        82
+      ]
+    },
+    "stata": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        83
+      ]
+    },
+    "rinviata": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        84
+      ]
+    },
+    "dicembre": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        85,
+        101
+      ]
+    },
+    "italexit": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        86
+      ]
+    },
+    "ha": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        87,
+        93
+      ]
+    },
+    "espresso": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        88
+      ]
+    },
+    "critic": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        89
+      ]
+    },
+    "sull'adeguatezza": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        90
+      ]
+    },
+    "struttura": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        91
+      ]
+    },
+    "temporanea": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        92
+      ]
+    },
+    "preannunciato": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        94
+      ]
+    },
+    "partecip": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        95
+      ]
+    },
+    "seduta": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        96
+      ]
+    },
+    "straordinaria": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        97
+      ]
+    },
+    "aperta": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        98
+      ]
+    },
+    "consiglio": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        99
+      ]
+    },
+    "comunale": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        100
+      ]
+    },
+    "illustrare": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        102
+      ]
+    },
+    "pubblic": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        103
+      ]
+    },
+    "propria": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        104
+      ]
+    },
+    "alternativa": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        105
+      ]
+    },
+    "scarica": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        106
+      ]
+    },
+    "pdf": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        107
+      ]
+    },
+    "notizia": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        109
+      ]
+    },
+    "virgilio": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        110
+      ]
+    },
+    "it": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        111
+      ]
+    }
+  },
+  "totalWords": 112
+}

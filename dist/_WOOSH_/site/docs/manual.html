@@ -55,7 +55,7 @@
         <label class="menu-icon" for="menu-btn" aria-label="Toggle navigation menu"><span></span></label>
         <nav>
             <include-html src="/_WOOSH_/site/assets/nav.html" shadow="none"></include-html>
-            <noscript><a href="/_WOOSH_/sitemap.html">Static Navigation Map</a></noscript>
+            <noscript><a href="/sitemap.html">Static Navigation Map</a></noscript>
         </nav>
     </header>
     <main id="main-content">
@@ -80,7 +80,7 @@
                         <li><strong>Configure (<a href="/_WOOSH_/CMS/config.html"><code>/_WOOSH_/CMS/config.html</code></a>):</strong>
                             <ul>
                                 <li>Turn on <strong>Enable Edit Mode</strong> and pick your <strong>Authoring Role</strong>: <strong>Editor Mode</strong> (safe block, form &amp; page metadata editing) or <strong>Admin Mode</strong> (full <code>&lt;head&gt;</code>, <code>&lt;body&gt;</code>, CSS, fragments &amp; site file access).</li>
-                                <li>Connect a <strong>Local Master Directory</strong> for direct disk writes, optionally regenerate root-scoped <code>/woosh-sw.js</code> for local preview caching, and save your site-wide metadata and Global JSON-LD into <code>_WOOSH_/sitemap.html</code>.</li>
+                                <li>Connect a <strong>Local Master Directory</strong> for direct disk writes, optionally regenerate root-scoped <code>/woosh-sw.js</code> for local preview caching, and save your site-wide metadata and Global JSON-LD into <code>sitemap.html</code> (default <code>/sitemap.html</code>).</li>
                             </ul>
                         </li>
                         <li><strong>Production Deployment:</strong> Delete <code>_WOOSH_/CMS/</code> on read-only production hosts if desired (or exclude it with <code>.assetsignore</code> on Cloudflare Static Assets); <code>woosh.js</code> and <code>server.js</code> skip missing CMS files cleanly.</li>
@@ -150,7 +150,7 @@
                                 <tr>
                                     <td><code>Persist</code> / <code>Download</code></td>
                                     <td><code>Ctrl/Cmd+S</code></td>
-                                    <td>Persists clean HTML, regenerates <code>_WOOSH_/sitemap.html</code>, <code>sitemap.xml</code>, and <code>feed.xml</code>, and commits configured remote targets.</td>
+                                    <td>Persists clean HTML, regenerates <code>sitemap.html</code> (configured path), <code>sitemap.xml</code>, and <code>feed.xml</code>, and commits configured remote targets.</td>
                                 </tr>
                                 <tr>
                                     <td><code>Publish</code></td>

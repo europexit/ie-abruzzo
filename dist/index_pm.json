@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "url": "/",
+  "title": "Italexit per l'Italia - Abruzzo",
+  "description": "Iniziative e programmi sul territorio",
+  "lang": "it",
+  "lastmod": "2026-12-08T18:34:04.687Z",
+  "sections": [
+    {
+      "id": "main-content",
+      "heading": "Italexit per l'Italia - Abruzzo",
+      "text": "",
+      "anchor": "#main-content"
+    }
+  ],
+  "terms": {
+    "italexit": {
+      "tf": 1,
+      "headings": [
+        "Italexit per l'Italia - Abruzzo"
+      ],
+      "positions": [
+        0
+      ]
+    },
+    "l'italia": {
+      "tf": 1,
+      "headings": [
+        "Italexit per l'Italia - Abruzzo"
+      ],
+      "positions": [
+        1
+      ]
+    },
+    "abruzzo": {
+      "tf": 1,
+      "headings": [
+        "Italexit per l'Italia - Abruzzo"
+      ],
+      "positions": [
+        2
+      ]
+    },
+    "iniziative": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        3
+      ]
+    },
+    "programmi": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        4
+      ]
+    },
+    "sul": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        5
+      ]
+    },
+    "territorio": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        6
+      ]
+    }
+  },
+  "totalWords": 7
+}

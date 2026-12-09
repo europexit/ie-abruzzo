@@ -56,6 +56,9 @@ import {
   registerWooshPlugin,
 } from "../../lib/engine.js";
 import { cmt, onCmsLocaleChange, applyCmsTranslationsToRoot } from "../lib/cmsI18n.js";
+import { getSystemRootPrefix } from "../../lib/siteConfigStore.js";
+
+const SYS_ROOT = getSystemRootPrefix(null, import.meta.url);
 
 /**
  * Unified Publish Modal & Cloudflare Worker Publisher Web Component.
@@ -119,14 +122,14 @@ export class CfPublisherPlugin extends HTMLElement {
       <div id="woosh-cfworker-overlay" hidden>
         <div id="woosh-cfworker-modal">
           <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem;">
-            <h2 style="margin: 0;"><svg-icon src="/_WOOSH_/ionicons/svg/cloud-upload.svg" class="icon"></svg-icon> <span data-cms-i18n="publish.title">Publish &amp; Sync Site</span></h2>
+            <h2 style="margin: 0;"><svg-icon src="${SYS_ROOT}/ionicons/svg/cloud-upload.svg" class="icon"></svg-icon> <span data-cms-i18n="publish.title">Publish &amp; Sync Site</span></h2>
             <button type="button" class="woosh-btn woosh-overlay-cancel" id="woosh-cfw-close-btn" data-cms-i18n-title="common.close" data-cms-i18n-aria-label="common.close" title="Close" aria-label="Close" style="min-height: 36px; min-width: 36px; padding: 4px 10px; font-size: 14px; border-radius: 8px;">✕</button>
           </div>
           <div style="max-height: 68vh; overflow-y: auto; padding-right: 6px;">
             <div id="woosh-cfw-draft-banner" class="woosh-cfw-draft-banner" hidden>
               <span data-cms-i18n-html="publish.draftBannerHtml">📝 <strong>Draft Page:</strong> Promote this draft to published (updates parent index &amp; sitemaps) before pushing live.</span>
               <button type="button" class="woosh-btn woosh-publish-btn" id="woosh-cfw-promote-draft-btn" style="min-height: 34px; padding: 5px 12px; font-size: 0.82rem;">
-                <svg-icon src="/_WOOSH_/ionicons/svg/rocket.svg" class="icon"></svg-icon> <span data-cms-i18n="publish.promoteBtn">Promote Draft &amp; Persist Dependents</span>
+                <svg-icon src="${SYS_ROOT}/ionicons/svg/rocket.svg" class="icon"></svg-icon> <span data-cms-i18n="publish.promoteBtn">Promote Draft &amp; Persist Dependents</span>
               </button>
             </div>
 
@@ -167,7 +170,7 @@ export class CfPublisherPlugin extends HTMLElement {
 
               <div id="woosh-cfw-publish-selected-wrap" style="display: flex; justify-content: flex-end;">
                 <button type="button" class="woosh-btn woosh-publish-btn" id="woosh-cfw-publish-selected">
-                  <svg-icon src="/_WOOSH_/ionicons/svg/rocket.svg" class="icon"></svg-icon> <span id="woosh-cfw-publish-selected-label" data-cms-i18n="publish.publishSelectedDefault">Publish Selected</span>
+                  <svg-icon src="${SYS_ROOT}/ionicons/svg/rocket.svg" class="icon"></svg-icon> <span id="woosh-cfw-publish-selected-label" data-cms-i18n="publish.publishSelectedDefault">Publish Selected</span>
                 </button>
               </div>
             </div>
@@ -182,7 +185,7 @@ export class CfPublisherPlugin extends HTMLElement {
                   <div style="display: flex; gap: 8px; flex-wrap: wrap;">
                     <input type="text" id="woosh-cfw-page-path" style="flex: 1 1 220px;" placeholder="index.html">
                     <button type="button" class="woosh-btn woosh-save-btn" id="woosh-cfw-publish-page">
-                      <svg-icon src="/_WOOSH_/ionicons/svg/rocket.svg" class="icon"></svg-icon> <span data-cms-i18n="publish.publishSingleBtn">Publish Current Page Only</span>
+                      <svg-icon src="${SYS_ROOT}/ionicons/svg/rocket.svg" class="icon"></svg-icon> <span data-cms-i18n="publish.publishSingleBtn">Publish Current Page Only</span>
                     </button>
                   </div>
                 </div>
@@ -200,16 +203,16 @@ export class CfPublisherPlugin extends HTMLElement {
 
             <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;">
               <button type="button" class="woosh-btn" id="woosh-cfw-load-versions" style="min-height: 36px; padding: 6px 12px; font-size: 0.85rem;">
-                <svg-icon src="/_WOOSH_/ionicons/svg/time.svg" class="icon"></svg-icon> <span data-cms-i18n="publish.listBackups">List Backups</span>
+                <svg-icon src="${SYS_ROOT}/ionicons/svg/time.svg" class="icon"></svg-icon> <span data-cms-i18n="publish.listBackups">List Backups</span>
               </button>
               <button type="button" class="woosh-btn" id="woosh-cfw-export-urls" style="min-height: 36px; padding: 6px 12px; font-size: 0.85rem;">
-                <svg-icon src="/_WOOSH_/ionicons/svg/download.svg" class="icon"></svg-icon> <span data-cms-i18n="publish.exportUrls">Export wget -i URLs</span>
+                <svg-icon src="${SYS_ROOT}/ionicons/svg/download.svg" class="icon"></svg-icon> <span data-cms-i18n="publish.exportUrls">Export wget -i URLs</span>
               </button>
-              <a href="/_WOOSH_/CMS/cf-worker.html" class="woosh-btn" style="text-decoration: none; min-height: 36px; padding: 6px 12px; font-size: 0.85rem;">
-                <svg-icon src="/_WOOSH_/ionicons/svg/settings.svg" class="icon"></svg-icon> <span data-cms-i18n="publish.keysCfPrefs">Keys &amp; CF Prefs</span>
+              <a href="${SYS_ROOT}/CMS/cf-worker.html" class="woosh-btn" style="text-decoration: none; min-height: 36px; padding: 6px 12px; font-size: 0.85rem;">
+                <svg-icon src="${SYS_ROOT}/ionicons/svg/settings.svg" class="icon"></svg-icon> <span data-cms-i18n="publish.keysCfPrefs">Keys &amp; CF Prefs</span>
               </a>
-              <a href="/_WOOSH_/CMS/git-worker.html" class="woosh-btn" style="text-decoration: none; min-height: 36px; padding: 6px 12px; font-size: 0.85rem;">
-                <svg-icon src="/_WOOSH_/ionicons/svg/git-branch.svg" class="icon"></svg-icon> <span data-cms-i18n="publish.gitRepoPrefs">Git Repo Prefs</span>
+              <a href="${SYS_ROOT}/CMS/git-worker.html" class="woosh-btn" style="text-decoration: none; min-height: 36px; padding: 6px 12px; font-size: 0.85rem;">
+                <svg-icon src="${SYS_ROOT}/ionicons/svg/git-branch.svg" class="icon"></svg-icon> <span data-cms-i18n="publish.gitRepoPrefs">Git Repo Prefs</span>
               </a>
             </div>
 

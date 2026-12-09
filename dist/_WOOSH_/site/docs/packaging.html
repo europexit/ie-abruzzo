@@ -55,7 +55,7 @@
         <label class="menu-icon" for="menu-btn" aria-label="Toggle navigation menu"><span></span></label>
         <nav>
             <include-html src="/_WOOSH_/site/assets/nav.html" shadow="none"></include-html>
-            <noscript><a href="/_WOOSH_/sitemap.html">Static Navigation Map</a></noscript>
+            <noscript><a href="/sitemap.html">Static Navigation Map</a></noscript>
         </nav>
     </header>
     <main id="main-content">
@@ -92,7 +92,7 @@
                     <ul>
                         <li><strong>Cloudflare Static Assets (<code>wrangler.toml</code>):</strong> <code>[assets] directory = "./public"</code> deploys <code>public/</code> directly as the website root (<code>/</code>).</li>
                         <li><strong>WOOSH Local Server (<code>public/_WOOSH_/server.js</code>):</strong> Automatically defaults <code>rootDir</code> to the parent of <code>_WOOSH_</code>, which resolves cleanly to <code>./public/</code>.</li>
-                        <li><strong>Browser File System Access API:</strong> When the client selects <code>public/</code> in <a href="/_WOOSH_/CMS/config.html">Site Configuration</a>, <code>validateMasterDirectory()</code> verifies <code>_WOOSH_/sitemap.html</code> and <code>_WOOSH_/CMS/</code> directly inside that folder.</li>
+                        <li><strong>Browser File System Access API:</strong> When the client selects <code>public/</code> in <a href="/_WOOSH_/CMS/config.html">Site Configuration</a>, <code>validateMasterDirectory()</code> verifies the configured <code>sitemap.html</code> (default <code>/sitemap.html</code>) and <code>_WOOSH_/CMS/</code> directly inside that folder.</li>
                     </ul>
 
                     <div class="woosh-code-wrap">
@@ -188,7 +188,7 @@ desktop.ini</code></pre>
                     <h3>Pre-Package Production Settings in <code>public/_WOOSH_/</code></h3>
                     <ol>
                         <li>Start the site locally and open <a href="/_WOOSH_/CMS/config.html"><code>/_WOOSH_/CMS/config.html</code></a>.</li>
-                        <li>Set <strong>Base URL</strong> (for example <code>https://example.com</code>) and <strong>Domain</strong> (<code>example.com</code>), then save Site Metadata so <code>public/_WOOSH_/sitemap.html</code>, <code>public/sitemap.xml</code>, and <code>public/feed.xml</code> emit production canonical URLs instead of <code>http://localhost:3000</code>.</li>
+                        <li>Set <strong>Base URL</strong> (for example <code>https://example.com</code>) and <strong>Domain</strong> (<code>example.com</code>), then save Site Metadata so <code>public/sitemap.html</code>, <code>public/sitemap.xml</code>, and <code>public/feed.xml</code> emit production canonical URLs instead of <code>http://localhost:3000</code>.</li>
                         <li>Click <strong>Regenerate /woosh-sw.js</strong> if you customized the startup precache path so <code>public/woosh-sw.js</code> is current.</li>
                         <li>Verify <strong>Enable Edit Mode</strong> and <strong>Editor Mode (Safe)</strong> (or Admin Mode if the client needs raw HTML/CSS access) are documented for the client.</li>
                     </ol>

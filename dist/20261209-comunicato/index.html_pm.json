@@ -1,0 +1,917 @@
+{
+  "version": 1,
+  "url": "/20261209-comunicato/index.html",
+  "title": "Progetto Core Hub Pescara Sudest",
+  "description": "Chiesta iscrizione progetto per non perdere i finanziamenti relativi al mercato ittico.",
+  "lang": "it",
+  "lastmod": "2026-12-09T08:45:31.073Z",
+  "sections": [
+    {
+      "id": "main-content",
+      "heading": "Progetto Core Hub Pescara Sudest",
+      "text": "In vista del Consiglio comunale del 14 dicembre 2026, Marius Creati (coordinatore Pescara-Chieti e delegato nazionale Abruzzo di Italexit per l'Italia) ha chiesto formalmente via PEC alle Commissioni consiliari di Pescara competenti e alla Conferenza dei Capigruppo di esaminare il progetto «Core Hub",
+      "anchor": "#main-content"
+    }
+  ],
+  "terms": {
+    "progetto": {
+      "tf": 3,
+      "headings": [
+        "Progetto Core Hub Pescara Sudest"
+      ],
+      "positions": [
+        0,
+        7,
+        39
+      ]
+    },
+    "core": {
+      "tf": 2,
+      "headings": [
+        "Progetto Core Hub Pescara Sudest"
+      ],
+      "positions": [
+        1,
+        40
+      ]
+    },
+    "hub": {
+      "tf": 2,
+      "headings": [
+        "Progetto Core Hub Pescara Sudest"
+      ],
+      "positions": [
+        2,
+        41
+      ]
+    },
+    "pescara": {
+      "tf": 4,
+      "headings": [
+        "Progetto Core Hub Pescara Sudest"
+      ],
+      "positions": [
+        3,
+        20,
+        34,
+        42
+      ]
+    },
+    "sudest": {
+      "tf": 2,
+      "headings": [
+        "Progetto Core Hub Pescara Sudest"
+      ],
+      "positions": [
+        4,
+        43
+      ]
+    },
+    "chiesta": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        5
+      ]
+    },
+    "iscrizione": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        6
+      ]
+    },
+    "perdere": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        8
+      ]
+    },
+    "finanzi": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        9,
+        72
+      ]
+    },
+    "relativi": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        10
+      ]
+    },
+    "mercato": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        11
+      ]
+    },
+    "ittico": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        12,
+        94
+      ]
+    },
+    "v": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        13
+      ]
+    },
+    "consiglio": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        14
+      ]
+    },
+    "comunale": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        15
+      ]
+    },
+    "dicembre": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        16,
+        52
+      ]
+    },
+    "marius": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        17
+      ]
+    },
+    "creati": {
+      "tf": 3,
+      "headings": [],
+      "positions": [
+        18,
+        46,
+        120
+      ]
+    },
+    "coordin": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        19
+      ]
+    },
+    "chieti": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        21
+      ]
+    },
+    "delegato": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        22
+      ]
+    },
+    "nazionale": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        23
+      ]
+    },
+    "abruzzo": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        24
+      ]
+    },
+    "italexit": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        25
+      ]
+    },
+    "l'italia": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        26
+      ]
+    },
+    "ha": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        27
+      ]
+    },
+    "chiesto": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        28
+      ]
+    },
+    "formal": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        29
+      ]
+    },
+    "via": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        30,
+        112
+      ]
+    },
+    "pec": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        31
+      ]
+    },
+    "commissioni": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        32
+      ]
+    },
+    "consiliari": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        33
+      ]
+    },
+    "competenti": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        35
+      ]
+    },
+    "conferenza": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        36
+      ]
+    },
+    "capigruppo": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        37
+      ]
+    },
+    "esaminare": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        38
+      ]
+    },
+    "prima": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        44
+      ]
+    },
+    "voto": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        45
+      ]
+    },
+    "mette": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        47
+      ]
+    },
+    "guardia": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        48
+      ]
+    },
+    "trasferimento": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        49
+      ]
+    },
+    "forzato": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        50
+      ]
+    },
+    "entro": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        51
+      ]
+    },
+    "nei": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        53
+      ]
+    },
+    "mq": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        54,
+        96
+      ]
+    },
+    "dell'ex": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        55,
+        83
+      ]
+    },
+    "biglietteria": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        56,
+        87
+      ]
+    },
+    "tiziano": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        57,
+        84
+      ]
+    },
+    "osteggiato": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        58
+      ]
+    },
+    "dalla": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        59
+      ]
+    },
+    "marineria": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        60
+      ]
+    },
+    "avvertendo": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        61
+      ]
+    },
+    "struttura": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        62
+      ]
+    },
+    "lasciata": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        63
+      ]
+    },
+    "deserta": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        64
+      ]
+    },
+    "violerebbe": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        65
+      ]
+    },
+    "vincolo": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        66
+      ]
+    },
+    "quinquennale": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        67
+      ]
+    },
+    "europeo": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        68
+      ]
+    },
+    "esponendo": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        69
+      ]
+    },
+    "comune": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        70,
+        99
+      ]
+    },
+    "revoca": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        71
+      ]
+    },
+    "circa": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        73
+      ]
+    },
+    "milione": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        74
+      ]
+    },
+    "euro": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        75
+      ]
+    },
+    "danno": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        76
+      ]
+    },
+    "erariale": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        77
+      ]
+    },
+    "piano": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        78
+      ]
+    },
+    "alternativo": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        79
+      ]
+    },
+    "proposto": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        80
+      ]
+    },
+    "prevede": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        81
+      ]
+    },
+    "riconversione": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        82
+      ]
+    },
+    "terminal": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        85
+      ]
+    },
+    "passeggeri": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        86
+      ]
+    },
+    "croazia": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        88
+      ]
+    },
+    "riallocando": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        89
+      ]
+    },
+    "fondi": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        90,
+        104
+      ]
+    },
+    "realizz": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        91
+      ]
+    },
+    "nuovo": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        92
+      ]
+    },
+    "polo": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        93
+      ]
+    },
+    "12.000": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        95
+      ]
+    },
+    "saldo": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        97
+      ]
+    },
+    "zero": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        98
+      ]
+    },
+    "retro": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        100
+      ]
+    },
+    "porto": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        101
+      ]
+    },
+    "sud": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        102
+      ]
+    },
+    "finanziato": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        103
+      ]
+    },
+    "feampa": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        105
+      ]
+    },
+    "fsc": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        106
+      ]
+    },
+    "tendostruttura": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        107
+      ]
+    },
+    "modulare": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        108
+      ]
+    },
+    "giorni": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        109
+      ]
+    },
+    "liberare": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        110
+      ]
+    },
+    "subito": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        111
+      ]
+    },
+    "paolucci": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        113
+      ]
+    },
+    "destinata": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        114
+      ]
+    },
+    "waterfront": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        115
+      ]
+    },
+    "senza": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        116
+      ]
+    },
+    "fermare": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        117
+      ]
+    },
+    "l'attiv": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        118
+      ]
+    },
+    "pesc": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        119
+      ]
+    },
+    "dichiara": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        121
+      ]
+    },
+    "inoltre": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        122
+      ]
+    },
+    "donare": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        123
+      ]
+    },
+    "gratuit": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        124
+      ]
+    },
+    "studio": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        125
+      ]
+    },
+    "pre": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        126
+      ]
+    },
+    "fattibil": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        127
+      ]
+    },
+    "citta": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        128
+      ]
+    },
+    "come": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        129
+      ]
+    },
+    "regalo": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        130
+      ]
+    },
+    "natale": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        131
+      ]
+    },
+    "chiedendo": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        132
+      ]
+    },
+    "unic": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        133
+      ]
+    },
+    "riconoscimento": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        134
+      ]
+    },
+    "formale": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        135
+      ]
+    },
+    "patern": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        136
+      ]
+    },
+    "dell'opera": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        137
+      ]
+    },
+    "negli": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        138
+      ]
+    },
+    "atti": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        139
+      ]
+    },
+    "deliberativi": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        140
+      ]
+    },
+    "comunicato": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        141
+      ]
+    },
+    "stampa": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        142
+      ]
+    },
+    "pdf": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        143
+      ]
+    }
+  },
+  "totalWords": 144
+}

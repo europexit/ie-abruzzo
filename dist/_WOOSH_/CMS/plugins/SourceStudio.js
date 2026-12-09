@@ -49,7 +49,12 @@ import {
 } from "../lib/serializer.js";
 import { listEditableSiteFiles, getSiteCache } from "../lib/siteScanner.js";
 import { parseSitemapEntries } from "../../lib/sitemap-generator.js";
-import { loadSiteConfig } from "../../lib/siteConfigStore.js";
+import {
+  DEFAULT_SITEMAP_PATH,
+  loadSiteConfig,
+  getSystemRootPrefix,
+  resolveConfiguredSystemFolder,
+} from "../../lib/siteConfigStore.js";
 import { saveFileSmart, readFileFromDir } from "../../lib/fileIO.js";
 import {
   readLocalPersistedText,
@@ -103,7 +108,7 @@ export class SourceStudio extends HTMLElement {
     this._discoveredFolderFiles = [];
     this._currentRelUpParent = null;
     this._discoveredChildPages = [];
-    this._activeSitemapPath = "/_WOOSH_/sitemap.html";
+    this._activeSitemapPath = DEFAULT_SITEMAP_PATH;
     this._rootSitemapExists = false;
     this._relUpLookupCache = new Map();
     this._pendingVisitUrl = null;
@@ -159,6 +164,8 @@ export class SourceStudio extends HTMLElement {
 
   render() {
     const cssUrl = new URL("../engine/WooshComponent.css", import.meta.url).href;
+    const sysRoot = getSystemRootPrefix(null, import.meta.url);
+    this._sysRoot = sysRoot;
     this.shadowRoot.innerHTML = `
       <style>
         @import '${cssUrl}';
@@ -683,7 +690,7 @@ export class SourceStudio extends HTMLElement {
           <div class="wss-header">
             <div class="wss-header-title">
               <h2 id="wss-title">
-                <svg-icon src="/_WOOSH_/ionicons/svg/code-slash.svg" class="icon"></svg-icon>
+                <svg-icon src="${sysRoot}/ionicons/svg/code-slash.svg" class="icon"></svg-icon>
                 <span>Source Studio</span>
               </h2>
               <span class="wss-admin-tag">Admin Mode</span>
@@ -730,7 +737,7 @@ export class SourceStudio extends HTMLElement {
               </div>
 
               <div class="wss-new-file-box" id="wss-new-file-box" hidden>
-                <input type="text" id="wss-new-file-path" placeholder="/_WOOSH_/site/assets/custom.css" aria-label="New text file path" />
+                <input type="text" id="wss-new-file-path" placeholder="${sysRoot}/site/assets/custom.css" aria-label="New text file path" />
                 <div style="display: flex; gap: 6px; justify-content: flex-end;">
                   <button type="button" class="woosh-btn wss-tool-btn" id="wss-new-file-cancel">Cancel</button>
                   <button type="button" class="woosh-btn active wss-tool-btn" id="wss-new-file-create">Create</button>
@@ -1181,10 +1188,10 @@ export class SourceStudio extends HTMLElement {
       config = await loadSiteConfig();
     } catch {}
 
-    const sysFolder = config?.systemFolder || "_WOOSH_";
+    const sysFolder = resolveConfiguredSystemFolder(config);
     const candidates = getSitemapPathCandidates(config);
     const configuredPath = config?.sitemap?.path
-      ? resolveRootSitePath(config.sitemap.path, `/${sysFolder}/sitemap.html`)
+      ? resolveRootSitePath(config.sitemap.path, DEFAULT_SITEMAP_PATH)
       : null;
 
     let firstReadablePath = null;
@@ -1193,7 +1200,7 @@ export class SourceStudio extends HTMLElement {
     for (const candPath of candidates) {
       try {
         const { content } = await this._loadTextFile(candPath, "/");
-        if (candPath === "/sitemap.html") {
+        if (candPath === DEFAULT_SITEMAP_PATH) {
           this._rootSitemapExists = true;
         }
         if (!firstReadablePath) {
@@ -1209,7 +1216,7 @@ export class SourceStudio extends HTMLElement {
 
     return {
       entries: [],
-      sourcePath: firstReadablePath || candidates[candidates.length - 1] || "/_WOOSH_/sitemap.html",
+      sourcePath: firstReadablePath || candidates[0] || DEFAULT_SITEMAP_PATH,
     };
   }
 
@@ -1304,9 +1311,9 @@ export class SourceStudio extends HTMLElement {
       relUpInfo = discoverRelUpFromHtml(baselineHtml, currentNorm);
     }
 
-    // 4. Load sitemap.html entries (website root /sitemap.html first, then /_WOOSH_/sitemap.html)
+    // 4. Load sitemap.html entries (configured sitemap path first, then /sitemap.html fallback)
     const { entries: sitemapEntries, sourcePath: sitemapSourcePath } = await this._loadSitemapEntries();
-    this._activeSitemapPath = sitemapSourcePath || "/_WOOSH_/sitemap.html";
+    this._activeSitemapPath = sitemapSourcePath || DEFAULT_SITEMAP_PATH;
 
     const titleByPath = new Map();
     for (const entry of sitemapEntries) {
@@ -1455,7 +1462,8 @@ export class SourceStudio extends HTMLElement {
 
     if (pathInput) {
       if (this._storageDirectBackend === STORAGE_BACKENDS.FS) {
-        pathInput.placeholder = "/.htaccess or /CNAME or /_WOOSH_/site.config.json";
+        const sysRoot = this._sysRoot || getSystemRootPrefix(null, import.meta.url);
+        pathInput.placeholder = `/.htaccess or /CNAME or ${sysRoot}/site/assets/nav.html`;
       } else if (this._storageDirectBackend === STORAGE_BACKENDS.OPFS) {
         pathInput.placeholder = "/woosh-site/index.html or /notes.txt";
       } else if (this._storageDirectBackend === STORAGE_BACKENDS.SW_CACHE) {
@@ -1760,7 +1768,7 @@ export class SourceStudio extends HTMLElement {
       }
 
       // 3. Child Pages (sitemap.html)
-      const sitemapSource = this._activeSitemapPath || "/_WOOSH_/sitemap.html";
+      const sitemapSource = this._activeSitemapPath || DEFAULT_SITEMAP_PATH;
       chunks.push(
         `<div class="wss-group-label" title="Resolved from website root path ${escapeHtml(sitemapSource)}">Child Pages (${escapeHtml(sitemapSource)})</div>`
       );
@@ -2668,25 +2676,26 @@ export class SourceStudio extends HTMLElement {
       .filter((r) => r.ok)
       .slice(0, 2);
 
+    const sysRoot = this._sysRoot || getSystemRootPrefix(null, import.meta.url);
     const pills = [
       `<button type="button" class="wss-corner-pill wss-corner-pill--warn" data-open-kind="body">
-        <svg-icon src="/_WOOSH_/ionicons/svg/code-slash.svg" class="icon"></svg-icon>
+        <svg-icon src="${sysRoot}/ionicons/svg/code-slash.svg" class="icon"></svg-icon>
         <span>Edit &lt;body&gt;</span>
       </button>`,
       ...liveLinks.map(
         (lnk) => `
           <button type="button" class="wss-corner-pill" data-open-kind="css" data-open-path="${escapeHtml(lnk.path)}">
-            <svg-icon src="/_WOOSH_/ionicons/svg/color-palette.svg" class="icon"></svg-icon>
+            <svg-icon src="${sysRoot}/ionicons/svg/color-palette.svg" class="icon"></svg-icon>
             <span>CSS: ${escapeHtml(lnk.path.split("/").pop())}</span>
           </button>
         `
       ),
       `<button type="button" class="wss-corner-pill" data-open-kind="site-file" data-open-tab="files">
-        <svg-icon src="/_WOOSH_/ionicons/svg/folder-open.svg" class="icon"></svg-icon>
+        <svg-icon src="${sysRoot}/ionicons/svg/folder-open.svg" class="icon"></svg-icon>
         <span>Site Files</span>
       </button>`,
       `<button type="button" class="wss-corner-pill" data-open-kind="storage" data-open-tab="storage">
-        <svg-icon src="/_WOOSH_/ionicons/svg/server.svg" class="icon"></svg-icon>
+        <svg-icon src="${sysRoot}/ionicons/svg/server.svg" class="icon"></svg-icon>
         <span>Storage</span>
       </button>`,
     ];
@@ -2718,7 +2727,7 @@ export class SourceStudio extends HTMLElement {
       badge.className = "wss-inline-badge";
       badge.title = `Admin: Edit fragment ${entry.resolvedPath}`;
       const shortName = entry.resolvedPath.split("/").pop() || entry.resolvedPath;
-      badge.innerHTML = `<svg-icon src="/_WOOSH_/ionicons/svg/layers.svg"></svg-icon> <span>Fragment: ${escapeHtml(shortName)}</span>`;
+      badge.innerHTML = `<svg-icon src="${sysRoot}/ionicons/svg/layers.svg"></svg-icon> <span>Fragment: ${escapeHtml(shortName)}</span>`;
       badge.addEventListener("click", () => {
         this.open({
           tab: "fragments",

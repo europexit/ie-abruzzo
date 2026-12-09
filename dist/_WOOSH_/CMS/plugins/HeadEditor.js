@@ -38,7 +38,9 @@ import {
   resolvePageItemUrl,
 } from "../lib/breadcrumbJsonLd.js";
 import { gatherSiteHeadSnapshots } from "../lib/siteScanner.js";
-import { loadSiteConfig } from "../../lib/siteConfigStore.js";
+import { loadSiteConfig, getSystemRootPrefix } from "../../lib/siteConfigStore.js";
+
+const SYS_ROOT = getSystemRootPrefix(null, import.meta.url);
 import { escapeHtml } from "../../lib/utils.js";
 import { registerWooshPlugin } from "../../lib/engine.js";
 
@@ -970,20 +972,20 @@ export class HeadEditor extends HTMLElement {
                 <option value="custom">Custom &lt;meta&gt; / Tag</option>
               </select>
               <button type="button" class="woosh-btn he-btn-sm" id="he-add-block-btn">
-                <svg-icon src="/_WOOSH_/ionicons/svg/add.svg" class="icon"></svg-icon> Add Element
+                <svg-icon src="${SYS_ROOT}/ionicons/svg/add.svg" class="icon"></svg-icon> Add Element
               </button>
             </div>
           </div>
 
           <div class="he-topbar-right">
             <button type="button" class="woosh-btn he-btn-sm" id="he-paste-btn" title="Paste copied head block">
-              <svg-icon src="/_WOOSH_/ionicons/svg/clipboard.svg" class="icon"></svg-icon> Paste
+              <svg-icon src="${SYS_ROOT}/ionicons/svg/clipboard.svg" class="icon"></svg-icon> Paste
             </button>
             <button type="button" class="woosh-btn he-btn-sm" id="he-undo-btn" title="Undo head edit">
-              <svg-icon src="/_WOOSH_/ionicons/svg/arrow-undo.svg" class="icon"></svg-icon> Undo
+              <svg-icon src="${SYS_ROOT}/ionicons/svg/arrow-undo.svg" class="icon"></svg-icon> Undo
             </button>
             <button type="button" class="woosh-btn he-btn-sm" id="he-redo-btn" title="Redo head edit">
-              <svg-icon src="/_WOOSH_/ionicons/svg/arrow-redo.svg" class="icon"></svg-icon> Redo
+              <svg-icon src="${SYS_ROOT}/ionicons/svg/arrow-redo.svg" class="icon"></svg-icon> Redo
             </button>
           </div>
         </div>
@@ -1023,7 +1025,7 @@ export class HeadEditor extends HTMLElement {
                 </div>
 
                 <button type="button" class="woosh-btn he-btn-sm he-btn-autofill" id="he-autofill-btn" title="Scan for similar metadata values and choose one to insert">
-                  <svg-icon src="/_WOOSH_/ionicons/svg/sparkles.svg" class="icon"></svg-icon> Autofill
+                  <svg-icon src="${SYS_ROOT}/ionicons/svg/sparkles.svg" class="icon"></svg-icon> Autofill
                 </button>
 
                 <span class="he-toolbar-sep" aria-hidden="true"></span>
@@ -1036,10 +1038,10 @@ export class HeadEditor extends HTMLElement {
                 <span class="he-toolbar-sep" aria-hidden="true"></span>
 
                 <button type="button" class="woosh-btn he-btn-sm" id="he-copy-btn" title="Copy this head element">
-                  <svg-icon src="/_WOOSH_/ionicons/svg/copy.svg" class="icon"></svg-icon> Copy
+                  <svg-icon src="${SYS_ROOT}/ionicons/svg/copy.svg" class="icon"></svg-icon> Copy
                 </button>
                 <button type="button" class="woosh-btn he-btn-sm woosh-delete-btn" id="he-delete-btn" title="Delete this head element">
-                  <svg-icon src="/_WOOSH_/ionicons/svg/trash.svg" class="icon"></svg-icon> Delete
+                  <svg-icon src="${SYS_ROOT}/ionicons/svg/trash.svg" class="icon"></svg-icon> Delete
                 </button>
               </div>
 
@@ -1048,7 +1050,7 @@ export class HeadEditor extends HTMLElement {
                 <div class="he-section-header">
                   <h3 class="he-section-title">Attributes</h3>
                   <button type="button" class="woosh-btn he-btn-xs" id="he-add-attr-btn">
-                    <svg-icon src="/_WOOSH_/ionicons/svg/add.svg" class="icon"></svg-icon> Add Attribute
+                    <svg-icon src="${SYS_ROOT}/ionicons/svg/add.svg" class="icon"></svg-icon> Add Attribute
                   </button>
                 </div>
                 <div class="he-attrs-list" id="he-attrs-list"></div>
@@ -1112,7 +1114,7 @@ export class HeadEditor extends HTMLElement {
           <div class="he-autofill-dialog" role="dialog" aria-modal="true" aria-labelledby="he-autofill-heading">
             <div class="he-autofill-header">
               <h3 id="he-autofill-heading">
-                <svg-icon src="/_WOOSH_/ionicons/svg/sparkles.svg" class="icon"></svg-icon>
+                <svg-icon src="${SYS_ROOT}/ionicons/svg/sparkles.svg" class="icon"></svg-icon>
                 Autofill Similar Metadata Values
               </h3>
               <button type="button" class="woosh-btn he-btn-xs" id="he-autofill-close-btn" aria-label="Close autofill picker">✕</button>
@@ -1120,7 +1122,7 @@ export class HeadEditor extends HTMLElement {
             <div class="he-autofill-meta">
               <span>Target: <strong id="he-autofill-target-desc">—</strong></span>
               <button type="button" class="woosh-btn he-btn-xs" id="he-autofill-rescan-btn">
-                <svg-icon src="/_WOOSH_/ionicons/svg/refresh.svg" class="icon"></svg-icon> Rescan Site Pages
+                <svg-icon src="${SYS_ROOT}/ionicons/svg/refresh.svg" class="icon"></svg-icon> Rescan Site Pages
               </button>
             </div>
             <div class="he-autofill-search-row">

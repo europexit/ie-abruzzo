@@ -11,6 +11,7 @@
  */
 import { escapeHtml, testStorage } from "./utils.js";
 import { isSystemFolderPath } from "./sitemap-generator.js";
+import { DEFAULT_SITEMAP_PATH, resolveConfiguredSystemFolder } from "./siteConfigStore.js";
 import { saveFileSmart, deleteFileSmart, downloadAsBlob } from "./fileIO.js";
 import { fetchWithRetry, runWithConcurrency } from "./net.js";
 
@@ -870,7 +871,7 @@ export function getCandidateIndexUrls(pageUrl, indexFolder = undefined, indexSuf
 /**
  * Parses sitemap XML and filters out Woosh system folder entries.
  */
-export function parseSitemapEntries(xmlText, systemFolder = "_WOOSH_") {
+export function parseSitemapEntries(xmlText, systemFolder = resolveConfiguredSystemFolder(null)) {
   if (typeof DOMParser !== "function") {
     throw new Error("DOMParser is not supported in this browser");
   }
@@ -1217,24 +1218,35 @@ function throwIfAborted(signal) {
 export async function syncSitemapIndexes({
   db,
   pagesMap,
-  sitemapUrl = "/sitemap.xml",
+  sitemapUrl = DEFAULT_SITEMAP_PATH,
   sitemapXml = null,
+  sitemapEntries: providedEntries = null,
   indexFolder = undefined,
   indexSuffix = undefined,
-  systemFolder = "_WOOSH_",
+  systemFolder = resolveConfiguredSystemFolder(null),
   force = false,
 }) {
-  let xmlText = sitemapXml;
-  if (!xmlText) {
-    if (typeof fetch !== "function") {
-      throw new Error("Fetch API is not supported in this browser");
+  let sitemapEntries = [];
+  if (Array.isArray(providedEntries)) {
+    sitemapEntries = providedEntries
+      .map((entry) => ({
+        loc: entry?.loc ? String(entry.loc).trim() : "",
+        lastmod: entry?.lastmod ? String(entry.lastmod).trim() : "",
+      }))
+      .filter((entry) => Boolean(entry.loc) && !isSystemFolderPath(entry.loc, systemFolder));
+  } else {
+    let xmlText = sitemapXml;
+    if (!xmlText) {
+      if (typeof fetch !== "function") {
+        throw new Error("Fetch API is not supported in this browser");
+      }
+      const response = await fetchWithRetry(sitemapUrl, { timeoutMs: 8000, retries: 1 });
+      if (!response.ok) throw new Error(`HTTP ${response.status} fetching sitemap`);
+      xmlText = await response.text();
     }
-    const response = await fetchWithRetry(sitemapUrl, { timeoutMs: 8000, retries: 1 });
-    if (!response.ok) throw new Error(`HTTP ${response.status} fetching sitemap`);
-    xmlText = await response.text();
+    sitemapEntries = parseSitemapEntries(xmlText, systemFolder);
   }
 
-  const sitemapEntries = parseSitemapEntries(xmlText, systemFolder);
   if (sitemapEntries.length === 0) {
     return { total: 0, updated: 0, skipped: 0, failed: 0, timestamp: Date.now(), empty: true };
   }

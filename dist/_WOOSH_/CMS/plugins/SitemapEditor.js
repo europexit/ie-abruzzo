@@ -21,7 +21,11 @@ import {
   reindexSitemapFromXml,
   resolveSitemapFilePath,
 } from "../../lib/sitemap-generator.js";
-import { loadSiteConfig } from "../../lib/siteConfigStore.js";
+import {
+  DEFAULT_SITEMAP_REL_PATH,
+  loadSiteConfig,
+  resolveConfiguredSystemFolder,
+} from "../../lib/siteConfigStore.js";
 import { saveFileSmart } from "../../lib/fileIO.js";
 import { readLocalPersistedText } from "../../lib/persistStore.js";
 import { escapeHtml } from "../../lib/utils.js";
@@ -42,7 +46,7 @@ export class SitemapEditor extends HTMLElement {
     this._draftEntries = [];  // Array of commented draft pages
     this._unlistedPages = []; // Discovered HTML pages not yet in sitemap
     this._siteConfig = null;
-    this._sitemapFile = "_WOOSH_/sitemap.html";
+    this._sitemapFile = DEFAULT_SITEMAP_REL_PATH;
     this._rawSitemapHtml = "";
     this._currentTab = "folders"; // 'folders' | 'sequence' | 'drafts' | 'unlisted'
     this._isOpen = false;
@@ -160,28 +164,24 @@ export class SitemapEditor extends HTMLElement {
       this.setLoading(true);
       this._siteConfig = await loadSiteConfig();
       if (!this.isConnected) return;
-      const sysFolder = this._siteConfig?.systemFolder || "_WOOSH_";
+      const sysFolder = resolveConfiguredSystemFolder(this._siteConfig);
       const configuredFile = resolveSitemapFilePath(this._siteConfig);
       const candidates = [];
       const addCand = (f) => {
         if (f && !candidates.includes(f)) candidates.push(f);
       };
-      if (configuredFile !== "sitemap.html" && configuredFile !== `${sysFolder}/sitemap.html`) {
-        addCand(configuredFile);
-      }
-      addCand("sitemap.html");
       addCand(configuredFile);
-      addCand("_WOOSH_/sitemap.html");
+      addCand(DEFAULT_SITEMAP_REL_PATH);
+      addCand(`${sysFolder}/sitemap.html`);
 
       // 1. Load configured/website-root sitemap.html (prefer locally persisted copy)
       let loadedHtml = null;
-      let resolvedFile = configuredFile;
       let loadNetworkError = null;
       for (const cand of candidates) {
         let html = await readLocalPersistedText(`/${cand}`).catch(() => null);
         if (!html) {
           try {
-            const url = cand === "_WOOSH_/sitemap.html"
+            const url = cand === `${sysFolder}/sitemap.html`
               ? new URL("../../sitemap.html", import.meta.url).href
               : `/${cand}`;
             const res = await fetchWithRetry(url, { cache: "no-cache", timeoutMs: 6000, retries: 1 });
@@ -197,15 +197,14 @@ export class SitemapEditor extends HTMLElement {
           const hasEntries = (parsed.active?.length || 0) > 0 || (parsed.drafts?.length || 0) > 0;
           if (!loadedHtml || hasEntries || cand === configuredFile) {
             loadedHtml = html;
-            resolvedFile = cand;
           }
           if (hasEntries || cand === configuredFile) break;
         }
       }
 
-      this._sitemapFile = resolvedFile;
+      this._sitemapFile = configuredFile;
       const sourceEl = this.shadowRoot?.querySelector("#sitemap-source-code");
-      if (sourceEl) sourceEl.textContent = `/${resolvedFile}`;
+      if (sourceEl) sourceEl.textContent = `/${configuredFile}`;
 
       if (!this.isConnected) return;
       if (loadedHtml) {
@@ -248,7 +247,7 @@ export class SitemapEditor extends HTMLElement {
   }
 
   async _discoverUnlistedPages() {
-    const sysFolder = this._siteConfig?.systemFolder || "_WOOSH_";
+    const sysFolder = resolveConfiguredSystemFolder(this._siteConfig);
     const knownLocs = new Set([
       ...this._activeEntries.map((e) => normalizeSitemapPath(e.loc)),
       ...this._draftEntries.map((e) => normalizeSitemapPath(e.loc)),
@@ -600,7 +599,7 @@ export class SitemapEditor extends HTMLElement {
 
     try {
       const config = this._siteConfig || {};
-      const sysFolder = config.systemFolder || "_WOOSH_";
+      const sysFolder = resolveConfiguredSystemFolder(config);
 
       // Strictly exclude draft pages (commented out in sitemap.html),
       // unlisted/unlinked pages, and system folder entries while preserving exact sequence.
@@ -617,7 +616,7 @@ export class SitemapEditor extends HTMLElement {
         return !draftLocSet.has(norm) && !unlistedLocSet.has(norm);
       });
 
-      // 1. Build updated _WOOSH_/sitemap.html preserving exact user-defined sequence
+      // 1. Build updated configured sitemap.html preserving exact user-defined sequence
       const nowIso = new Date().toISOString();
       config.lastUpdated = nowIso;
       const sitemapHtml = buildSitemapHtmlFromMap(
@@ -635,7 +634,7 @@ export class SitemapEditor extends HTMLElement {
           accept: { "text/html": [".html"] },
         },
       ];
-      await saveFileSmart(sitemapFile, sitemapHtml, "sitemap.html", types, {
+      await saveFileSmart(sitemapFile, sitemapHtml, DEFAULT_SITEMAP_REL_PATH, types, {
         kind: "sitemap",
         isDependent: true,
       });
@@ -1454,7 +1453,7 @@ export class SitemapEditor extends HTMLElement {
 
           <div class="footer">
             <span class="footer-source">
-              <span data-cms-i18n="sitemap.sourcePrefix">Source:</span> <code id="sitemap-source-code">/${escapeHtml(this._sitemapFile || "_WOOSH_/sitemap.html")}</code>
+              <span data-cms-i18n="sitemap.sourcePrefix">Source:</span> <code id="sitemap-source-code">/${escapeHtml(this._sitemapFile || DEFAULT_SITEMAP_REL_PATH)}</code>
             </span>
             <div class="footer-actions">
               <button type="button" class="btn-secondary" id="btn-reindex-xml" data-cms-i18n-title="sitemap.reindexTitle" title="Rebuild sitemap.html order and metadata from sitemap.xml">

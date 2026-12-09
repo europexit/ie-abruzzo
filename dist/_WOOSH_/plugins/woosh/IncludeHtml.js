@@ -59,6 +59,11 @@ import { registerLifecycleHook } from "../../lib/lifecycleRegistry.js";
 import { registerWooshPlugin, WOOSH_EVENTS, isEditMode, isStaticExportContext } from "../../lib/engine.js";
 import { readLocalPersistedText } from "../../lib/persistStore.js";
 import { fetchWithRetry } from "../../lib/net.js";
+import {
+  loadSiteConfig,
+  getSystemRootPrefix,
+  resolveConfiguredSitemapUrlPath,
+} from "../../lib/siteConfigStore.js";
 
 const FRAGMENT_REGISTRY_KEY = "__wooshFragmentRegistry";
 
@@ -109,7 +114,7 @@ export function getTrackedIncludes() {
  * @param {string} [params.regexp] - Optional regular expression pattern for content extraction
  * @returns {string} The filtered content, or the original HTML if no filters match
  */
-function extractBodyContent({html, regexp, tagname}) {
+function extractBodyContent({html, regexp, tagname, systemRoot = "/_WOOSH_", sitemapUrl = "/sitemap.html"}) {
   let extracted = html;
   if (tagname) {
     const safeTag = tagname.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -129,6 +134,12 @@ function extractBodyContent({html, regexp, tagname}) {
     } catch (err) {
       console.warn("IncludeHtml invalid filter-regexp:", err);
     }
+  }
+  if (sitemapUrl && sitemapUrl !== "/_WOOSH_/sitemap.html") {
+    extracted = extracted.replace(/\/_WOOSH_\/sitemap\.html/g, sitemapUrl);
+  }
+  if (systemRoot && systemRoot !== "/_WOOSH_") {
+    extracted = extracted.replace(/\/_WOOSH_\//g, `${systemRoot}/`);
   }
   return extracted;
 }
@@ -246,7 +257,10 @@ export class IncludeHtml extends HTMLElement {
       }
 
       if (!this.isConnected || this._abortController !== controller) return;
-      const content = extractBodyContent({ html, tagname: tag, regexp });
+      const siteConfig = await loadSiteConfig().catch(() => null);
+      const systemRoot = getSystemRootPrefix(siteConfig, import.meta.url);
+      const sitemapUrl = resolveConfiguredSitemapUrlPath(siteConfig);
+      const content = extractBodyContent({ html, tagname: tag, regexp, systemRoot, sitemapUrl });
       this._loaded = true;
       this._failed = false;
 
@@ -266,7 +280,7 @@ export class IncludeHtml extends HTMLElement {
           parentElement: this.parentElement,
           updateContent: (rawHtml) => {
             if (!this.isConnected) return false;
-            target.innerHTML = extractBodyContent({ html: rawHtml, tagname: tag, regexp });
+            target.innerHTML = extractBodyContent({ html: rawHtml, tagname: tag, regexp, systemRoot, sitemapUrl });
             return true;
           },
         };
@@ -293,7 +307,7 @@ export class IncludeHtml extends HTMLElement {
             startMarker,
             endMarker,
             updateContent: (rawHtml) => {
-              const nextContent = extractBodyContent({ html: rawHtml, tagname: tag, regexp });
+              const nextContent = extractBodyContent({ html: rawHtml, tagname: tag, regexp, systemRoot, sitemapUrl });
               return replaceRangeWithHtml(startMarker, endMarker, nextContent);
             },
           });
