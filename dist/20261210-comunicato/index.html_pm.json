@@ -1,0 +1,750 @@
+{
+  "version": 1,
+  "url": "/20261210-comunicato/index.html",
+  "title": "Commercio resiliente a Pescara",
+  "description": "Iniziativa per contrastare il declino delle attività commerciali locali",
+  "lang": "it",
+  "lastmod": "2026-12-10T17:40:29.348Z",
+  "sections": [
+    {
+      "id": "main-content",
+      "heading": "Commercio resiliente a Pescara",
+      "text": "Marius Creati, nostro coordinatore per Pescara-Chieti e delegato nazionale per l'Abruzzo, interviene sul fenomeno della desertificazione commerciale a Pescara a seguito di una nuova chiusura storica in centro. Pur accogliendo positivamente l'intenzione del vicesindaco Gianni Santilli di collaborare ",
+      "anchor": "#main-content"
+    }
+  ],
+  "terms": {
+    "commercio": {
+      "tf": 2,
+      "headings": [
+        "Commercio resiliente a Pescara"
+      ],
+      "positions": [
+        0,
+        73
+      ]
+    },
+    "resiliente": {
+      "tf": 2,
+      "headings": [
+        "Commercio resiliente a Pescara"
+      ],
+      "positions": [
+        1,
+        74
+      ]
+    },
+    "pescara": {
+      "tf": 4,
+      "headings": [
+        "Commercio resiliente a Pescara"
+      ],
+      "positions": [
+        2,
+        13,
+        23,
+        75
+      ]
+    },
+    "iniziativa": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        3
+      ]
+    },
+    "contrastare": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        4
+      ]
+    },
+    "declino": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        5
+      ]
+    },
+    "attiv": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        6,
+        91
+      ]
+    },
+    "commerciali": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        7
+      ]
+    },
+    "locali": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        8,
+        97
+      ]
+    },
+    "marius": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        9
+      ]
+    },
+    "creati": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        10,
+        39
+      ]
+    },
+    "nostro": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        11
+      ]
+    },
+    "coordin": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        12
+      ]
+    },
+    "chieti": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        14
+      ]
+    },
+    "delegato": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        15
+      ]
+    },
+    "nazionale": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        16
+      ]
+    },
+    "l'abruzzo": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        17
+      ]
+    },
+    "interviene": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        18
+      ]
+    },
+    "sul": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        19
+      ]
+    },
+    "fenomeno": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        20
+      ]
+    },
+    "desertific": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        21
+      ]
+    },
+    "commerciale": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        22
+      ]
+    },
+    "seguito": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        24
+      ]
+    },
+    "nuova": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        25
+      ]
+    },
+    "chiusura": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        26,
+        90
+      ]
+    },
+    "storica": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        27
+      ]
+    },
+    "centro": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        28
+      ]
+    },
+    "pur": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        29
+      ]
+    },
+    "accogliendo": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        30
+      ]
+    },
+    "positiv": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        31
+      ]
+    },
+    "l'intenzione": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        32
+      ]
+    },
+    "vicesindaco": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        33
+      ]
+    },
+    "gianni": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        34
+      ]
+    },
+    "santilli": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        35
+      ]
+    },
+    "collaborare": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        36
+      ]
+    },
+    "oper": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        37
+      ]
+    },
+    "settore": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        38
+      ]
+    },
+    "ritiene": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        40
+      ]
+    },
+    "insufficienti": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        41
+      ]
+    },
+    "iniziative": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        42
+      ]
+    },
+    "legate": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        43
+      ]
+    },
+    "solo": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        44
+      ]
+    },
+    "all'anim": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        45
+      ]
+    },
+    "natalizia": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        46
+      ]
+    },
+    "ed": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        47
+      ]
+    },
+    "eventi": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        48
+      ]
+    },
+    "domenicali": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        49
+      ]
+    },
+    "chiedendo": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        50
+      ]
+    },
+    "invece": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        51
+      ]
+    },
+    "interventi": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        52
+      ]
+    },
+    "strutturali": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        53
+      ]
+    },
+    "amministrativi": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        54
+      ]
+    },
+    "fiscali": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        55
+      ]
+    },
+    "concreti": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        56
+      ]
+    },
+    "sostenere": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        57
+      ]
+    },
+    "chi": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        58
+      ]
+    },
+    "fa": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        59
+      ]
+    },
+    "impresa": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        60
+      ]
+    },
+    "tradurre": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        61
+      ]
+    },
+    "queste": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        62
+      ]
+    },
+    "richieste": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        63
+      ]
+    },
+    "proposte": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        64
+      ]
+    },
+    "operative": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        65
+      ]
+    },
+    "partito": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        66
+      ]
+    },
+    "sta": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        67
+      ]
+    },
+    "completando": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        68
+      ]
+    },
+    "procedure": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        69
+      ]
+    },
+    "deposito": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        70
+      ]
+    },
+    "tutela": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        71
+      ]
+    },
+    "dossier": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        72
+      ]
+    },
+    "studio": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        76
+      ]
+    },
+    "tecnico": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        77
+      ]
+    },
+    "finanziario": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        78
+      ]
+    },
+    "pensato": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        79
+      ]
+    },
+    "saldo": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        80
+      ]
+    },
+    "zero": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        81
+      ]
+    },
+    "bilancio": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        82
+      ]
+    },
+    "comunale": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        83,
+        109
+      ]
+    },
+    "piano": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        84
+      ]
+    },
+    "strutturato": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        85
+      ]
+    },
+    "piu": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        86
+      ]
+    },
+    "fasi": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        87
+      ]
+    },
+    "l'obiettivo": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        88
+      ]
+    },
+    "arginare": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        89
+      ]
+    },
+    "nei": {
+      "tf": 2,
+      "headings": [],
+      "positions": [
+        92,
+        100
+      ]
+    },
+    "quartieri": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        93
+      ]
+    },
+    "ridare": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        94
+      ]
+    },
+    "competitiv": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        95
+      ]
+    },
+    "botteghe": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        96
+      ]
+    },
+    "sara": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        98
+      ]
+    },
+    "presentato": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        99
+      ]
+    },
+    "prossimi": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        101
+      ]
+    },
+    "giorni": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        102
+      ]
+    },
+    "stampa": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        103
+      ]
+    },
+    "associ": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        104
+      ]
+    },
+    "categoria": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        105
+      ]
+    },
+    "comitati": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        106
+      ]
+    },
+    "via": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        107
+      ]
+    },
+    "consiglio": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        108
+      ]
+    },
+    "testo": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        110
+      ]
+    },
+    "comunicato": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        111
+      ]
+    },
+    "pdf": {
+      "tf": 1,
+      "headings": [],
+      "positions": [
+        112
+      ]
+    }
+  },
+  "totalWords": 113
+}
