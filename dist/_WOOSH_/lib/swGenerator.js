@@ -1,9 +1,15 @@
 /**
  * @file swGenerator.js
- * @description Canonical template generator for the root-scoped `/woosh-sw.js`
- * Service Worker. Keeps the Service Worker source self-contained inside `_WOOSH_`
- * so `_WOOSH_/CMS/config.html` can regenerate `/woosh-sw.js` at site root (`/`)
- * without requiring any custom HTTP headers such as `Service-Worker-Allowed`.
+ * @description Canonical template generator for the root-scoped `/woosh-sw.js` Service Worker.
+ *
+ * Dual-mode architecture:
+ * - Published site: Simple Service Worker caching via configurable `pathPrefixes`
+ *   (cache-first in `woosh-site-cache-v1`), checking `/sitemap.html` every 5 minutes
+ *   (`300000ms`) and clearing/reloading the entire cache when updated.
+ * - Edit mode: Transparent preview layer intercepting GET/HEAD routes to serve
+ *   OPFS `woosh-site` staged edits/uploads (or 404 tombstones), plus offline shell
+ *   support (`woosh-editor-pwa-v1`) for the installable Editor PWA.
+ *
  * @license AGPL-3.0-only
  */
 
@@ -11,26 +17,39 @@ import { getSystemRootPrefix } from "./siteConfigStore.js";
 
 const DEFAULT_SYSTEM_ROOT = getSystemRootPrefix(null, import.meta.url);
 
-/**
- * Default configuration baked into a freshly generated `/woosh-sw.js`.
- * @type {Readonly<{ useOpfs: boolean, useSwCache: boolean, swPrecachePath: string }>}
- */
-export const DEFAULT_SW_OPTIONS = Object.freeze({
-  useOpfs: false,
-  useSwCache: false,
-  swPrecachePath: `${DEFAULT_SYSTEM_ROOT}/cached`,
-});
+export const DEFAULT_CHECK_INTERVAL_MS = 300000;
 
 /**
- * Normalizes the startup precache directory path for inclusion inside `/woosh-sw.js`.
- * @param {string} [raw="/_WOOSH_/cached"] - Raw precache path input.
- * @returns {string} Clean leading-slash path without trailing slash.
+ * Default configuration baked into a freshly generated `/woosh-sw.js`.
+ * @type {Readonly<{
+ *   editModeActive: boolean,
+ *   pathPrefixes: string[],
+ *   precacheUrls: string[],
+ *   checkIntervalMs: number
+ * }>}
  */
-function normalizeGeneratorPrecachePath(raw) {
-  let clean = String(raw ?? DEFAULT_SW_OPTIONS.swPrecachePath).trim();
-  if (!clean) return DEFAULT_SW_OPTIONS.swPrecachePath;
-  if (!clean.startsWith("/")) clean = "/" + clean;
-  return clean.replace(/\/+$/, "") || DEFAULT_SW_OPTIONS.swPrecachePath;
+export const DEFAULT_SW_OPTIONS = Object.freeze({
+  editModeActive: false,
+  pathPrefixes: Object.freeze([`${DEFAULT_SYSTEM_ROOT}/fonts/`, `${DEFAULT_SYSTEM_ROOT}/site/assets/`]),
+  precacheUrls: Object.freeze([]),
+  checkIntervalMs: DEFAULT_CHECK_INTERVAL_MS,
+});
+
+function normalizePrefixList(rawList, fallback = []) {
+  const arr = Array.isArray(rawList)
+    ? rawList
+    : typeof rawList === "string"
+      ? rawList.split(/[\n,]+/)
+      : fallback;
+  const out = [];
+  for (const item of arr) {
+    let clean = String(item || "").split("?")[0].split("#")[0].trim();
+    if (!clean || clean.includes("..") || clean.includes("\\") || /^https?:\/\//i.test(clean)) continue;
+    if (!clean.startsWith("/")) clean = "/" + clean;
+    clean = clean.replace(/\/{2,}/g, "/");
+    if (!out.includes(clean)) out.push(clean);
+  }
+  return out;
 }
 
 /**
@@ -39,16 +58,32 @@ function normalizeGeneratorPrecachePath(raw) {
  * with zero special server headers required.
  *
  * @param {Object} [options={}]
- * @param {boolean} [options.useOpfs=false] - Default OPFS preview toggle baked into the SW.
- * @param {boolean} [options.useSwCache=false] - Default Cache Storage edit preview toggle.
- * @param {string} [options.swPrecachePath="/_WOOSH_/cached"] - Default precache directory path.
- * @returns {string} Ready-to-write JavaScript source code for `/woosh-sw.js`.
+ * @param {boolean} [options.editModeActive=false]
+ * @param {string[]|string} [options.pathPrefixes]
+ * @param {string[]|string} [options.precacheUrls]
+ * @param {number} [options.checkIntervalMs=300000]
+ * @returns {string}
  */
 export function generateRootServiceWorkerScript(options = {}) {
+  const pathPrefixes =
+    options?.pathPrefixes !== undefined
+      ? normalizePrefixList(options.pathPrefixes, [])
+      : [...DEFAULT_SW_OPTIONS.pathPrefixes];
+  const precacheUrls =
+    options?.precacheUrls !== undefined
+      ? normalizePrefixList(options.precacheUrls, [])
+      : [...DEFAULT_SW_OPTIONS.precacheUrls];
+  const checkIntervalMs =
+    Number(options?.checkIntervalMs) > 0
+      ? Number(options.checkIntervalMs)
+      : DEFAULT_SW_OPTIONS.checkIntervalMs;
+
   const defaultConfig = {
-    useOpfs: Boolean(options?.useOpfs),
-    useSwCache: Boolean(options?.useSwCache),
-    swPrecachePath: normalizeGeneratorPrecachePath(options?.swPrecachePath),
+    editModeActive: Boolean(options?.editModeActive),
+    pathPrefixes,
+    precacheUrls,
+    checkIntervalMs,
+    sitemapUrl: "/sitemap.html",
   };
 
   const serializedDefaults = JSON.stringify(defaultConfig, null, 2);
@@ -56,17 +91,24 @@ export function generateRootServiceWorkerScript(options = {}) {
   return `/**
  * @file woosh-sw.js
  * @description Root-scoped Service Worker for WOOSH CMS.
- * Serves locally persisted edits from OPFS (primary) with automatic fallback to
- * Cache Storage, and precaches shared assets from a configurable site directory
- * (default \`/_WOOSH_/cached\`) for instant cross-page availability.
- * Generated from \`/_WOOSH_/lib/swGenerator.js\` — place at site root \`/\` (no custom HTTP headers needed).
+ * - Published site: prefix-based cache-first (\`woosh-site-cache-v1\`) with 5-minute
+ *   \`/sitemap.html\` change detection that clears the entire cache & reloads precached assets.
+ * - Edit mode: transparent local OPFS staging preview (\`woosh-site\`), route tombstones,
+ *   and offline Editor PWA shell (\`woosh-editor-pwa-v1\`).
+ * Generated from \`/_WOOSH_/lib/swGenerator.js\`.
  * @license AGPL-3.0-only
  */
 
 const CONFIG_CACHE = "woosh-sw-config-v1";
+const SITE_CACHE = "woosh-site-cache-v1";
+const EDITOR_CACHE = "woosh-editor-pwa-v1";
 const EDITS_CACHE = "woosh-sw-edits-v1";
-const PRECACHE_CACHE = "woosh-sw-precache-v1";
+const TOMBSTONES_CACHE = "woosh-sw-tombstones-v1";
+
 const CONFIG_KEY = "/__woosh_sw_internal__/config.json";
+const CHECK_STATE_KEY = "/__woosh_sw_internal__/sitemap-check.json";
+const TOMBSTONES_KEY = "/__woosh_sw_internal__/tombstones.json";
+
 const OPFS_SITE_DIR = "woosh-site";
 const SW_FETCH_TIMEOUT_MS = 8000;
 
@@ -83,6 +125,16 @@ const BYPASS_PREFIXES = [
   "/woosh-sw.js",
 ];
 
+const EDITOR_SHELL_PREFIXES = [
+  "/${DEFAULT_SYSTEM_ROOT.replace(/^\/+/, "")}/CMS/",
+  "/${DEFAULT_SYSTEM_ROOT.replace(/^\/+/, "")}/engine/",
+  "/${DEFAULT_SYSTEM_ROOT.replace(/^\/+/, "")}/lib/",
+  "/${DEFAULT_SYSTEM_ROOT.replace(/^\/+/, "")}/plugins/",
+  "/${DEFAULT_SYSTEM_ROOT.replace(/^\/+/, "")}/fonts/",
+  "/${DEFAULT_SYSTEM_ROOT.replace(/^\/+/, "")}/ionicons/",
+  "/${DEFAULT_SYSTEM_ROOT.replace(/^\/+/, "")}/woosh.js",
+];
+
 const MIME_MAP = {
   html: "text/html; charset=utf-8",
   htm: "text/html; charset=utf-8",
@@ -94,23 +146,21 @@ const MIME_MAP = {
   svg: "image/svg+xml",
   txt: "text/plain; charset=utf-8",
   md: "text/markdown; charset=utf-8",
+  webmanifest: "application/manifest+json; charset=utf-8",
   png: "image/png",
   jpg: "image/jpeg",
   jpeg: "image/jpeg",
   webp: "image/webp",
   gif: "image/gif",
+  avif: "image/avif",
   ico: "image/x-icon",
   woff: "font/woff",
   woff2: "font/woff2",
+  pdf: "application/pdf",
 };
 
-/**
- * Performs a bounded-timeout fetch inside the Service Worker.
- * @param {RequestInfo|URL} input
- * @param {RequestInit} [init={}]
- * @param {number} [timeoutMs=SW_FETCH_TIMEOUT_MS]
- * @returns {Promise<Response>}
- */
+let sitemapCheckInFlight = null;
+
 async function swFetchWithTimeout(input, init = {}, timeoutMs = SW_FETCH_TIMEOUT_MS) {
   if (typeof AbortController !== "function") {
     return fetch(input, init);
@@ -124,33 +174,24 @@ async function swFetchWithTimeout(input, init = {}, timeoutMs = SW_FETCH_TIMEOUT
   }
 }
 
-/**
- * Checks whether a pathname matches any bypass route using segment boundaries.
- * @param {string} pathname
- * @returns {boolean}
- */
 function shouldBypassSw(pathname) {
   return BYPASS_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(prefix + "/")
   );
 }
 
-/**
- * Infers MIME Content-Type from a URL path extension.
- * @param {string} path
- * @returns {string}
- */
+function isEditorShellPath(pathname) {
+  return EDITOR_SHELL_PREFIXES.some((prefix) =>
+    prefix.endsWith("/") ? pathname.startsWith(prefix) : pathname === prefix
+  );
+}
+
 function guessMime(path) {
   const clean = String(path || "").split("?")[0].split("#")[0];
   const ext = clean.includes(".") ? clean.split(".").pop().toLowerCase() : "";
   return MIME_MAP[ext] || "application/octet-stream";
 }
 
-/**
- * Normalizes a request URL pathname to a site-relative file path.
- * @param {string} pathname
- * @returns {string}
- */
 function normalizeUrlToSitePath(pathname) {
   let clean = String(pathname || "/").split("?")[0].split("#")[0];
   if (clean === "/" || clean === "") return "index.html";
@@ -162,23 +203,30 @@ function normalizeUrlToSitePath(pathname) {
   return clean;
 }
 
-/**
- * Normalizes a precache directory path with leading slash and no trailing slash.
- * @param {string} raw
- * @returns {string}
- */
-function normalizePrecacheDir(raw) {
-  let d = String(raw || DEFAULT_CONFIG.swPrecachePath).trim();
-  if (!d) return DEFAULT_CONFIG.swPrecachePath;
-  if (!d.startsWith("/")) d = "/" + d;
-  return d.replace(/\\/+$/, "") || DEFAULT_CONFIG.swPrecachePath;
+function normalizeRawSitePath(pathname) {
+  let clean = String(pathname || "/").split("?")[0].split("#")[0].replace(/^\\/+/, "");
+  if (!clean || clean.endsWith("/")) return normalizeUrlToSitePath(pathname);
+  return clean;
 }
 
-/**
- * Splits a relative site path into validated non-traversal segments.
- * @param {string} sitePath
- * @returns {string[]|null}
- */
+function normalizePrefixes(list, fallback = []) {
+  const arr = Array.isArray(list) ? list : fallback;
+  const out = [];
+  for (const item of arr) {
+    let clean = String(item || "").split("?")[0].split("#")[0].trim();
+    if (!clean || clean.includes("..") || clean.includes("\\\\") || /^https?:\\/\\//i.test(clean)) continue;
+    if (!clean.startsWith("/")) clean = "/" + clean;
+    clean = clean.replace(/\\/{2,}/g, "/");
+    if (!out.includes(clean)) out.push(clean);
+  }
+  return out;
+}
+
+function matchesAnyPrefix(pathname, prefixes) {
+  if (!Array.isArray(prefixes) || prefixes.length === 0) return false;
+  return prefixes.some((prefix) => prefix && pathname.startsWith(prefix));
+}
+
 function safeSegments(sitePath) {
   const parts = String(sitePath || "").split("/").filter(Boolean);
   for (const seg of parts) {
@@ -189,10 +237,24 @@ function safeSegments(sitePath) {
   return parts.length ? parts : ["index.html"];
 }
 
-/**
- * Loads active Service Worker configuration from Cache Storage.
- * @returns {Promise<{ useOpfs: boolean, useSwCache: boolean, swPrecachePath: string }>}
- */
+function fnvHash(str) {
+  let hash = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    hash ^= str.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0).toString(16);
+}
+
+function extractSitemapSignature(html, headers) {
+  const lastMeta = /<meta\\b[^>]*name=["']last-updated["'][^>]*content=["']([^"']*)["'][^>]*>/i.exec(html || "")
+    || /<meta\\b[^>]*content=["']([^"']*)["'][^>]*name=["']last-updated["'][^>]*>/i.exec(html || "");
+  const etag = headers?.get?.("etag") || "";
+  const lastMod = headers?.get?.("last-modified") || "";
+  const bodyHash = fnvHash(String(html || ""));
+  return [lastMeta?.[1] || "", etag, lastMod, bodyHash].join("|");
+}
+
 async function loadSwConfig() {
   try {
     const cache = await caches.open(CONFIG_CACHE);
@@ -200,25 +262,50 @@ async function loadSwConfig() {
     if (res) {
       const parsed = await res.json();
       return {
-        useOpfs: Boolean(parsed.useOpfs),
-        useSwCache: Boolean(parsed.useSwCache),
-        swPrecachePath: normalizePrecacheDir(parsed.swPrecachePath),
+        editModeActive: Boolean(parsed.editModeActive),
+        pathPrefixes: Array.isArray(parsed.pathPrefixes)
+          ? normalizePrefixes(parsed.pathPrefixes)
+          : [...DEFAULT_CONFIG.pathPrefixes],
+        precacheUrls: Array.isArray(parsed.precacheUrls)
+          ? normalizePrefixes(parsed.precacheUrls)
+          : [...DEFAULT_CONFIG.precacheUrls],
+        checkIntervalMs:
+          Number(parsed.checkIntervalMs) > 0
+            ? Number(parsed.checkIntervalMs)
+            : DEFAULT_CONFIG.checkIntervalMs,
+        sitemapUrl: String(parsed.sitemapUrl || DEFAULT_CONFIG.sitemapUrl || "/sitemap.html"),
       };
     }
   } catch {}
-  return { ...DEFAULT_CONFIG };
+  return {
+    editModeActive: Boolean(DEFAULT_CONFIG.editModeActive),
+    pathPrefixes: [...DEFAULT_CONFIG.pathPrefixes],
+    precacheUrls: [...DEFAULT_CONFIG.precacheUrls],
+    checkIntervalMs: DEFAULT_CONFIG.checkIntervalMs,
+    sitemapUrl: DEFAULT_CONFIG.sitemapUrl || "/sitemap.html",
+  };
 }
 
-/**
- * Saves active Service Worker configuration to Cache Storage.
- * @param {Record<string, unknown>} nextCfg
- * @returns {Promise<{ useOpfs: boolean, useSwCache: boolean, swPrecachePath: string }>}
- */
 async function saveSwConfig(nextCfg) {
+  const prev = await loadSwConfig();
   const clean = {
-    useOpfs: Boolean(nextCfg?.useOpfs),
-    useSwCache: Boolean(nextCfg?.useSwCache),
-    swPrecachePath: normalizePrecacheDir(nextCfg?.swPrecachePath),
+    editModeActive:
+      nextCfg?.editModeActive !== undefined
+        ? Boolean(nextCfg.editModeActive)
+        : prev.editModeActive,
+    pathPrefixes:
+      nextCfg?.pathPrefixes !== undefined
+        ? normalizePrefixes(nextCfg.pathPrefixes)
+        : prev.pathPrefixes,
+    precacheUrls:
+      nextCfg?.precacheUrls !== undefined
+        ? normalizePrefixes(nextCfg.precacheUrls)
+        : prev.precacheUrls,
+    checkIntervalMs:
+      Number(nextCfg?.checkIntervalMs) > 0
+        ? Number(nextCfg.checkIntervalMs)
+        : prev.checkIntervalMs,
+    sitemapUrl: nextCfg?.sitemapUrl ? String(nextCfg.sitemapUrl) : prev.sitemapUrl,
   };
   const cache = await caches.open(CONFIG_CACHE);
   await cache.put(
@@ -230,17 +317,61 @@ async function saveSwConfig(nextCfg) {
   return clean;
 }
 
-/**
- * Attempts to read a locally edited file from Origin Private File System (OPFS).
- * @param {string} pathname
- * @returns {Promise<Response|null>}
- */
-async function readFromOpfs(pathname) {
+async function loadSitemapCheckState() {
+  try {
+    const cache = await caches.open(CONFIG_CACHE);
+    const res = await cache.match(CHECK_STATE_KEY);
+    if (res) return await res.json();
+  } catch {}
+  return { lastCheckedAt: 0, lastUpdatedSig: "" };
+}
+
+async function saveSitemapCheckState(state) {
+  const cache = await caches.open(CONFIG_CACHE);
+  await cache.put(
+    CHECK_STATE_KEY,
+    new Response(JSON.stringify(state), {
+      headers: { "Content-Type": "application/json" },
+    })
+  );
+}
+
+async function loadTombstonesSet() {
+  try {
+    const cache = await caches.open(TOMBSTONES_CACHE);
+    const res = await cache.match(TOMBSTONES_KEY);
+    if (res) {
+      const list = await res.json();
+      if (Array.isArray(list)) return new Set(list);
+    }
+  } catch {}
+  return new Set();
+}
+
+async function saveTombstonesList(list) {
+  const clean = Array.from(new Set((Array.isArray(list) ? list : []).map((p) => (String(p).startsWith("/") ? p : "/" + p))));
+  const cache = await caches.open(TOMBSTONES_CACHE);
+  await cache.put(
+    TOMBSTONES_KEY,
+    new Response(JSON.stringify(clean), {
+      headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+    })
+  );
+  return clean;
+}
+
+async function isPathTombstoned(pathname) {
+  const tombstones = await loadTombstonesSet();
+  if (tombstones.size === 0) return false;
+  const raw = "/" + normalizeRawSitePath(pathname);
+  const norm = "/" + normalizeUrlToSitePath(pathname);
+  return tombstones.has(pathname) || tombstones.has(raw) || tombstones.has(norm);
+}
+
+async function readOpfsEntryBySitePath(sitePath) {
   if (!navigator?.storage?.getDirectory) return null;
-  const sitePath = normalizeUrlToSitePath(pathname);
   const parts = safeSegments(sitePath);
   if (!parts) return null;
-
   try {
     const root = await navigator.storage.getDirectory();
     let dir = await root.getDirectoryHandle(OPFS_SITE_DIR, { create: false });
@@ -265,21 +396,31 @@ async function readFromOpfs(pathname) {
   }
 }
 
-/**
- * Attempts to read a locally edited file from Cache Storage (\`woosh-sw-edits-v1\`).
- * @param {string} pathname
- * @returns {Promise<Response|null>}
- */
+async function readFromOpfs(pathname) {
+  const rawPath = normalizeRawSitePath(pathname);
+  const normPath = normalizeUrlToSitePath(pathname);
+  const first = await readOpfsEntryBySitePath(rawPath);
+  if (first) return first;
+  if (normPath !== rawPath) {
+    return await readOpfsEntryBySitePath(normPath);
+  }
+  return null;
+}
+
 async function readFromEditsCache(pathname) {
   try {
+    const rawPath = normalizeRawSitePath(pathname);
     const sitePath = normalizeUrlToSitePath(pathname);
     const cache = await caches.open(EDITS_CACHE);
-    const match = (await cache.match("/" + sitePath)) || (await cache.match(pathname));
+    const match =
+      (await cache.match(pathname)) ||
+      (await cache.match("/" + rawPath)) ||
+      (await cache.match("/" + sitePath));
     if (!match) return null;
 
     const headers = new Headers(match.headers);
     headers.set("X-Woosh-Source", "sw-cache");
-    headers.set("X-Woosh-Path", sitePath);
+    headers.set("X-Woosh-Path", rawPath);
     headers.set("Cache-Control", "no-store");
     return new Response(match.body, {
       status: match.status,
@@ -291,150 +432,158 @@ async function readFromEditsCache(pathname) {
   }
 }
 
-/**
- * Discovers files inside the startup precache directory via the built-in Node server
- * endpoint or a static \`manifest.json\` fallback on plain static hosts.
- * @param {string} precacheDir
- * @returns {Promise<{ files: string[], discoveryFailed: boolean }>}
- */
-async function discoverPrecacheUrls(precacheDir) {
-  const cleanDir = normalizePrecacheDir(precacheDir);
-  let hadTransientError = false;
-
-  // 1. Try built-in zero-dep Node server / VPS directory listing endpoint
-  try {
-    const res = await swFetchWithTimeout(
-      \`/_woosh_sw_precache_list?dir=\${encodeURIComponent(cleanDir)}\`,
-      { cache: "no-store" }
-    );
-    if (res.ok) {
-      const data = await res.json();
-      if (Array.isArray(data?.files)) {
-        return {
-          files: [...new Set(data.files.filter((f) => typeof f === "string" && f.startsWith("/")))],
-          discoveryFailed: false,
-        };
-      }
-    } else if (res.status >= 500 || res.status === 429) {
-      hadTransientError = true;
-    }
-  } catch {
-    hadTransientError = true;
+async function warmSitePrecache(urls = [], { resetCache = false } = {}) {
+  if (resetCache) {
+    await caches.delete(SITE_CACHE);
   }
-
-  // 2. Fallback to static manifest.json inside the precache folder (Cloudflare Workers / static hosts)
-  try {
-    const manRes = await swFetchWithTimeout(\`\${cleanDir}/manifest.json\`, { cache: "no-store" });
-    if (manRes.ok) {
-      const data = await manRes.json();
-      const rawList = Array.isArray(data) ? data : (Array.isArray(data?.files) ? data.files : []);
-      const files = rawList
-        .map((item) => {
-          const s = String(item || "").trim();
-          if (!s) return "";
-          if (s.startsWith("/")) return s;
-          return \`\${cleanDir}/\${s.replace(/^\\/+/, "")}\`;
-        })
-        .filter(Boolean);
-      return { files: [...new Set(files)], discoveryFailed: false };
-    }
-    if (manRes.status >= 500 || manRes.status === 429) {
-      hadTransientError = true;
-    }
-  } catch {
-    hadTransientError = true;
-  }
-
-  return { files: [], discoveryFailed: hadTransientError };
-}
-
-/**
- * Fetches and precaches startup assets from \`precacheDir\` atomically,
- * preserving previously cached entries if discovery or individual asset refreshes fail.
- * @param {string} precacheDir
- * @returns {Promise<{ ok: boolean, dir: string, count: number, files: string[], failed: Array<Object>, preserved?: boolean, discoveryFailed?: boolean }>}
- */
-async function warmPrecache(precacheDir) {
-  const cleanDir = normalizePrecacheDir(precacheDir);
-  const { files, discoveryFailed } = await discoverPrecacheUrls(cleanDir);
-  const cache = await caches.open(PRECACHE_CACHE);
-  const existingKeys = await cache.keys();
-
-  if (discoveryFailed) {
-    return {
-      ok: false,
-      dir: cleanDir,
-      count: existingKeys.length,
-      files: existingKeys.map((k) => {
-        try { return new URL(k.url).pathname; } catch { return k.url; }
-      }),
-      failed: [],
-      preserved: true,
-      discoveryFailed: true,
-    };
-  }
-
-  const desiredSet = new Set(files);
+  const cleanUrls = normalizePrefixes(urls);
+  const cache = await caches.open(SITE_CACHE);
   const cached = [];
   const failed = [];
   const CONCURRENCY = 4;
-  let nextIdx = 0;
+  let idx = 0;
 
   async function worker() {
-    while (nextIdx < files.length) {
-      const fileUrl = files[nextIdx++];
+    while (idx < cleanUrls.length) {
+      const targetUrl = cleanUrls[idx++];
       try {
-        const res = await swFetchWithTimeout(fileUrl, { cache: "no-cache" });
+        const res = await swFetchWithTimeout(targetUrl, { cache: "no-store" });
         if (res.ok) {
-          const headers = new Headers(res.headers);
-          headers.set("X-Woosh-Source", "sw-precache");
           const clone = new Response(await res.arrayBuffer(), {
             status: res.status,
             statusText: res.statusText,
-            headers,
+            headers: res.headers,
           });
-          await cache.put(fileUrl, clone);
-          cached.push(fileUrl);
+          await cache.put(targetUrl, clone);
+          cached.push(targetUrl);
         } else {
-          failed.push({ url: fileUrl, status: res.status });
+          failed.push({ url: targetUrl, status: res.status });
         }
       } catch (err) {
-        failed.push({ url: fileUrl, error: err?.message || "Network error" });
+        failed.push({ url: targetUrl, error: err?.message || "Network error" });
       }
     }
   }
 
-  if (files.length > 0) {
+  if (cleanUrls.length > 0) {
     await Promise.all(
-      Array.from({ length: Math.min(CONCURRENCY, files.length) }, () => worker())
+      Array.from({ length: Math.min(CONCURRENCY, cleanUrls.length) }, () => worker())
     );
-  }
-
-  // Prune only stale entries no longer in the manifest; preserve existing cache for failed refreshes
-  for (const req of existingKeys) {
-    let pathname = req.url;
-    try {
-      pathname = new URL(req.url).pathname;
-    } catch {}
-    if (!desiredSet.has(pathname)) {
-      await cache.delete(req);
-    }
   }
 
   return {
     ok: failed.length === 0,
-    dir: cleanDir,
     count: cached.length,
     files: cached,
     failed,
   };
 }
 
+async function warmEditorShellCache(urls = []) {
+  const cleanUrls = normalizePrefixes(urls);
+  if (cleanUrls.length === 0) return { ok: true, count: 0, files: [] };
+  const cache = await caches.open(EDITOR_CACHE);
+  const cached = [];
+  const CONCURRENCY = 4;
+  let idx = 0;
+
+  async function worker() {
+    while (idx < cleanUrls.length) {
+      const url = cleanUrls[idx++];
+      try {
+        const res = await swFetchWithTimeout(url, { cache: "no-cache" });
+        if (res.ok) {
+          await cache.put(url, res);
+          cached.push(url);
+        }
+      } catch {}
+    }
+  }
+
+  await Promise.all(
+    Array.from({ length: Math.min(CONCURRENCY, cleanUrls.length) }, () => worker())
+  );
+  return { ok: true, count: cached.length, files: cached };
+}
+
+async function maybeCheckSitemapUpdate({ force = false, cfgOverride = null } = {}) {
+  if (sitemapCheckInFlight && !force) return sitemapCheckInFlight;
+
+  const task = (async () => {
+    const cfg = cfgOverride || (await loadSwConfig());
+    const state = await loadSitemapCheckState();
+    const now = Date.now();
+    const interval = Number(cfg.checkIntervalMs) > 0 ? Number(cfg.checkIntervalMs) : 300000;
+
+    if (!force && state.lastCheckedAt && now - state.lastCheckedAt < interval) {
+      return { checked: false, refreshed: false };
+    }
+
+    let html = "";
+    let sig = "";
+    try {
+      const res = await swFetchWithTimeout(cfg.sitemapUrl || "/sitemap.html", { cache: "no-store" });
+      if (!res.ok) {
+        await saveSitemapCheckState({ ...state, lastCheckedAt: now });
+        return { checked: true, refreshed: false, status: res.status };
+      }
+      html = await res.text();
+      sig = extractSitemapSignature(html, res.headers);
+    } catch {
+      await saveSitemapCheckState({ ...state, lastCheckedAt: now });
+      return { checked: true, refreshed: false, offline: true };
+    }
+
+    if (!state.lastUpdatedSig) {
+      await saveSitemapCheckState({ lastCheckedAt: now, lastUpdatedSig: sig });
+      return { checked: true, refreshed: false, baseline: true };
+    }
+
+    if (sig !== state.lastUpdatedSig) {
+      let prevUrls = [];
+      try {
+        const existingCache = await caches.open(SITE_CACHE);
+        const existingKeys = await existingCache.keys();
+        prevUrls = existingKeys
+          .map((req) => {
+            try { return new URL(req.url).pathname; } catch { return ""; }
+          })
+          .filter(Boolean);
+      } catch {}
+
+      await caches.delete(SITE_CACHE);
+      const reloadUrls = Array.from(new Set([...(cfg.precacheUrls || []), ...prevUrls]));
+      const warmRes = await warmSitePrecache(reloadUrls, { resetCache: false });
+      await saveSitemapCheckState({ lastCheckedAt: now, lastUpdatedSig: sig });
+      return {
+        checked: true,
+        refreshed: true,
+        cleared: true,
+        reloadedCount: warmRes.count,
+        files: warmRes.files,
+      };
+    }
+
+    await saveSitemapCheckState({ lastCheckedAt: now, lastUpdatedSig: sig });
+    return { checked: true, refreshed: false };
+  })();
+
+  if (!force) {
+    sitemapCheckInFlight = task.finally(() => {
+      sitemapCheckInFlight = null;
+    });
+    return sitemapCheckInFlight;
+  }
+  return task;
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
       const cfg = await loadSwConfig();
-      await warmPrecache(cfg.swPrecachePath);
+      if (cfg.precacheUrls.length > 0) {
+        await warmSitePrecache(cfg.precacheUrls);
+      }
       await self.skipWaiting();
     })()
   );
@@ -451,16 +600,16 @@ self.addEventListener("message", (event) => {
     else if (event.source?.postMessage) event.source.postMessage(payload);
   };
 
-  const { type, config, precachePath } = event.data || {};
+  const data = event.data || {};
+  const { type, config, tombstones, urls, precacheUrls, resetCache } = data;
 
   if (type === "WOOSH_SW_CONFIGURE") {
     event.waitUntil(
       (async () => {
-        const prev = await loadSwConfig();
         const saved = await saveSwConfig(config || {});
         let precacheInfo = null;
-        if (saved.swPrecachePath !== prev.swPrecachePath || config?.forceWarmPrecache) {
-          precacheInfo = await warmPrecache(saved.swPrecachePath);
+        if (config?.forceWarmPrecache && saved.precacheUrls.length > 0) {
+          precacheInfo = await warmSitePrecache(saved.precacheUrls, { resetCache: true });
         }
         reply({ ok: true, config: saved, precacheInfo });
       })()
@@ -472,12 +621,45 @@ self.addEventListener("message", (event) => {
     event.waitUntil(
       (async () => {
         const cfg = await loadSwConfig();
-        const dir = precachePath ? normalizePrecacheDir(precachePath) : cfg.swPrecachePath;
-        if (dir !== cfg.swPrecachePath) {
-          await saveSwConfig({ ...cfg, swPrecachePath: dir });
-        }
-        const info = await warmPrecache(dir);
+        const nextPrefixes = data.pathPrefixes !== undefined ? normalizePrefixes(data.pathPrefixes) : cfg.pathPrefixes;
+        const nextPrecache = precacheUrls !== undefined ? normalizePrefixes(precacheUrls) : cfg.precacheUrls;
+        const saved = await saveSwConfig({
+          ...cfg,
+          pathPrefixes: nextPrefixes,
+          precacheUrls: nextPrecache,
+        });
+        const info = await warmSitePrecache(saved.precacheUrls, { resetCache: Boolean(resetCache) });
+        reply({ ...info, pathPrefixes: saved.pathPrefixes, precacheUrls: saved.precacheUrls });
+      })()
+    );
+    return;
+  }
+
+  if (type === "WOOSH_SW_SYNC_TOMBSTONES") {
+    event.waitUntil(
+      (async () => {
+        const saved = await saveTombstonesList(tombstones || []);
+        reply({ ok: true, count: saved.length, tombstones: saved });
+      })()
+    );
+    return;
+  }
+
+  if (type === "WOOSH_SW_WARM_EDITOR_PWA") {
+    event.waitUntil(
+      (async () => {
+        const info = await warmEditorShellCache(urls || []);
         reply(info);
+      })()
+    );
+    return;
+  }
+
+  if (type === "WOOSH_SW_CHECK_SITEMAP_NOW") {
+    event.waitUntil(
+      (async () => {
+        const res = await maybeCheckSitemapUpdate({ force: true });
+        reply({ ok: true, ...res });
       })()
     );
     return;
@@ -487,6 +669,7 @@ self.addEventListener("message", (event) => {
     event.waitUntil(
       (async () => {
         await caches.delete(EDITS_CACHE);
+        await saveTombstonesList([]);
         reply({ ok: true });
       })()
     );
@@ -496,7 +679,7 @@ self.addEventListener("message", (event) => {
   if (type === "WOOSH_SW_CLEAR_PRECACHE") {
     event.waitUntil(
       (async () => {
-        await caches.delete(PRECACHE_CACHE);
+        await caches.delete(SITE_CACHE);
         reply({ ok: true });
       })()
     );
@@ -507,16 +690,25 @@ self.addEventListener("message", (event) => {
     event.waitUntil(
       (async () => {
         const cfg = await loadSwConfig();
+        const checkState = await loadSitemapCheckState();
         const editsCache = await caches.open(EDITS_CACHE);
-        const preCache = await caches.open(PRECACHE_CACHE);
-        const editKeys = await editsCache.keys();
-        const preKeys = await preCache.keys();
+        const siteCache = await caches.open(SITE_CACHE);
+        const editorCache = await caches.open(EDITOR_CACHE);
+        const [editKeys, siteKeys, editorKeys] = await Promise.all([
+          editsCache.keys(),
+          siteCache.keys(),
+          editorCache.keys(),
+        ]);
+        const tombstones = await loadTombstonesSet();
         reply({
           ok: true,
           config: cfg,
+          checkState,
           editsCount: editKeys.length,
-          precacheCount: preKeys.length,
-          precacheFiles: preKeys.map((k) => new URL(k.url).pathname),
+          tombstonesCount: tombstones.size,
+          precacheCount: siteKeys.length,
+          precacheFiles: siteKeys.map((k) => new URL(k.url).pathname),
+          editorShellCount: editorKeys.length,
         });
       })()
     );
@@ -538,7 +730,28 @@ self.addEventListener("fetch", (event) => {
     (async () => {
       const cfg = await loadSwConfig();
 
-      if (cfg.useOpfs) {
+      // Background 5-minute sitemap freshness check (non-blocking)
+      if (!cfg.editModeActive) {
+        const checkPromise = maybeCheckSitemapUpdate({ cfgOverride: cfg }).catch(() => {});
+        if (typeof event.waitUntil === "function") {
+          event.waitUntil(checkPromise);
+        }
+      }
+
+      // Edit Mode: transparent OPFS staging preview + tombstones + offline Editor PWA shell
+      if (cfg.editModeActive) {
+        if (await isPathTombstoned(url.pathname)) {
+          return new Response(req.method === "HEAD" ? null : "Not Found (staged deletion)", {
+            status: 404,
+            statusText: "Not Found",
+            headers: {
+              "Content-Type": "text/plain; charset=utf-8",
+              "Cache-Control": "no-store",
+              "X-Woosh-Tombstone": "1",
+            },
+          });
+        }
+
         const opfsRes = await readFromOpfs(url.pathname);
         if (opfsRes) {
           if (req.method === "HEAD") {
@@ -546,9 +759,7 @@ self.addEventListener("fetch", (event) => {
           }
           return opfsRes;
         }
-      }
 
-      if (cfg.useSwCache || cfg.useOpfs) {
         const cacheRes = await readFromEditsCache(url.pathname);
         if (cacheRes) {
           if (req.method === "HEAD") {
@@ -556,20 +767,68 @@ self.addEventListener("fetch", (event) => {
           }
           return cacheRes;
         }
+
+        if (isEditorShellPath(url.pathname)) {
+          try {
+            const netRes = await fetch(req);
+            if (netRes && netRes.ok && req.method === "GET") {
+              const editorCache = await caches.open(EDITOR_CACHE);
+              editorCache.put(url.pathname, netRes.clone()).catch(() => {});
+            }
+            return netRes;
+          } catch {
+            const editorCache = await caches.open(EDITOR_CACHE);
+            const cachedShell = (await editorCache.match(url.pathname)) || (await editorCache.match(req));
+            if (cachedShell) {
+              return req.method === "HEAD"
+                ? new Response(null, { status: 200, headers: cachedShell.headers })
+                : cachedShell;
+            }
+          }
+        }
       }
 
-      const preCache = await caches.open(PRECACHE_CACHE);
-      const preRes = (await preCache.match(url.pathname)) || (await preCache.match(req));
-      if (preRes) {
-        if (req.method === "HEAD") {
-          return new Response(null, { status: 200, headers: preRes.headers });
+      // Published site (and non-staged fallback): cache-first for configured pathPrefixes & precacheUrls
+      const isPrefixMatch = matchesAnyPrefix(url.pathname, cfg.pathPrefixes);
+      const isPrecacheListed = cfg.precacheUrls.includes(url.pathname);
+
+      if (req.method === "GET" && (isPrefixMatch || isPrecacheListed)) {
+        const siteCache = await caches.open(SITE_CACHE);
+        const cached = (await siteCache.match(url.pathname)) || (await siteCache.match(req));
+        if (cached) {
+          return cached;
         }
-        return preRes;
+        try {
+          const netRes = await fetch(req);
+          if (netRes && netRes.ok) {
+            siteCache.put(url.pathname, netRes.clone()).catch(() => {});
+          }
+          return netRes;
+        } catch {
+          return new Response("Offline / Network unavailable", {
+            status: 503,
+            statusText: "Service Unavailable",
+            headers: {
+              "Content-Type": "text/plain; charset=utf-8",
+              "Cache-Control": "no-store",
+              "X-Woosh-Offline": "1",
+            },
+          });
+        }
       }
 
       try {
         return await fetch(req);
       } catch {
+        // Offline fallback for Editor PWA launch URL or cached site routes
+        const editorCache = await caches.open(EDITOR_CACHE);
+        const editorMatch = (await editorCache.match(url.pathname)) || (await editorCache.match(req));
+        if (editorMatch) return editorMatch;
+
+        const siteCache = await caches.open(SITE_CACHE);
+        const siteMatch = (await siteCache.match(url.pathname)) || (await siteCache.match(req));
+        if (siteMatch) return siteMatch;
+
         return new Response("Offline / Network unavailable", {
           status: 503,
           statusText: "Service Unavailable",

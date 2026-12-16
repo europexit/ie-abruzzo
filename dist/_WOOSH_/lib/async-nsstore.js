@@ -10,9 +10,10 @@
 import { testStorage, createStorageAccessors } from "./utils.js";
 
 /**
- * In-memory fallback map if Web Storage is disabled, restricted, or throws.
+ * In-memory fallback map reserved strictly for Node test environments without Web Storage.
  */
-const memoryStorageFallback = new Map();
+const isTestEnv = typeof process !== "undefined" && Boolean(process.versions?.node);
+const memoryStorageFallback = isTestEnv ? new Map() : null;
 
 /**
  * Creates a namespaced storage interface with Web Locks, timeouts, and automatic retries.

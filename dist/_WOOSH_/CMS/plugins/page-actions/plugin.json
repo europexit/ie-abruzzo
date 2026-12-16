@@ -1,0 +1,13 @@
+{
+  "id": "cms-page-actions",
+  "name": "Page Actions",
+  "tier": "cms",
+  "tagName": "woosh-page-actions",
+  "entry": "CMS/plugins/page-actions/PageActionsPlugin.js",
+  "readme": "CMS/plugins/page-actions/README.md",
+  "test": "CMS/plugins/page-actions/PageActionsPlugin.test.js",
+  "description": "Handles creating, cloning, importing, exporting, deleting, and versioning pages.",
+  "dependencies": ["cms-woosh-engine"],
+  "events": ["woosh:open-page-creator", "woosh:trigger-import", "woosh:trigger-download", "woosh:trigger-delete"],
+  "toggleable": true
+}

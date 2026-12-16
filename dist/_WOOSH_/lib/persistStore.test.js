@@ -23,6 +23,15 @@ import {
   sanitizeArbitraryStoragePath,
   isLikelyBinaryPath,
   isLikelyBinaryData,
+  SW_CACHE_CHECK_INTERVAL_MS,
+  DEFAULT_SW_PATH_PREFIXES,
+  loadSwCachePrefs,
+  saveSwCachePrefs,
+  normalizePathPrefixes,
+  normalizePrecacheUrls,
+  settlePublishedFiles,
+  discardStagedFile,
+  discardAllStagedFiles,
   saveRawLocalPayload,
   readRawLocalPayload,
   listLocalPayloadEntries,
@@ -51,6 +60,13 @@ test("normalizePrecachePath & normalizeSiteRelativePath normalize cleanly", () =
 
 test("persistPrefs defaults and save/load round-trip", () => {
   const storage = createMockStorage();
+  assert.deepEqual(DEFAULT_PERSIST_PREFS, {
+    useOpfs: true,
+    useSwCache: false,
+    useDownload: false,
+    useFsApi: false,
+    swPrecachePath: "/_WOOSH_/cached",
+  });
   assert.deepEqual(loadPersistPrefs(storage), DEFAULT_PERSIST_PREFS);
 
   const saved = savePersistPrefs(
@@ -108,26 +124,75 @@ test("pendingChanges tracks page + dependent artifacts, deduplicates, and partia
   assert.equal(getPendingChanges(storage).length, 0);
 });
 
-test("generateRootServiceWorkerScript builds valid root-scoped SW without Express or header assumptions", () => {
+test("generateRootServiceWorkerScript builds valid prefix-cached root SW without Express or header assumptions", () => {
   const defaultScript = generateRootServiceWorkerScript();
   assert.match(defaultScript, /@file woosh-sw\.js/);
-  assert.match(defaultScript, /swPrecachePath": "\/_WOOSH_\/cached"/);
+  assert.match(defaultScript, /"checkIntervalMs": 300000/);
+  assert.match(defaultScript, /"\/_WOOSH_\/fonts\/"/);
+  assert.match(defaultScript, /"\/_WOOSH_\/site\/assets\/"/);
+  assert.match(defaultScript, /"sitemapUrl": "\/sitemap\.html"/);
   assert.doesNotMatch(defaultScript, /Express/);
   assert.doesNotMatch(defaultScript, /Service-Worker-Allowed/);
 
   const customScript = generateRootServiceWorkerScript({
-    useOpfs: true,
-    useSwCache: false,
-    swPrecachePath: "assets/fast/",
+    editModeActive: true,
+    pathPrefixes: ["assets/", "/media/hero/"],
+    precacheUrls: ["/", "/about.html"],
+    checkIntervalMs: 300000,
   });
-  assert.match(customScript, /"useOpfs": true/);
-  assert.match(customScript, /"useSwCache": false/);
-  assert.match(customScript, /"swPrecachePath": "\/assets\/fast"/);
+  assert.match(customScript, /"editModeActive": true/);
+  assert.match(customScript, /"\/assets\/"/);
+  assert.match(customScript, /"\/media\/hero\/"/);
+  assert.match(customScript, /"\/about\.html"/);
   assert.deepEqual(DEFAULT_SW_OPTIONS, {
-    useOpfs: false,
-    useSwCache: false,
-    swPrecachePath: "/_WOOSH_/cached",
+    editModeActive: false,
+    pathPrefixes: ["/_WOOSH_/fonts/", "/_WOOSH_/site/assets/"],
+    precacheUrls: [],
+    checkIntervalMs: 300000,
   });
+});
+
+test("loadSwCachePrefs, saveSwCachePrefs, and staged settlement clean up published/discarded entries", async () => {
+  const storage = createMockStorage();
+  const initial = loadSwCachePrefs(storage);
+  assert.deepEqual(initial.pathPrefixes, [...DEFAULT_SW_PATH_PREFIXES]);
+  assert.deepEqual(initial.precacheUrls, []);
+  assert.equal(initial.checkIntervalMs, SW_CACHE_CHECK_INTERVAL_MS);
+
+  const saved = saveSwCachePrefs(
+    {
+      pathPrefixes: "blog/\n/assets/2026/\n../bad",
+      precacheUrls: ["/", "/about.html", "https://evil.example/x"],
+    },
+    storage
+  );
+  assert.deepEqual(saved.pathPrefixes, ["/blog/", "/assets/2026/"]);
+  assert.deepEqual(saved.precacheUrls, ["/", "/about.html"]);
+  assert.deepEqual(loadSwCachePrefs(storage), saved);
+  assert.deepEqual(normalizePathPrefixes(["/a/", "https://skip.test/x", "b/"]), ["/a/", "/b/"]);
+  assert.deepEqual(normalizePrecacheUrls("/index.html\n/feed.xml"), ["/index.html", "/feed.xml"]);
+
+  // Verify discard and publish settlement clean pending ledger
+  const prevLocal = globalThis.localStorage;
+  globalThis.localStorage = storage;
+  try {
+    recordPendingChange({ path: "/about.html", content: "<h1>1</h1>", targets: ["opfs"] }, storage);
+    recordPendingChange({ path: "/contact.html", content: "<h1>2</h1>", targets: ["opfs"] }, storage);
+    await discardStagedFile("/about.html");
+    assert.deepEqual(
+      getPendingChanges(storage).map((c) => c.path),
+      ["contact.html"]
+    );
+
+    await settlePublishedFiles(["contact.html"]);
+    assert.equal(getPendingChanges(storage).length, 0);
+
+    recordPendingChange({ path: "/extra.html", content: "<h1>3</h1>", targets: ["opfs"] }, storage);
+    await discardAllStagedFiles();
+    assert.equal(getPendingChanges(storage).length, 0);
+  } finally {
+    globalThis.localStorage = prevLocal;
+  }
 });
 
 test("probeRootServiceWorkerScript handles missing and existing /woosh-sw.js cleanly", async () => {

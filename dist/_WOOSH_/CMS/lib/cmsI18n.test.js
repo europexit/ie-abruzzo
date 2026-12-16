@@ -1,7 +1,7 @@
 /**
  * @file cmsI18n.test.js
  * @description Node unit tests for the standard `I18nEngine` / `intlCache` / `isRtlLocale`
- * (`plugins/site/I18nProvider.js`) and the isolated CMS UI localization module (`cmsI18n.js`).
+ * (`plugins/vanilla/i18n-provider/I18nProvider.js`) and the isolated CMS UI localization module (`cmsI18n.js`).
  */
 
 import test from "node:test";
@@ -10,7 +10,7 @@ import {
   I18nEngine,
   intlCache,
   isRtlLocale,
-} from "../../plugins/site/I18nProvider.js";
+} from "../../plugins/vanilla/i18n-provider/I18nProvider.js";
 import {
   CMS_LOCALE_STORAGE_KEY,
   CMS_LOCALE_DICTIONARIES,
@@ -106,6 +106,9 @@ test("normalizeCmsLanguagePref and resolveCmsLocale handle auto-detect and overr
 });
 
 test("getCmsLanguagePref, setCmsLanguagePref, and syncCmsLocaleFromStorage persist preference and update cmt", () => {
+  // Ensure deterministic starting locale regardless of host navigator.language (e.g. it-IT).
+  setCmsLanguagePref("en", { storage: createMemoryStorage() });
+
   const storage = createMemoryStorage();
   const observed = [];
   const unsub = onCmsLocaleChange((loc) => observed.push(loc));

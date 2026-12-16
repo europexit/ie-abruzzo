@@ -5,15 +5,15 @@
  * active persistence-target detection for WOOSH CMS asset uploads.
  *
  * Persistence rules:
- * - Active upload targets: File System Access API (connected Master Directory),
- *   Git Worker API (enabled + endpoint), and Cloudflare Worker API (endpoint + keypair).
- * - OPFS is explicitly disabled/excluded for asset uploads.
+ * - OPFS Local Staging is enabled by default for instant serverless preview before publishing.
+ * - File System Access API (connected Master Directory), Git Worker API, and
+ *   Cloudflare Worker API remain optional immediate-publish targets.
  *
  * @license AGPL-3.0-only
  */
 
 import { getStoredDirHandle } from "../../lib/dirStore.js";
-import { loadPersistPrefs } from "../../lib/persistStore.js";
+import { loadPersistPrefs, probeOpfsSupport } from "../../lib/persistStore.js";
 import { getStoredKeypairInfo, loadCfWorkerPrefs } from "./cfWorkerAuth.js";
 import { loadGitWorkerPrefs } from "./gitWorkerClient.js";
 
@@ -387,9 +387,8 @@ export function evaluateAssetWarnings({ filename, size = 0, mimeType = "" } = {}
 
 /**
  * Pure computation of active persistence targets eligible for asset uploads.
- * Only File System Access API (preference enabled + stored directory handle),
- * Git Worker API (enabled + endpoint), and Cloudflare Worker API (endpoint + keypair)
- * qualify. OPFS is explicitly disabled/excluded, and Download/SW-Cache alone do not count.
+ * OPFS Local Staging is active by default for instant preview, while File System Access API,
+ * Git Worker API, and Cloudflare Worker API are available for direct/explicit publishing.
  *
  * @param {Object} inputs
  * @param {Object} [inputs.persistPrefs]
@@ -397,14 +396,15 @@ export function evaluateAssetWarnings({ filename, size = 0, mimeType = "" } = {}
  * @param {Object} [inputs.gitPrefs]
  * @param {Object} [inputs.cfPrefs]
  * @param {Object|null} [inputs.cfKeypairInfo]
+ * @param {boolean} [inputs.opfsSupported=true]
  * @returns {{
  *   hasAnyActive: boolean,
- *   activeIds: Array<"fsapi"|"git"|"cf">,
+ *   activeIds: Array<"opfs"|"fsapi"|"git"|"cf">,
  *   targets: {
+ *     opfs: { id: "opfs", label: string, enabled: boolean, available: boolean, detail: string },
  *     fsapi: { id: "fsapi", label: string, available: boolean, hasHandle: boolean, enabled: boolean, detail: string },
  *     git: { id: "git", label: string, available: boolean, endpoint: string, branch: string, detail: string },
- *     cf: { id: "cf", label: string, available: boolean, endpoint: string, unlocked: boolean, detail: string },
- *     opfs: { id: "opfs", label: string, available: false, disabled: true, detail: string }
+ *     cf: { id: "cf", label: string, available: boolean, endpoint: string, unlocked: boolean, detail: string }
  *   }
  * }}
  */
@@ -414,8 +414,12 @@ export function computeAssetPersistenceState({
   gitPrefs = {},
   cfPrefs = {},
   cfKeypairInfo = null,
+  opfsSupported = true,
 } = {}) {
-  const fsEnabled = persistPrefs?.useFsApi !== undefined ? Boolean(persistPrefs.useFsApi) : true;
+  const opfsEnabled = persistPrefs?.useOpfs !== undefined ? Boolean(persistPrefs.useOpfs) : true;
+  const opfsAvailable = opfsEnabled && Boolean(opfsSupported);
+
+  const fsEnabled = persistPrefs?.useFsApi !== undefined ? Boolean(persistPrefs.useFsApi) : false;
   const hasHandle = Boolean(dirHandle);
   const fsAvailable = fsEnabled && hasHandle;
 
@@ -431,6 +435,7 @@ export function computeAssetPersistenceState({
   const cfAvailable = cfEnabled && cfEndpoint.length > 0 && cfHasKeypair;
 
   const activeIds = [];
+  if (opfsAvailable) activeIds.push("opfs");
   if (fsAvailable) activeIds.push("fsapi");
   if (gitAvailable) activeIds.push("git");
   if (cfAvailable) activeIds.push("cf");
@@ -439,14 +444,25 @@ export function computeAssetPersistenceState({
     hasAnyActive: activeIds.length > 0,
     activeIds,
     targets: {
+      opfs: {
+        id: "opfs",
+        label: "OPFS Local Staging",
+        enabled: opfsEnabled,
+        available: opfsAvailable,
+        detail: !opfsEnabled
+          ? "Local staging disabled"
+          : opfsSupported
+          ? "Stage in OPFS for instant preview before publishing"
+          : "OPFS local browser staging unavailable",
+      },
       fsapi: {
         id: "fsapi",
-        label: "File System API",
+        label: "Local Folder (FS API)",
+        enabled: fsEnabled,
         available: fsAvailable,
         hasHandle,
-        enabled: fsEnabled,
         detail: fsAvailable
-          ? `Connected folder (${dirHandle?.name || "Master Directory"})`
+          ? `Also write directly to ${dirHandle?.name || "Master Directory"}`
           : !fsEnabled
           ? "Disabled in Site Configuration"
           : "No Master Directory connected",
@@ -479,35 +495,26 @@ export function computeAssetPersistenceState({
           ? "Missing CF Worker endpoint"
           : "No publisher keypair configured",
       },
-      opfs: {
-        id: "opfs",
-        label: "OPFS",
-        enabled: false,
-        available: false,
-        disabled: true,
-        detail: "Disabled for asset uploads",
-      },
     },
   };
 }
 
 /**
- * Returns only the enabled upload persistence targets for CMS UI rendering,
- * omitting disabled backends and excluded OPFS storage.
+ * Returns enabled upload persistence targets for CMS UI rendering (OPFS staging first).
  *
  * @param {ReturnType<typeof computeAssetPersistenceState>} persistenceState
  * @returns {Array<{ id: string, label: string, enabled: boolean, available: boolean, detail: string }>}
  */
 export function getEnabledAssetTargets(persistenceState) {
   const targets = persistenceState?.targets || {};
-  return ["fsapi", "git", "cf"]
+  return ["opfs", "fsapi", "git", "cf"]
     .map((id) => targets[id])
     .filter((t) => Boolean(t && t.enabled && !t.disabled));
 }
 
 /**
  * Reads live browser/CMS configuration & IndexedDB directory handle to evaluate
- * which asset upload persistence targets are active right now.
+ * which asset upload targets are active right now.
  *
  * @returns {Promise<ReturnType<typeof computeAssetPersistenceState>>}
  */
@@ -516,6 +523,14 @@ export async function detectActiveAssetTargets() {
   const gitPrefs = loadGitWorkerPrefs();
   const cfPrefs = loadCfWorkerPrefs();
   const cfKeypairInfo = getStoredKeypairInfo();
+
+  let opfsSupported = true;
+  try {
+    const probe = await probeOpfsSupport();
+    opfsSupported = Boolean(probe.supported);
+  } catch {
+    opfsSupported = false;
+  }
 
   let dirHandle = null;
   if (persistPrefs.useFsApi && typeof indexedDB !== "undefined") {
@@ -532,5 +547,6 @@ export async function detectActiveAssetTargets() {
     gitPrefs,
     cfPrefs,
     cfKeypairInfo,
+    opfsSupported,
   });
 }

@@ -1,0 +1,13 @@
+{
+  "id": "vanilla-slide-show",
+  "name": "Slide Show",
+  "tier": "vanilla",
+  "tagName": "slide-show",
+  "entry": "plugins/vanilla/slide-show/SlideShow.js",
+  "readme": "plugins/vanilla/slide-show/README.md",
+  "test": "plugins/vanilla/slide-show/SlideShow.test.js",
+  "description": "Zero-dependency responsive media carousel with keyboard, touch, and timer controls.",
+  "dependencies": [],
+  "events": [],
+  "toggleable": true
+}

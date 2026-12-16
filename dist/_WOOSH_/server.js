@@ -577,6 +577,117 @@ export async function createWooshRequestHandler(options = {}) {
     }
   }
 
+  const AI_PROXY_ALLOWED_HEADERS = new Set([
+    "content-type",
+    "x-api-key",
+    "x-goog-api-key",
+    "anthropic-version",
+    "authorization",
+    "accept",
+  ]);
+
+  /**
+   * Same-origin local AI proxy forwarding user-configured Gemini / generic Anthropic API
+   * calls when `_WOOSH_/CMS/` is present, avoiding browser CORS limits on third-party endpoints.
+   * @param {import("node:http").IncomingMessage} req
+   * @param {import("node:http").ServerResponse} res
+   */
+  async function handleAiProxy(req, res) {
+    const originCheck = checkSameOrigin(req);
+    if (!originCheck.ok) {
+      sendJson(res, 403, { error: { message: originCheck.error } });
+      return;
+    }
+
+    let payload;
+    try {
+      payload = await readJsonBody(req, 1024 * 1024);
+    } catch (err) {
+      sendJson(res, err?.statusCode || 400, { error: { message: err?.message || "Invalid JSON payload." } });
+      return;
+    }
+
+    const rawUrl = typeof payload?.url === "string" ? payload.url.trim() : "";
+    let targetUrl;
+    try {
+      targetUrl = new URL(rawUrl);
+    } catch {
+      sendJson(res, 400, { error: { message: "Invalid target API URL." } });
+      return;
+    }
+    if (targetUrl.protocol !== "https:" && targetUrl.protocol !== "http:") {
+      sendJson(res, 400, { error: { message: "Target URL must use http or https." } });
+      return;
+    }
+
+    const requestedMethod = String(payload?.method || "POST").trim().toUpperCase();
+    if (requestedMethod !== "POST" && requestedMethod !== "GET") {
+      sendJson(res, 400, { error: { message: "Unsupported proxy method. Use GET or POST." } });
+      return;
+    }
+
+    const forwardHeaders = {
+      "User-Agent": "aistudio-build",
+    };
+    if (requestedMethod === "POST") {
+      forwardHeaders["Content-Type"] = "application/json";
+    } else {
+      forwardHeaders.Accept = "application/json";
+    }
+    if (payload?.headers && typeof payload.headers === "object" && !Array.isArray(payload.headers)) {
+      for (const [k, v] of Object.entries(payload.headers)) {
+        const lower = String(k).toLowerCase();
+        if (AI_PROXY_ALLOWED_HEADERS.has(lower) && typeof v === "string" && v.trim()) {
+          forwardHeaders[lower] = v;
+        }
+      }
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 90000);
+    req.once("close", () => {
+      if (!req.complete) controller.abort();
+    });
+
+    try {
+      const fetchOpts = {
+        method: requestedMethod,
+        headers: forwardHeaders,
+        signal: controller.signal,
+      };
+      if (requestedMethod === "POST") {
+        fetchOpts.body = JSON.stringify(payload?.body ?? {});
+      }
+      const upstreamRes = await fetch(targetUrl.href, fetchOpts);
+
+      const responseText = await upstreamRes.text();
+      res.writeHead(upstreamRes.status, {
+        "Content-Type": upstreamRes.headers.get("content-type") || "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+        "X-Woosh-Ai-Proxy": "1",
+      });
+      res.end(responseText);
+    } catch (err) {
+      const status = err?.name === "AbortError" ? 504 : 502;
+      res.writeHead(status, {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+        "X-Woosh-Ai-Proxy": "1",
+      });
+      res.end(
+        JSON.stringify({
+          error: {
+            message: `Upstream AI request failed: ${err?.message || "Network error"}`,
+          },
+        })
+      );
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   /**
    * Node `http.RequestListener` serving static assets, precache discovery, and optional CMS sandboxes.
    * @param {import("node:http").IncomingMessage} req
@@ -593,6 +704,12 @@ export async function createWooshRequestHandler(options = {}) {
         return;
       }
       const pathname = reqUrl.pathname;
+
+      // 0. Optional AI Provider Proxy (available only when `_WOOSH_/CMS` is present)
+      if (cms && pathname === "/_woosh_ai_proxy" && method === "POST") {
+        await handleAiProxy(req, res);
+        return;
+      }
 
       // 1. Optional CF Worker Dev Sandbox (available only when `_WOOSH_/CMS` is present)
       if (cms && (pathname === "/_woosh_cf_sandbox" || pathname.startsWith("/_woosh_cf_sandbox/"))) {
@@ -646,7 +763,18 @@ export async function createWooshRequestHandler(options = {}) {
         return;
       }
 
-      // 4. Static file serving (GET / HEAD only; no special Service-Worker-Allowed headers)
+      // 4. Static file serving (GET / HEAD / OPTIONS preflight for CORS & SRI; no Service-Worker-Allowed headers)
+      if (method === "OPTIONS") {
+        res.writeHead(204, {
+          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
+          "Access-Control-Allow-Headers": "Content-Type",
+          "Cross-Origin-Resource-Policy": "cross-origin",
+        });
+        res.end();
+        return;
+      }
+
       if (method !== "GET" && method !== "HEAD") {
         sendText(res, 405, "Method Not Allowed");
         return;
@@ -673,6 +801,8 @@ export async function createWooshRequestHandler(options = {}) {
         "Content-Type": contentType,
         "Content-Length": String(resolved.size),
         "X-Content-Type-Options": "nosniff",
+        "Access-Control-Allow-Origin": "*",
+        "Cross-Origin-Resource-Policy": "cross-origin",
       });
 
       if (method === "HEAD") {

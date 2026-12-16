@@ -1,0 +1,13 @@
+{
+  "id": "cms-ai-panel",
+  "name": "AI Authoring Panel",
+  "tier": "cms",
+  "tagName": "woosh-ai-panel",
+  "entry": "CMS/plugins/ai-panel/AiPanelPlugin.js",
+  "readme": "CMS/plugins/ai-panel/README.md",
+  "test": "CMS/plugins/ai-panel/AiPanelPlugin.test.js",
+  "description": "Optional BYO-key AI copywriting and markup helper panel inside the CMS.",
+  "dependencies": ["cms-woosh-engine"],
+  "events": ["woosh:open-ai-panel", "woosh:close-overlays"],
+  "toggleable": true
+}

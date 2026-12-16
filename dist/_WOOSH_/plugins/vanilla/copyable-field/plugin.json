@@ -1,0 +1,13 @@
+{
+  "id": "vanilla-copyable-field",
+  "name": "Copyable Field",
+  "tier": "vanilla",
+  "tagName": "copyable-field",
+  "entry": "plugins/vanilla/copyable-field/CopyableField.js",
+  "readme": "plugins/vanilla/copyable-field/README.md",
+  "test": "plugins/vanilla/copyable-field/CopyableField.test.js",
+  "description": "Standalone inline click-to-copy field with clipboard fallback and visual feedback.",
+  "dependencies": [],
+  "events": ["copyable-field:copied"],
+  "toggleable": true
+}

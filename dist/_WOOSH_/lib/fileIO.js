@@ -5,7 +5,7 @@
  * @license AGPL-3.0-only
  */
 
-import { getStoredDirHandle, verifyDirPermission } from "./dirStore.js";
+import { getStoredDirHandle, storeDirHandle, verifyDirPermission } from "./dirStore.js";
 import {
   loadPersistPrefs,
   probeOpfsSupport,
@@ -14,13 +14,17 @@ import {
   writeToSwCache,
   deleteFromSwCache,
   saveLocalPayload,
+  saveRawLocalPayload,
   deleteLocalPayloads,
   removePendingChanges,
   syncServiceWorkerWithPrefs,
+  syncSwTombstonesCache,
+  captureStagingBaseline,
+  stageDeletionInOpfs,
+  readPendingFileBinary,
   recordPendingChange,
   guessContentTypeForPath,
   inferChangeKind,
-  setLastOpfsFallbackAlert,
   normalizeSiteRelativePath,
 } from "./persistStore.js";
 
@@ -77,6 +81,14 @@ export function normalizeFilePath(path) {
   return normalizeSiteRelativePath(path);
 }
 
+function normalizeRawOrSitePath(path, rawPath = false) {
+  if (!rawPath) return normalizeFilePath(path);
+  let clean = String(path || "").split("?")[0].split("#")[0].trim().replace(/^\/+/, "");
+  if (!clean) return "index.html";
+  if (clean.endsWith("/")) return `${clean}index.html`;
+  return clean;
+}
+
 /**
  * Retrieves a FileHandle inside a directory handle hierarchy for a given normalized path.
  * @param {FileSystemDirectoryHandle} rootDirHandle
@@ -122,6 +134,31 @@ export async function writeFileToDir(rootDirHandle, path, content) {
 }
 
 /**
+ * Writes any raw text or binary payload (`Uint8Array`, `Blob`, `File`, `string`) directly to the exact
+ * relative path inside `rootDirHandle` without rewriting extensionless filenames to `/index.html`.
+ * @param {FileSystemDirectoryHandle} rootDirHandle
+ * @param {string} siteRelPath
+ * @param {Blob|File|Uint8Array|ArrayBuffer|string} content
+ * @returns {Promise<FileSystemFileHandle>}
+ */
+export async function writeRawAssetToDir(rootDirHandle, siteRelPath, content) {
+  const cleanRel = normalizeRawOrSitePath(siteRelPath, true);
+  const parts = cleanRel.split("/").filter(Boolean);
+  if (parts.length === 0) {
+    throw new Error("Invalid file path for File System API write.");
+  }
+  let current = rootDirHandle;
+  for (let i = 0; i < parts.length - 1; i++) {
+    current = await current.getDirectoryHandle(parts[i], { create: true });
+  }
+  const fileHandle = await current.getFileHandle(parts[parts.length - 1], { create: true });
+  const writable = await fileHandle.createWritable();
+  await writable.write(content);
+  await writable.close();
+  return fileHandle;
+}
+
+/**
  * Checks whether a file exists in the directory handle.
  * @param {FileSystemDirectoryHandle} rootDirHandle
  * @param {string} path
@@ -131,7 +168,29 @@ export async function fileExistsInDir(rootDirHandle, path) {
   try {
     await getFileHandleFromPath(rootDirHandle, path);
     return true;
-  } catch (e) {
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Deletes a raw path directly inside `rootDirHandle` without converting extensionless paths.
+ * @param {FileSystemDirectoryHandle} rootDirHandle
+ * @param {string} siteRelPath
+ * @returns {Promise<boolean>}
+ */
+export async function deleteRawFileFromDir(rootDirHandle, siteRelPath) {
+  const cleanRel = normalizeRawOrSitePath(siteRelPath, true);
+  const parts = cleanRel.split("/").filter(Boolean);
+  if (parts.length === 0) return false;
+  try {
+    let current = rootDirHandle;
+    for (let i = 0; i < parts.length - 1; i++) {
+      current = await current.getDirectoryHandle(parts[i], { create: false });
+    }
+    await current.removeEntry(parts[parts.length - 1]);
+    return true;
+  } catch {
     return false;
   }
 }
@@ -143,19 +202,7 @@ export async function fileExistsInDir(rootDirHandle, path) {
  * @returns {Promise<boolean>} True if the file was deleted.
  */
 export async function deleteFileFromDir(rootDirHandle, path) {
-  const normalizedPath = normalizeFilePath(path);
-  const parts = normalizedPath.split("/").filter(Boolean);
-  if (parts.length === 0) return false;
-  try {
-    let currentHandle = rootDirHandle;
-    for (let i = 0; i < parts.length - 1; i++) {
-      currentHandle = await currentHandle.getDirectoryHandle(parts[i], { create: false });
-    }
-    await currentHandle.removeEntry(parts[parts.length - 1]);
-    return true;
-  } catch {
-    return false;
-  }
+  return deleteRawFileFromDir(rootDirHandle, normalizeFilePath(path));
 }
 
 let activeGitBatch = null;
@@ -173,7 +220,7 @@ export function beginGitPersistBatch() {
  */
 export function recordGitBatchFile(path, content) {
   if (!activeGitBatch || !path) return;
-  const cleanPath = normalizeFilePath(path);
+  const cleanPath = normalizeRawOrSitePath(path, true);
   activeGitBatch.set(cleanPath, { path: cleanPath, content });
 }
 
@@ -192,12 +239,13 @@ export function endGitPersistBatch() {
 }
 
 /**
- * Unified multi-target persistence helper honoring user Configuration preferences:
- * - OPFS via Service Worker (with automatic fallback to SW Cache Storage + alert)
- * - Service Worker Cache Storage
- * - File System Access API (connected Master Directory, or showSaveFilePicker fallback)
- * - Browser Download
- * Also stores a local payload copy and records the file in `woosh:pendingChanges`.
+ * Unified persistence helper:
+ * During normal editing (`directPublish === false`), changes are written strictly to the
+ * local OPFS staging layer (`woosh-site`) for instant, serverless preview via `/woosh-sw.js`
+ * interception, without mutating the live server or connected local folder until explicit Publish.
+ *
+ * Passing `directPublish: true` additionally writes directly to the connected FS API folder
+ * or triggers a browser file save when invoked by explicit publish/generator actions.
  *
  * @param {Object} params
  * @param {string} params.path
@@ -207,7 +255,9 @@ export function endGitPersistBatch() {
  * @param {string} [params.kind]
  * @param {boolean} [params.isDependent=false]
  * @param {boolean} [params.trackPending=true]
- * @returns {Promise<{savedDirectly: boolean, handle?: FileSystemFileHandle, path: string, targets: string[], opfsFallbackAlert?: string|null}>}
+ * @param {boolean} [params.directPublish=false]
+ * @param {boolean} [params.rawPath=false]
+ * @returns {Promise<{savedDirectly: boolean, handle?: FileSystemFileHandle, path: string, targets: string[]}>}
  */
 export async function persistFile({
   path,
@@ -217,98 +267,99 @@ export async function persistFile({
   kind = null,
   isDependent = false,
   trackPending = true,
+  directPublish = false,
+  rawPath = false,
 }) {
-  const cleanPath = normalizeFilePath(path);
+  const cleanPath = normalizeRawOrSitePath(path, rawPath);
   const resolvedName = suggestedName || cleanPath.split("/").pop() || "index.html";
   const resolvedKind = kind || inferChangeKind(cleanPath);
   const mimeType = guessContentTypeForPath(cleanPath).split(";")[0];
+  const byteSize = typeof content === "string" ? new TextEncoder().encode(content).byteLength : 0;
   const prefs = loadPersistPrefs();
 
   const targetsUsed = [];
   let savedDirectly = false;
   let handle;
-  let opfsFallbackAlert = null;
-  let wroteSwCache = false;
   let effectiveSwPrefs = null;
 
-  // 1. OPFS via Service Worker (auto-fallback to SW Cache if unsupported)
-  if (prefs.useOpfs) {
-    const probe = await probeOpfsSupport();
-    if (probe.supported) {
-      await writeToOpfs(cleanPath, content);
-      targetsUsed.push("opfs");
-      effectiveSwPrefs = { ...prefs, useOpfs: true };
-    } else {
-      opfsFallbackAlert =
-        `OPFS is unsupported in this browser (${probe.reason}). ` +
-        `Persisted "${cleanPath}" to Service Worker Cache only.`;
-      setLastOpfsFallbackAlert(opfsFallbackAlert);
-      await writeToSwCache(cleanPath, content);
-      wroteSwCache = true;
-      targetsUsed.push("sw-cache-fallback");
-      effectiveSwPrefs = { ...prefs, useOpfs: false, useSwCache: true };
-    }
+  // Capture original baseline before overwriting OPFS staged file (preserves original baseline on repeat edits)
+  if (trackPending) {
+    await captureStagingBaseline(cleanPath, {
+      isBinary: false,
+      contentType: mimeType,
+      size: byteSize,
+      rawPath,
+    }).catch(() => {});
   }
 
-  // 2. Service Worker Cache Storage
-  if (prefs.useSwCache && !wroteSwCache) {
+  // 1. Primary Local Staging Layer: OPFS `woosh-site`
+  const isNodeEnv = typeof process !== "undefined" && Boolean(process.versions?.node);
+  const probe = await probeOpfsSupport();
+  const hasSwCacheApi = typeof caches !== "undefined";
+  if (probe.supported) {
+    await writeToOpfs(cleanPath, content, { rawPath });
+    targetsUsed.push("opfs");
+    effectiveSwPrefs = { ...prefs, editModeActive: true, useOpfs: true };
+  } else if (isNodeEnv) {
+    // Non-browser unit-test runtime without OPFS
+  } else if (!prefs.useSwCache && !directPublish) {
+    throw new Error(probe.reason || "OPFS is unavailable in this browser.");
+  }
+
+  // Optional mirror to SW edits cache when explicitly requested
+  if (prefs.useSwCache && hasSwCacheApi) {
     await writeToSwCache(cleanPath, content);
-    wroteSwCache = true;
     targetsUsed.push("sw-cache");
-    if (!effectiveSwPrefs) effectiveSwPrefs = { ...prefs, useSwCache: true };
+    if (!effectiveSwPrefs) {
+      effectiveSwPrefs = { ...prefs, editModeActive: true };
+    }
   }
 
   if (effectiveSwPrefs) {
     try {
       await syncServiceWorkerWithPrefs(effectiveSwPrefs);
+      await syncSwTombstonesCache();
     } catch (swErr) {
-      console.warn("SW sync warning during persist:", swErr);
+      console.warn("SW sync warning during staging:", swErr);
     }
   }
 
-  // 3. File System Access API (connected Master Directory or single-file picker fallback)
-  let needsSinglePicker = false;
-  if (prefs.useFsApi) {
-    const rootDirHandle = await getStoredDirHandle();
-    if (rootDirHandle && (await verifyDirPermission(rootDirHandle, true))) {
-      handle = await writeFileToDir(rootDirHandle, cleanPath, content);
-      savedDirectly = true;
-      targetsUsed.push("fsapi");
-    } else if (!prefs.useOpfs && !prefs.useSwCache && !prefs.useDownload) {
-      // Only prompt interactive picker when FS API is the sole selected persistence target
-      needsSinglePicker = true;
-    }
-  }
-
-  // 4. Download Edits
-  if (prefs.useDownload) {
-    downloadAsBlob(content, resolvedName, mimeType);
-    targetsUsed.push("download");
-  }
-
-  // Fallback if no target has succeeded yet (e.g. FS API unconnected without OPFS/Cache/Download, or all unchecked)
-  if (targetsUsed.length === 0) {
-    if ((needsSinglePicker || (!isDependent && prefs.useFsApi)) && "showSaveFilePicker" in window) {
-      try {
-        handle = await window.showSaveFilePicker({ suggestedName: resolvedName, types });
-        const writable = await handle.createWritable();
-        await writable.write(content);
-        await writable.close();
-        targetsUsed.push("fsapi-picker");
-      } catch (pickerErr) {
-        if (pickerErr?.name === "AbortError") {
-          throw pickerErr;
+  // 2. Explicit Direct Publish (FS API / Download) only when explicitly requested
+  if (directPublish) {
+    if (prefs.useFsApi) {
+      const rootDirHandle = await getStoredDirHandle();
+      if (rootDirHandle && (await verifyDirPermission(rootDirHandle, true))) {
+        handle = await writeRawAssetToDir(rootDirHandle, cleanPath, content);
+        savedDirectly = true;
+        targetsUsed.push("fsapi");
+      } else if (!isDependent && "showSaveFilePicker" in window) {
+        try {
+          handle = await window.showSaveFilePicker({ suggestedName: resolvedName, types });
+          const writable = await handle.createWritable();
+          await writable.write(content);
+          await writable.close();
+          savedDirectly = true;
+          targetsUsed.push("fsapi-picker");
+        } catch (pickerErr) {
+          if (pickerErr?.name === "AbortError") throw pickerErr;
         }
-        downloadAsBlob(content, resolvedName, mimeType);
-        targetsUsed.push("download");
       }
-    } else {
+    }
+    if (
+      (prefs.useDownload || (!savedDirectly && !targetsUsed.includes("fsapi-picker"))) &&
+      typeof Blob !== "undefined" &&
+      typeof URL?.createObjectURL === "function"
+    ) {
       downloadAsBlob(content, resolvedName, mimeType);
       targetsUsed.push("download");
     }
   }
 
-  await saveLocalPayload(cleanPath, content);
+  if (rawPath) {
+    await saveRawLocalPayload(cleanPath, content);
+  } else {
+    await saveLocalPayload(cleanPath, content);
+  }
   recordGitBatchFile(cleanPath, content);
   if (trackPending) {
     recordPendingChange({
@@ -316,6 +367,7 @@ export async function persistFile({
       kind: resolvedKind,
       content,
       targets: targetsUsed,
+      rawPath,
     });
   }
 
@@ -324,20 +376,19 @@ export async function persistFile({
     handle,
     path: cleanPath,
     targets: targetsUsed,
-    opfsFallbackAlert,
   };
 }
 
 /**
- * Persists content to a target path using enabled persistence options (OPFS, SW Cache,
- * Download, and/or connected File System API directory) and records it for batch CF publish.
+ * Stages a modified or newly created page/file locally in OPFS for instant preview.
+ * Live servers and Local Folder stay untouched until explicit Publish.
  *
  * @param {string} path - Target site-relative path (e.g. "/notizie/my-article.html")
- * @param {string} content - HTML or text content to save.
- * @param {string} suggestedName - Fallback suggested filename for file picker/download.
+ * @param {string} content - HTML or text content to stage.
+ * @param {string} suggestedName - Fallback suggested filename.
  * @param {Object[]} types - File types descriptor for picker.
- * @param {Object} [meta={}] - Optional metadata ({ kind, isDependent, trackPending }).
- * @returns {Promise<{savedDirectly: boolean, handle?: FileSystemFileHandle, path: string, targets: string[], opfsFallbackAlert?: string|null}>}
+ * @param {Object} [meta={}] - Optional metadata ({ kind, isDependent, trackPending, directPublish, rawPath }).
+ * @returns {Promise<{savedDirectly: boolean, handle?: FileSystemFileHandle, path: string, targets: string[]}>}
  */
 export async function saveFileSmart(path, content, suggestedName, types, meta = {}) {
   return persistFile({
@@ -348,16 +399,83 @@ export async function saveFileSmart(path, content, suggestedName, types, meta = 
     kind: meta?.kind || null,
     isDependent: Boolean(meta?.isDependent),
     trackPending: meta?.trackPending !== false,
+    directPublish: Boolean(meta?.directPublish),
+    rawPath: Boolean(meta?.rawPath),
   });
 }
 
 /**
- * Deletes a file across all active local persistence layers (connected FS API directory,
- * OPFS, Service Worker Cache, IndexedDB payload cache, active Git batch, and pending changes).
+ * Explicitly publishes staged OPFS items (writes files + binary uploads, executes deletions)
+ * into a connected File System Access API Master Directory. Prompts the folder picker once if
+ * no writable folder handle is stored yet.
+ *
+ * @param {Array<{ path: string, status?: string, kind?: string }>} items
+ * @param {Object} [options={}]
+ * @param {FileSystemDirectoryHandle|null} [options.dirHandle=null]
+ * @param {(info: { index: number, total: number, path: string }) => void} [options.onProgress]
+ * @returns {Promise<{ okCount: number, failCount: number, dirName: string, results: Array<{ path: string, ok: boolean, action: string, error?: string }> }>}
+ */
+export async function publishStagedToFsDir(items = [], { dirHandle = null, onProgress = null } = {}) {
+  let rootHandle = dirHandle || (await getStoredDirHandle());
+  if (!rootHandle) {
+    if (typeof window === "undefined" || !("showDirectoryPicker" in window)) {
+      throw new Error("No Master Directory is connected and Directory Picker is unavailable in this browser.");
+    }
+    rootHandle = await window.showDirectoryPicker({ mode: "readwrite" });
+    await storeDirHandle(rootHandle);
+  }
+  const permitted = await verifyDirPermission(rootHandle, true);
+  if (!permitted) {
+    throw new Error("Write permission was denied for the connected Local Folder.");
+  }
+
+  const results = [];
+  let okCount = 0;
+  let failCount = 0;
+
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
+    const relPath = normalizeRawOrSitePath(item?.path || "", true);
+    onProgress?.({ index: i + 1, total: items.length, path: relPath });
+
+    const isDeletion = item?.status === "deleted" || item?.kind === "deleted";
+    try {
+      if (isDeletion) {
+        await deleteRawFileFromDir(rootHandle, relPath);
+        results.push({ path: relPath, ok: true, action: "deleted" });
+      } else {
+        const payload = await readPendingFileBinary(relPath);
+        await writeRawAssetToDir(rootHandle, relPath, payload.content);
+        results.push({ path: relPath, ok: true, action: "written" });
+      }
+      okCount++;
+    } catch (err) {
+      failCount++;
+      results.push({
+        path: relPath,
+        ok: false,
+        action: isDeletion ? "delete" : "write",
+        error: err?.message || "Local folder write failed.",
+      });
+    }
+  }
+
+  return {
+    okCount,
+    failCount,
+    dirName: rootHandle.name || "Master Directory",
+    results,
+  };
+}
+
+/**
+ * Stages a deletion in OPFS tombstones (or deletes immediately across FS API when `directPublish: true`).
+ * When `removePending === true` and `directPublish === false`, removes any pending index file or stages a tombstone.
  *
  * @param {string} path - Target site-relative path (e.g. "/about.html_pm.json")
  * @param {Object} [options={}]
- * @param {boolean} [options.removePending=true] - Remove path from `woosh:pendingChanges`.
+ * @param {boolean} [options.removePending=false] - Force removal of staged file without recording deletion tombstone.
+ * @param {boolean} [options.directPublish=false] - Immediately delete from connected FS API directory as well.
  * @returns {Promise<{deleted: boolean, deletedFromFs: boolean, path: string, targets: string[]}>}
  */
 export async function deleteFileSmart(path, options = {}) {
@@ -365,38 +483,54 @@ export async function deleteFileSmart(path, options = {}) {
   const targetsUsed = [];
   let deletedFromFs = false;
 
-  if (await deleteFromOpfs(cleanPath)) {
-    targetsUsed.push("opfs");
-  }
-
-  if (await deleteFromSwCache(cleanPath)) {
-    targetsUsed.push("sw-cache");
-  }
-
-  try {
-    const rootDirHandle = await getStoredDirHandle();
-    if (rootDirHandle && (await verifyDirPermission(rootDirHandle, true))) {
-      if (await deleteFileFromDir(rootDirHandle, cleanPath)) {
-        deletedFromFs = true;
-        targetsUsed.push("fsapi");
+  if (options.directPublish) {
+    if (await deleteFromOpfs(cleanPath)) targetsUsed.push("opfs");
+    if (await deleteFromSwCache(cleanPath)) targetsUsed.push("sw-cache");
+    try {
+      const rootDirHandle = await getStoredDirHandle();
+      if (rootDirHandle && (await verifyDirPermission(rootDirHandle, true))) {
+        if (await deleteFileFromDir(rootDirHandle, cleanPath)) {
+          deletedFromFs = true;
+          targetsUsed.push("fsapi");
+        }
       }
+    } catch {}
+    if (activeGitBatch) activeGitBatch.delete(cleanPath);
+    await deleteLocalPayloads([cleanPath]);
+    if (options.removePending !== false) {
+      await removePendingChanges([cleanPath]);
     }
-  } catch {}
+    return {
+      deleted: targetsUsed.length > 0,
+      deletedFromFs,
+      path: cleanPath,
+      targets: targetsUsed,
+    };
+  }
 
+  // Default authoring behavior: stage deletion tombstone locally in OPFS without touching FS API
+  if (options.removePending === true) {
+    if (await deleteFromOpfs(cleanPath)) targetsUsed.push("opfs");
+    if (await deleteFromSwCache(cleanPath)) targetsUsed.push("sw-cache");
+    await deleteLocalPayloads([cleanPath]);
+    await removePendingChanges([cleanPath]);
+    return {
+      deleted: targetsUsed.length > 0,
+      deletedFromFs: false,
+      path: cleanPath,
+      targets: targetsUsed,
+    };
+  }
+
+  await stageDeletionInOpfs(cleanPath);
   if (activeGitBatch) {
     activeGitBatch.delete(cleanPath);
   }
-
-  await deleteLocalPayloads([cleanPath]);
-  if (options.removePending !== false) {
-    await removePendingChanges([cleanPath]);
-  }
-
   return {
-    deleted: targetsUsed.length > 0,
-    deletedFromFs,
+    deleted: true,
+    deletedFromFs: false,
     path: cleanPath,
-    targets: targetsUsed,
+    targets: ["opfs-tombstone"],
   };
 }
 

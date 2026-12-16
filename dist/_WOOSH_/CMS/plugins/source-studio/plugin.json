@@ -1,0 +1,13 @@
+{
+  "id": "cms-source-studio",
+  "name": "Source Studio",
+  "tier": "cms",
+  "tagName": "woosh-source-studio",
+  "entry": "CMS/plugins/source-studio/SourceStudio.js",
+  "readme": "CMS/plugins/source-studio/README.md",
+  "test": "CMS/plugins/source-studio/SourceStudio.test.js",
+  "description": "Full HTML, body markup, stylesheet, and include fragment live code editor.",
+  "dependencies": ["cms-woosh-engine"],
+  "events": ["woosh:open-source-studio", "woosh:body-source-updated", "woosh:css-updated"],
+  "toggleable": true
+}

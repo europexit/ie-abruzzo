@@ -1,0 +1,13 @@
+{
+  "id": "vanilla-double-tap",
+  "name": "Double Tap",
+  "tier": "vanilla",
+  "tagName": "double-clickable",
+  "entry": "plugins/vanilla/double-tap/DoubleTap.js",
+  "readme": "plugins/vanilla/double-tap/README.md",
+  "test": "plugins/vanilla/double-tap/DoubleTap.test.js",
+  "description": "Touch and pointer double-tap gesture detector emitting custom doubletap events.",
+  "dependencies": [],
+  "events": ["doubletap"],
+  "toggleable": true
+}

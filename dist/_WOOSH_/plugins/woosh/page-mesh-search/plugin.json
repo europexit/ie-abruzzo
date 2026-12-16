@@ -1,0 +1,13 @@
+{
+  "id": "woosh-page-mesh-search",
+  "name": "PageMesh Search",
+  "tier": "woosh",
+  "tagName": "page-mesh-search",
+  "entry": "plugins/woosh/page-mesh-search/PageMeshSearch.js",
+  "readme": "plugins/woosh/page-mesh-search/README.md",
+  "test": "plugins/woosh/page-mesh-search/PageMeshSearch.test.js",
+  "description": "Client-side decentralized full-text search across sharded `_pm.json` page indexes.",
+  "dependencies": [],
+  "events": ["woosh:sitemap-generated", "woosh:orig-change", "woosh:before-save"],
+  "toggleable": true
+}

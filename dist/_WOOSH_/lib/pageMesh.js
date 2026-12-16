@@ -2,8 +2,8 @@
  * @file pageMesh.js
  * @description Modular zero-dependency offline-first search engine for WOOSH CMS.
  * Provides pure ES module functions for tokenization, 6-language stemming,
- * DOM page index extraction, IndexedDB inverted-index persistence (with in-memory
- * fallback), sitemap-driven incremental syncing, query ranking with AbortSignal
+ * DOM page index extraction, IndexedDB inverted-index persistence (with test-only
+ * in-memory fallback), sitemap-driven incremental syncing, query ranking with AbortSignal
  * cancellation and pre-normalized page caching, canonical URL resolution, and
  * file saving integrated with Woosh's fileIO and sitemap-generator infrastructure.
  *
@@ -35,15 +35,6 @@ export const PM_INDEX_SUFFIX_KEY = "pagemesh-suffix";
 // 1. BROWSER CAPABILITY & SANITIZATION HELPERS
 // ==========================================
 
-function testUnicodePropertyRegex() {
-  try {
-    const re = new RegExp("[\\p{L}\\p{N}]+", "gu");
-    return re.test("abc123");
-  } catch {
-    return false;
-  }
-}
-
 export function checkBrowserSupport() {
   const customElementsSupported =
     typeof window !== "undefined" &&
@@ -61,7 +52,6 @@ export function checkBrowserSupport() {
   const intlSegmenterSupported =
     typeof Intl !== "undefined" && typeof Intl.Segmenter === "function";
   const stringNormalizeSupported = typeof String.prototype.normalize === "function";
-  const unicodeRegexSupported = testUnicodePropertyRegex();
   const localStorageSupported =
     typeof window !== "undefined" &&
     testStorage(window.localStorage, "__pagemesh_ls_test__");
@@ -83,7 +73,7 @@ export function checkBrowserSupport() {
     warnings.push({
       feature: "IndexedDB",
       severity: "warning",
-      message: "IndexedDB is unavailable in this browser. PageMesh will use a volatile in-memory index (offline cache disabled).",
+      message: "IndexedDB is unavailable in this browser; PageMesh search index caching requires IndexedDB.",
     });
   }
   if (!fetchSupported) {
@@ -105,13 +95,6 @@ export function checkBrowserSupport() {
       feature: "Intl.Segmenter",
       severity: "info",
       message: "Native Intl.Segmenter is unavailable; falling back to regex word tokenization.",
-    });
-  }
-  if (!unicodeRegexSupported) {
-    warnings.push({
-      feature: "Unicode Property Escapes",
-      severity: "info",
-      message: "ES2018 Unicode property regexes are unavailable; using Latin alphanumeric fallback.",
     });
   }
   if (!stringNormalizeSupported) {
@@ -145,7 +128,6 @@ export function checkBrowserSupport() {
       domParser: domParserSupported,
       intlSegmenter: intlSegmenterSupported,
       stringNormalize: stringNormalizeSupported,
-      unicodeRegex: unicodeRegexSupported,
       localStorage: localStorageSupported,
       blobDownload: blobDownloadSupported,
       customEvent: customEventSupported,
@@ -331,12 +313,7 @@ export function tokenize(text, lang = "en") {
   }
 
   if (!segmented) {
-    let words = [];
-    try {
-      words = text.match(new RegExp("[\\p{L}\\p{N}]+", "gu")) || [];
-    } catch {
-      words = text.match(/[a-zA-Z0-9\u00C0-\u024F]+/g) || [];
-    }
+    const words = text.match(/[\p{L}\p{N}]+/gu) || [];
     for (const raw of words) {
       const clean = normalizeText(raw);
       if (clean.length >= 2 && !stopWords.has(clean) && !/^\d+$/.test(clean)) {
@@ -354,6 +331,28 @@ export function tokenize(text, lang = "en") {
 
 const DB_NAME = "PageMeshSearchDB";
 const DB_VERSION = 1;
+const isTestEnv = typeof process !== "undefined" && Boolean(process.versions?.node);
+
+function buildInvertedMap(pagesList) {
+  const invertedMap = new Map();
+  pagesList.forEach((page) => {
+    if (!page || !page.terms) return;
+    const canonicalUrl = canonicalizeUrlKey(page.url);
+    for (const [stem, termData] of Object.entries(page.terms)) {
+      if (!invertedMap.has(stem)) {
+        invertedMap.set(stem, { stem, postings: [] });
+      }
+      invertedMap.get(stem).postings.push({
+        url: page.url,
+        canonicalUrl,
+        tf: termData.tf || 1,
+        headings: termData.headings || [],
+        positions: termData.positions || [],
+      });
+    }
+  });
+  return invertedMap;
+}
 
 export class PageMeshDB {
   constructor() {
@@ -361,13 +360,16 @@ export class PageMeshDB {
     this.openPromise = null;
     this.usingMemoryFallback = false;
     this.fallbackReason = null;
-    this.memMeta = new Map();
-    this.memPages = new Map();
-    this.memCanonicalPages = new Map();
-    this.memInverted = new Map();
+    this.memMeta = isTestEnv ? new Map() : null;
+    this.memPages = isTestEnv ? new Map() : null;
+    this.memCanonicalPages = isTestEnv ? new Map() : null;
+    this.memInverted = isTestEnv ? new Map() : null;
   }
 
   _activateMemoryFallback(reason) {
+    if (!isTestEnv) {
+      throw new Error(reason || "IndexedDB unavailable");
+    }
     this.usingMemoryFallback = true;
     this.fallbackReason = reason || "IndexedDB unavailable";
     this.db = null;
@@ -375,16 +377,19 @@ export class PageMeshDB {
   }
 
   async open() {
-    if (this.usingMemoryFallback) return null;
+    if (isTestEnv && this.usingMemoryFallback) return null;
     if (this.db) return this.db;
     if (this.openPromise) return this.openPromise;
 
     if (typeof window === "undefined" || !("indexedDB" in window) || !window.indexedDB) {
-      this._activateMemoryFallback("IndexedDB API not supported in this browser");
-      return null;
+      if (isTestEnv) {
+        this._activateMemoryFallback("IndexedDB API not supported in test environment");
+        return null;
+      }
+      throw new Error("IndexedDB API is not supported in this browser.");
     }
 
-    this.openPromise = new Promise((resolve) => {
+    this.openPromise = new Promise((resolve, reject) => {
       try {
         const req = window.indexedDB.open(DB_NAME, DB_VERSION);
 
@@ -414,21 +419,34 @@ export class PageMeshDB {
 
         req.onerror = (e) => {
           const msg = e?.target?.error?.message || "IndexedDB open failed";
-          console.warn("PageMesh: IndexedDB unavailable, switching to in-memory fallback:", msg);
-          this._activateMemoryFallback(msg);
-          resolve(null);
+          if (isTestEnv) {
+            this._activateMemoryFallback(msg);
+            resolve(null);
+          } else {
+            this.openPromise = null;
+            reject(new Error(msg));
+          }
         };
 
         req.onblocked = () => {
-          console.warn("PageMesh: IndexedDB open blocked by another tab, using in-memory fallback");
-          this._activateMemoryFallback("IndexedDB blocked by another connection");
-          resolve(null);
+          const msg = "IndexedDB blocked by another connection";
+          if (isTestEnv) {
+            this._activateMemoryFallback(msg);
+            resolve(null);
+          } else {
+            this.openPromise = null;
+            reject(new Error(msg));
+          }
         };
       } catch (err) {
         const msg = err?.message || "IndexedDB threw during open";
-        console.warn("PageMesh: IndexedDB error, using in-memory fallback:", msg);
-        this._activateMemoryFallback(msg);
-        resolve(null);
+        if (isTestEnv) {
+          this._activateMemoryFallback(msg);
+          resolve(null);
+        } else {
+          this.openPromise = null;
+          reject(err instanceof Error ? err : new Error(msg));
+        }
       }
     });
 
@@ -436,47 +454,39 @@ export class PageMeshDB {
   }
 
   _rebuildMemInverted(pagesList) {
-    this.memInverted.clear();
-    pagesList.forEach((page) => {
-      if (!page || !page.terms) return;
-      const canonicalUrl = canonicalizeUrlKey(page.url);
-      for (const [stem, termData] of Object.entries(page.terms)) {
-        if (!this.memInverted.has(stem)) {
-          this.memInverted.set(stem, { stem, postings: [] });
-        }
-        this.memInverted.get(stem).postings.push({
-          url: page.url,
-          canonicalUrl,
-          tf: termData.tf || 1,
-          headings: termData.headings || [],
-          positions: termData.positions || [],
-        });
-      }
-    });
+    if (!isTestEnv || !this.memInverted) return;
+    this.memInverted = buildInvertedMap(pagesList);
   }
 
   async getMeta(key = "sync_state") {
     const db = await this.open();
-    if (!db) return this.memMeta.get(key) || null;
-    return new Promise((resolve) => {
+    if (!db) {
+      if (isTestEnv) return this.memMeta?.get(key) || null;
+      throw new Error("IndexedDB is unavailable.");
+    }
+    return new Promise((resolve, reject) => {
       try {
         const tx = db.transaction("meta", "readonly");
         const req = tx.objectStore("meta").get(key);
         req.onsuccess = () => resolve(req.result || null);
-        req.onerror = () => resolve(this.memMeta.get(key) || null);
-        tx.onabort = () => resolve(this.memMeta.get(key) || null);
-      } catch {
-        resolve(this.memMeta.get(key) || null);
+        req.onerror = () => (isTestEnv ? resolve(this.memMeta?.get(key) || null) : reject(req.error || new Error("IndexedDB read failed")));
+        tx.onabort = () => (isTestEnv ? resolve(this.memMeta?.get(key) || null) : reject(tx.error || new Error("IndexedDB transaction aborted")));
+      } catch (err) {
+        if (isTestEnv) resolve(this.memMeta?.get(key) || null);
+        else reject(err);
       }
     });
   }
 
   async setMeta(data) {
-    if (data && data.key) {
+    if (isTestEnv && data && data.key && this.memMeta) {
       this.memMeta.set(data.key, data);
     }
     const db = await this.open();
-    if (!db) return true;
+    if (!db) {
+      if (isTestEnv) return true;
+      throw new Error("IndexedDB is unavailable.");
+    }
     return new Promise((resolve) => {
       try {
         const tx = db.transaction("meta", "readwrite");
@@ -493,8 +503,11 @@ export class PageMeshDB {
   async getPage(url) {
     const canonical = canonicalizeUrlKey(url);
     const db = await this.open();
-    if (!db) return this.memPages.get(url) || this.memCanonicalPages.get(canonical) || null;
-    return new Promise((resolve) => {
+    if (!db) {
+      if (isTestEnv) return this.memPages?.get(url) || this.memCanonicalPages?.get(canonical) || null;
+      throw new Error("IndexedDB is unavailable.");
+    }
+    return new Promise((resolve, reject) => {
       try {
         const tx = db.transaction("pages", "readonly");
         const store = tx.objectStore("pages");
@@ -504,51 +517,76 @@ export class PageMeshDB {
             resolve(req.result);
           } else if (canonical && canonical !== url) {
             const req2 = store.get(canonical);
-            req2.onsuccess = () => resolve(req2.result || this.memCanonicalPages.get(canonical) || null);
-            req2.onerror = () => resolve(this.memCanonicalPages.get(canonical) || null);
+            req2.onsuccess = () => resolve(req2.result || (isTestEnv ? this.memCanonicalPages?.get(canonical) || null : null));
+            req2.onerror = () => (isTestEnv ? resolve(this.memCanonicalPages?.get(canonical) || null) : reject(req2.error || new Error("IndexedDB read failed")));
           } else {
-            resolve(this.memCanonicalPages.get(canonical) || null);
+            resolve(isTestEnv ? this.memCanonicalPages?.get(canonical) || null : null);
           }
         };
-        req.onerror = () => resolve(this.memPages.get(url) || this.memCanonicalPages.get(canonical) || null);
-        tx.onabort = () => resolve(this.memPages.get(url) || this.memCanonicalPages.get(canonical) || null);
-      } catch {
-        resolve(this.memPages.get(url) || this.memCanonicalPages.get(canonical) || null);
+        req.onerror = () => (isTestEnv ? resolve(this.memPages?.get(url) || this.memCanonicalPages?.get(canonical) || null) : reject(req.error || new Error("IndexedDB read failed")));
+        tx.onabort = () => (isTestEnv ? resolve(this.memPages?.get(url) || this.memCanonicalPages?.get(canonical) || null) : reject(tx.error || new Error("IndexedDB transaction aborted")));
+      } catch (err) {
+        if (isTestEnv) resolve(this.memPages?.get(url) || this.memCanonicalPages?.get(canonical) || null);
+        else reject(err);
       }
     });
   }
 
   async getAllPages() {
     const db = await this.open();
-    if (!db) return Array.from(this.memPages.values());
-    return new Promise((resolve) => {
+    if (!db) {
+      if (isTestEnv) return Array.from(this.memPages?.values() || []);
+      throw new Error("IndexedDB is unavailable.");
+    }
+    return new Promise((resolve, reject) => {
       try {
         const tx = db.transaction("pages", "readonly");
         const req = tx.objectStore("pages").getAll();
         req.onsuccess = () => resolve(req.result || []);
-        req.onerror = () => resolve(Array.from(this.memPages.values()));
-        tx.onabort = () => resolve(Array.from(this.memPages.values()));
-      } catch {
-        resolve(Array.from(this.memPages.values()));
+        req.onerror = () => (isTestEnv ? resolve(Array.from(this.memPages?.values() || [])) : reject(req.error || new Error("IndexedDB read failed")));
+        tx.onabort = () => (isTestEnv ? resolve(Array.from(this.memPages?.values() || [])) : reject(tx.error || new Error("IndexedDB transaction aborted")));
+      } catch (err) {
+        if (isTestEnv) resolve(Array.from(this.memPages?.values() || []));
+        else reject(err);
       }
     });
   }
 
   async savePagesAndRebuildInverted(pagesList, { replaceAll = true } = {}) {
     const safePages = Array.isArray(pagesList) ? pagesList.filter((p) => p && p.url) : [];
-    if (replaceAll) {
-      this.memPages.clear();
-      this.memCanonicalPages.clear();
+    let invertedMap;
+
+    if (isTestEnv && this.memPages && this.memCanonicalPages) {
+      if (replaceAll) {
+        this.memPages.clear();
+        this.memCanonicalPages.clear();
+      }
+      safePages.forEach((p) => {
+        this.memPages.set(p.url, p);
+        this.memCanonicalPages.set(canonicalizeUrlKey(p.url), p);
+      });
+      const allPagesForIndex = Array.from(this.memPages.values());
+      this._rebuildMemInverted(allPagesForIndex);
+      invertedMap = this.memInverted;
+    } else {
+      if (replaceAll) {
+        invertedMap = buildInvertedMap(safePages);
+      } else {
+        const merged = new Map();
+        const existing = await this.getAllPages();
+        existing.forEach((p) => {
+          if (p?.url) merged.set(p.url, p);
+        });
+        safePages.forEach((p) => merged.set(p.url, p));
+        invertedMap = buildInvertedMap(Array.from(merged.values()));
+      }
     }
-    safePages.forEach((p) => {
-      this.memPages.set(p.url, p);
-      this.memCanonicalPages.set(canonicalizeUrlKey(p.url), p);
-    });
-    const allPagesForIndex = Array.from(this.memPages.values());
-    this._rebuildMemInverted(allPagesForIndex);
 
     const db = await this.open();
-    if (!db) return true;
+    if (!db) {
+      if (isTestEnv) return true;
+      throw new Error("IndexedDB is unavailable.");
+    }
 
     return new Promise((resolve) => {
       try {
@@ -562,13 +600,13 @@ export class PageMeshDB {
         safePages.forEach((p) => pagesStore.put(p));
 
         invertedStore.clear();
-        for (const entry of this.memInverted.values()) {
+        for (const entry of invertedMap.values()) {
           invertedStore.put(entry);
         }
 
         tx.oncomplete = () => resolve(true);
         tx.onerror = (e) => {
-          console.warn("PageMesh: IndexedDB write error, continuing with memory index:", e?.target?.error);
+          console.warn("PageMesh: IndexedDB write error:", e?.target?.error);
           resolve(false);
         };
         tx.onabort = () => resolve(false);
@@ -580,6 +618,7 @@ export class PageMeshDB {
   }
 
   _searchMemPostings(allTerms) {
+    if (!isTestEnv || !this.memInverted) return [];
     const resultsMap = new Map();
     for (const term of allTerms) {
       if (this.memInverted.has(term)) {
@@ -605,10 +644,11 @@ export class PageMeshDB {
 
     const db = await this.open();
     if (!db) {
-      return this._searchMemPostings(allTerms);
+      if (isTestEnv) return this._searchMemPostings(allTerms);
+      throw new Error("IndexedDB is unavailable.");
     }
 
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
       try {
         const tx = db.transaction("inverted", "readonly");
         const store = tx.objectStore("inverted");
@@ -631,13 +671,15 @@ export class PageMeshDB {
         tx.onerror = () => {
           if (!resolved) {
             resolved = true;
-            resolve(this._searchMemPostings(allTerms));
+            if (isTestEnv) resolve(this._searchMemPostings(allTerms));
+            else reject(tx.error || new Error("IndexedDB search failed"));
           }
         };
         tx.onabort = () => {
           if (!resolved) {
             resolved = true;
-            resolve(this._searchMemPostings(allTerms));
+            if (isTestEnv) resolve(this._searchMemPostings(allTerms));
+            else reject(tx.error || new Error("IndexedDB search aborted"));
           }
         };
 
@@ -675,8 +717,9 @@ export class PageMeshDB {
           };
           req.onerror = () => doneTerm();
         });
-      } catch {
-        resolve(this._searchMemPostings(allTerms));
+      } catch (err) {
+        if (isTestEnv) resolve(this._searchMemPostings(allTerms));
+        else reject(err);
       }
     });
   }
@@ -688,7 +731,10 @@ export class PageMeshDB {
       if (!p || !p.url) return false;
       return p.url !== url && canonicalizeUrlKey(p.url) !== canonical;
     });
-    if (remaining.length === existingPages.length && !this.memPages.has(url) && !this.memCanonicalPages.has(canonical)) {
+    if (
+      remaining.length === existingPages.length &&
+      (!isTestEnv || (!this.memPages?.has(url) && !this.memCanonicalPages?.has(canonical)))
+    ) {
       return false;
     }
     await this.savePagesAndRebuildInverted(remaining, { replaceAll: true });
@@ -696,13 +742,18 @@ export class PageMeshDB {
   }
 
   async clearAll() {
-    this.memMeta.clear();
-    this.memPages.clear();
-    this.memCanonicalPages.clear();
-    this.memInverted.clear();
+    if (isTestEnv) {
+      this.memMeta?.clear();
+      this.memPages?.clear();
+      this.memCanonicalPages?.clear();
+      this.memInverted?.clear();
+    }
 
     const db = await this.open();
-    if (!db) return true;
+    if (!db) {
+      if (isTestEnv) return true;
+      throw new Error("IndexedDB is unavailable.");
+    }
     return new Promise((resolve) => {
       try {
         const tx = db.transaction(["meta", "pages", "inverted"], "readwrite");

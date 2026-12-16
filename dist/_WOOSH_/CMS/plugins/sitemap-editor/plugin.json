@@ -1,0 +1,13 @@
+{
+  "id": "cms-sitemap-editor",
+  "name": "Sitemap Editor",
+  "tier": "cms",
+  "tagName": "sitemap-editor",
+  "entry": "CMS/plugins/sitemap-editor/SitemapEditor.js",
+  "readme": "CMS/plugins/sitemap-editor/README.md",
+  "test": "CMS/plugins/sitemap-editor/SitemapEditor.test.js",
+  "description": "Visual sitemap tree editor regenerating `sitemap.html`, `sitemap.xml`, `feed.xml`, and indexes.",
+  "dependencies": ["cms-woosh-engine"],
+  "events": ["woosh:open-sitemap-editor", "woosh:sitemap-generated"],
+  "toggleable": true
+}

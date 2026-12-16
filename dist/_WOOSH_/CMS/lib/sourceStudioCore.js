@@ -8,10 +8,7 @@
  */
 
 import { resolvePath } from "../../lib/fileIO.js";
-import {
-  DEFAULT_SITEMAP_PATH,
-  resolveConfiguredSystemFolder,
-} from "../../lib/siteConfigStore.js";
+import { DEFAULT_SITEMAP_PATH } from "../../lib/siteConfigStore.js";
 
 export const EDITABLE_TEXT_EXTENSIONS = new Set([
   "html",
@@ -314,8 +311,13 @@ export function extractCleanBodyFromHtml(htmlString) {
 export function stripTransientCmsMarkersFromHtml(htmlString) {
   let out = String(htmlString || "");
   out = out.replace(/<!--\s*woosh-fragment-(?:start|end):[^>]*-->/gi, "");
+  out = out.replace(/<woosh-top-dock\b[^>]*>[\s\S]*?<\/woosh-top-dock>/gi, "");
   out = out.replace(
-    /<(woosh-ui|woosh-meta-plugin|woosh-head-editor|woosh-page-actions|woosh-cf-publisher|woosh-git-persister|woosh-source-studio)\b[^>]*>[\s\S]*?<\/\1>/gi,
+    /<(woosh-ui|woosh-plugin-manager|woosh-sri-generator|woosh-meta-plugin|woosh-head-editor|woosh-page-actions|woosh-cf-publisher|woosh-git-persister|woosh-source-studio|woosh-asset-uploader|woosh-ai-panel)\b[^>]*>[\s\S]*?<\/\1>/gi,
+    ""
+  );
+  out = out.replace(
+    /<(sitemap-editor|base-url-editor|form-editor)\b[^>]*data-woosh-artifact(?:=["'][^"']*["'])?[^>]*>[\s\S]*?<\/\1>/gi,
     ""
   );
   return out;
@@ -790,15 +792,13 @@ export function resolveRootSitePath(rawPath, fallback = DEFAULT_SITEMAP_PATH) {
 /**
  * Returns ordered, deduplicated sitemap HTML candidate paths resolved against the served
  * website root (`/`). Checks the configured `config.sitemap.path` first (default `/sitemap.html`),
- * then root `/sitemap.html`, and falls back to the configured system folder sitemap.
+ * then root `/sitemap.html`.
  *
  * @param {Object|null} [config=null]
  * @returns {string[]}
  */
 export function getSitemapPathCandidates(config = null) {
-  const cleanSys = resolveConfiguredSystemFolder(config);
   const rootSitemap = DEFAULT_SITEMAP_PATH;
-  const sysSitemap = resolveRootSitePath(`/${cleanSys}/sitemap.html`, rootSitemap);
 
   const rawConfigured = config?.sitemap?.path ? String(config.sitemap.path).trim() : "";
   const configured = rawConfigured ? resolveRootSitePath(rawConfigured, rootSitemap) : null;
@@ -812,7 +812,6 @@ export function getSitemapPathCandidates(config = null) {
     add(configured);
   }
   add(rootSitemap);
-  add(sysSitemap);
 
   return ordered;
 }

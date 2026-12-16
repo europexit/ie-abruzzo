@@ -6,7 +6,8 @@
  * @license AGPL-3.0-only
  */
 
-import { buildUnifiedSchemaGraph, resolveBaseUrl } from "./syncMetadata.js";
+import { buildUnifiedSchemaGraph, resolveCanonicalBaseUrl } from "./syncMetadata.js";
+import { isLocalOrPrivateOrigin } from "../../lib/utils.js";
 import { extractBreadcrumbItems } from "./breadcrumbJsonLd.js";
 
 export const VOID_HEAD_TAGS = new Set([
@@ -1368,7 +1369,7 @@ export function scanAutofillCandidates({
   }
 
   if (semanticGroups.includes("url")) {
-    const resolvedBase = resolveBaseUrl(siteConfig);
+    const resolvedBase = resolveCanonicalBaseUrl(siteConfig);
     const pathname = pageContext?.pathname || "/";
     if (resolvedBase) {
       const cleanBase = resolvedBase.replace(/\/$/, "");
@@ -1379,7 +1380,7 @@ export function scanAutofillCandidates({
         pushCandidate(cleanBase + cleanPath, "Site Config", "Base URL + current pathname", 98);
       }
     }
-    if (pageContext?.url) {
+    if (pageContext?.url && !isLocalOrPrivateOrigin(pageContext.url)) {
       if (semanticKey === "base") {
         try {
           pushCandidate(new URL(pageContext.url).origin + "/", "Browser Location", "Window origin", 85);

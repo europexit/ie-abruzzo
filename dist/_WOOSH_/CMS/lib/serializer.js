@@ -89,9 +89,10 @@ export function cleanCmsArtifacts(root) {
   // 1. Remove the WOOSH UI component, CMS plugin hosts, and all data-woosh-artifact elements
   root.removeAttribute("data-woosh-orig");
   findAll(
-    "woosh-ui, woosh-meta-plugin, woosh-head-editor, woosh-source-studio, woosh-page-actions, woosh-cf-publisher, woosh-git-persister"
+    "woosh-top-dock, woosh-ui, woosh-plugin-manager, woosh-sri-generator, woosh-meta-plugin, woosh-head-editor, woosh-source-studio, woosh-page-actions, woosh-cf-publisher, woosh-git-persister, woosh-asset-uploader, woosh-ai-panel, sitemap-editor, base-url-editor"
   ).forEach((el) => el.remove());
   findAll("[data-woosh-artifact]").forEach((el) => el.remove());
+  findAll("[data-woosh-theme]").forEach((el) => el.removeAttribute("data-woosh-theme"));
   find("#woosh-init-scripts")?.remove();
   find("#pagemesh-search-structural-style")?.remove();
   findAll("page-mesh-search").forEach((el) => {
@@ -121,6 +122,7 @@ export function cleanCmsArtifacts(root) {
   // 3. Clean block-editor and form-editor elements
   findAll("block-editor").forEach((block) => {
     block.removeAttribute("editable");
+    block.removeAttribute("data-woosh-theme");
     ["has-entered-element", "woosh-has-entered-child", "hydrated"].forEach(
       (c) => block.classList.remove(c),
     );
@@ -130,6 +132,7 @@ export function cleanCmsArtifacts(root) {
   findAll("form-editor").forEach((fe) => {
     fe.removeAttribute("open");
     fe.removeAttribute("editable");
+    fe.removeAttribute("data-woosh-theme");
   });
 
   findAll("[data-woosh-form-target]").forEach((el) => {

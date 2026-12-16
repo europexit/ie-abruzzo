@@ -15,7 +15,7 @@ import { readLocalPersistedText } from "../../lib/persistStore.js";
 import { getStoredDirHandle, verifyDirPermission } from "../../lib/dirStore.js";
 import { readFileFromDir } from "../../lib/fileIO.js";
 import { fetchWithTimeout } from "../../lib/net.js";
-import { resolveBaseUrl } from "../../lib/utils.js";
+import { resolveCanonicalBaseUrl } from "../../lib/utils.js";
 
 function hasType(node, typeName) {
   if (!node || typeof node !== "object") return false;
@@ -351,7 +351,7 @@ export function resolvePageItemUrl({
     ? String(pathname || "/")
     : `/${String(pathname || "")}`;
 
-  const resolvedBase = resolveBaseUrl(siteConfig);
+  const resolvedBase = resolveCanonicalBaseUrl(siteConfig);
   if (resolvedBase) {
     return `${resolvedBase.replace(/\/$/, "")}${cleanPath}`;
   }

@@ -1,0 +1,13 @@
+{
+  "id": "vanilla-paypal-button",
+  "name": "PayPal Button",
+  "tier": "vanilla",
+  "tagName": "paypal-button",
+  "entry": "plugins/vanilla/paypal-button/PayPalButton.js",
+  "readme": "plugins/vanilla/paypal-button/README.md",
+  "test": "plugins/vanilla/paypal-button/PayPalButton.test.js",
+  "description": "Renders PayPal checkout links and SDK buttons with strict URL validation.",
+  "dependencies": [],
+  "events": [],
+  "toggleable": true
+}

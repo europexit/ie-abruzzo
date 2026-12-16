@@ -1,0 +1,13 @@
+{
+  "id": "vanilla-theme-switcher",
+  "name": "Theme Switcher",
+  "tier": "vanilla",
+  "tagName": "theme-switcher",
+  "entry": "plugins/vanilla/theme-switcher/ThemeSwitcher.js",
+  "readme": "plugins/vanilla/theme-switcher/README.md",
+  "test": "plugins/vanilla/theme-switcher/ThemeSwitcher.test.js",
+  "description": "Toggles light/dark data-theme attribute and persists user selection in localStorage.",
+  "dependencies": [],
+  "events": ["theme-change"],
+  "toggleable": true
+}

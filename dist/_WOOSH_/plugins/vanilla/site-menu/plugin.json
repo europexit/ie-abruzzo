@@ -1,0 +1,13 @@
+{
+  "id": "vanilla-site-menu",
+  "name": "Site Menu",
+  "tier": "vanilla",
+  "tagName": "site-menu",
+  "entry": "plugins/vanilla/site-menu/SiteMenu.js",
+  "readme": "plugins/vanilla/site-menu/README.md",
+  "test": "plugins/vanilla/site-menu/SiteMenu.test.js",
+  "description": "Responsive navigation menu with mobile drawer, active route highlights, and theme switcher slot.",
+  "dependencies": [],
+  "events": [],
+  "toggleable": true
+}

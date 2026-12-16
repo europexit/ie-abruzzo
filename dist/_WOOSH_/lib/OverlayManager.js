@@ -5,12 +5,17 @@
  * so overlays remain structurally consistent across CMS plugins.
  * @license AGPL-3.0-only
  */
+import { requestTopPanelOpen, closeTopPanel } from "../CMS/lib/topPanelDock.js";
+
 export class OverlayManager {
     constructor(overlayEl, options = {}) {
         this.overlay = overlayEl;
         this.onApply = options.onApply || null;
         this.onOpen = options.onOpen || null;
         this.onCancel = options.onCancel || null;
+        this.dockId = options.dockId || null;
+        this.scrollToTop = options.scrollToTop !== false;
+        this.restoreScroll = options.restoreScroll !== false;
 
         this.applyBtn = this.overlay.querySelector(".woosh-overlay-apply");
         this.cancelBtns = this.overlay.querySelectorAll(".woosh-overlay-cancel");
@@ -43,7 +48,7 @@ export class OverlayManager {
 
         // Prevent accidental closing when dragging or clicking outside
         // By default, closeOnBackdrop is false.
-        if (this.closeOnBackdrop) {
+        if (this.closeOnBackdrop && !this.dockId) {
             let mouseDownTarget = null;
             this.overlay.addEventListener("mousedown", (e) => {
                 mouseDownTarget = e.target;
@@ -61,11 +66,35 @@ export class OverlayManager {
         if (this.onOpen) this.onOpen();
         this.overlay.removeAttribute("hidden");
         this.overlay.classList.add("visible");
+        if (this.dockId) {
+            requestTopPanelOpen({
+                id: this.dockId,
+                scrollToTop: this.scrollToTop,
+                restoreScroll: this.restoreScroll,
+                onClose: (opts) => this.close({ ...(opts || {}), _fromDock: true }),
+                onFinalizeHide: () => {
+                    this.overlay.setAttribute("hidden", "");
+                    this.overlay.classList.remove("visible");
+                },
+            });
+        }
     }
 
-    close() {
+    close(opts = {}) {
+        const { immediate = false, skipScrollRestore = false, _fromDock = false } = opts || {};
         if (this.onCancel) this.onCancel();
-        this.overlay.setAttribute("hidden", "");
-        this.overlay.classList.remove("visible");
+        const finalizeHide = () => {
+            this.overlay.setAttribute("hidden", "");
+            this.overlay.classList.remove("visible");
+        };
+        if (this.dockId && !_fromDock) {
+            closeTopPanel(this.dockId, {
+                immediate,
+                restoreScroll: skipScrollRestore ? false : this.restoreScroll,
+                onFinalizeHide: finalizeHide,
+            });
+        } else {
+            finalizeHide();
+        }
     }
 }

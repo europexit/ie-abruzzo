@@ -84,23 +84,27 @@
                     </p>
                     <ul>
                         <li><strong>Per-Page Content &amp; SEO:</strong> Editable HTML inside <code>&lt;block-editor id="woosh-editable-content"&gt;</code>, marked forms (<code>form[data-woosh-form]</code>), and page-specific <code>&lt;head&gt;</code> metadata (<code>&lt;title&gt;</code>, description, Open Graph, Twitter Cards, <code>rel="canonical"</code>, <code>rel="up"</code>, <code>woosh-status</code>, and unified <code>#woosh-jsonld-graph</code> page entity + <code>BreadcrumbList</code> JSON-LD).</li>
-                        <li><strong>Global Site Source of Truth (<code>/sitemap.html</code> by default):</strong> Stores site-wide configuration (<code>#woosh-site-config</code>), shared <code>WebSite</code> / <code>Organization</code> JSON-LD (<code>#woosh-global-jsonld</code>), and the ordered static navigation map (<code>#sitemap-nav</code>). Edited via <a href="/_WOOSH_/CMS/config.html">Site Configuration</a>, avoiding duplicate publisher blocks across pages, and serves as the source of truth from which <code>sitemap.xml</code> and feeds derive.</li>
+                        <li><strong>Global Site Source of Truth (<code>/sitemap.html</code> by default):</strong> Stores site-wide configuration <code>&lt;meta&gt;</code> tags, shared <code>WebSite</code> / <code>Organization</code> JSON-LD (<code>#woosh-global-jsonld</code>), and the ordered static navigation map (<code>#sitemap-nav</code>). Edited via <a href="/_WOOSH_/CMS/config.html">Site Configuration</a>, avoiding duplicate publisher blocks across pages, and serves as the source of truth from which <code>sitemap.xml</code> and feeds derive.</li>
                     </ul>
 
                     <h2>3. Directory Layout &amp; Hosting</h2>
                     <pre><code>/
 ├── _WOOSH_/                  # Drop into any static site root (no npm install / build step)
-│   ├── woosh.js              # Base module entry point (registers site plugins, lazy-loads CMS)
-│   ├── server.js             # Zero-dependency Node.js server (static files + local Worker sandboxes)
-│   ├── lib/                  # Shared runtime libraries (engine, persistStore, swGenerator, pageMesh, utils)
-│   ├── plugins/              # Built-site Web Components (site/ vanilla &amp; woosh/ hybrid tiers)
-│   ├── CMS/                  # Deletable authoring subsystem (engine, role-gated plugins, Workers)
+│   ├── woosh.js              # Base module entry point (boots engine, enabled plugins &amp; CMS)
+│   ├── server.js             # Zero-dependency Node.js server (static files, CORS &amp; local Worker sandboxes)
+│   ├── engine/               # Base engine, plugin catalog/prefs manager &amp; SRI verification (always-on)
+│   ├── lib/                  # Shared runtime libraries (persistStore, dirStore, swGenerator, pageMesh, utils)
+│   ├── plugins/              # Built-site Web Components (register.js, vanilla/ standalone &amp; woosh/ adapters)
+│   ├── CMS/                  # Deletable authoring subsystem (cms.js, engine/, plugins/, lib/, config.html,
+│   │                         # advanced-config.html, fs-publish.html, cf-worker.html, git-worker.html)
+│   ├── site/                 # Built-in documentation site, starter assets &amp; blank/index.html template
 │   ├── cached/               # Startup precache directory for shared partials &amp; assets
 │   ├── fonts/                # Self-hosted Iosevka Custom WOFF2 fonts
+│   ├── helper-scripts/       # Development &amp; packaging helper scripts
 │   └── ionicons/svg/         # Self-hosted Ionicons SVG icons
-├── woosh-sw.js               # Root-scoped Service Worker (regenerable from config.html)
+├── woosh-sw.js               # Root-scoped Service Worker (regenerable from advanced-config.html)
 ├── index.html                # Site root page
-├── sitemap.html              # Global config JSON + static navigation map (source of truth)
+├── sitemap.html              # Global config meta tags + static navigation map (source of truth)
 ├── sitemap.xml               # Generated XML sitemap (derived from sitemap.html)
 └── feed.xml                  # Generated Atom 1.0 feed</code></pre>
                     <p>
@@ -109,14 +113,14 @@
 
                     <h2>4. Component Navigation &amp; <code>&lt;noscript&gt;</code> Fallback</h2>
                     <p>
-                        Navigation menus, Schema.org breadcrumbs, and folder indexes are rendered client-side by <code>&lt;include-html&gt;</code>, <code>&lt;jsonld-breadcrumblist&gt;</code> (superseding the deprecated <code>&lt;auto-breadcrumbs&gt;</code>), <code>&lt;dynamic-indexer&gt;</code>, <code>&lt;peer-page-indexer&gt;</code>, and <code>&lt;site-menu&gt;</code>. Each page's <code>&lt;nav&gt;</code> includes a <code>&lt;noscript&gt;&lt;a href="/sitemap.html"&gt;...&lt;/a&gt;&lt;/noscript&gt;</code> link so crawlers and non-JS browsers reach every page cleanly.
+                        Navigation menus, Schema.org breadcrumbs, and folder indexes are rendered client-side by <code>&lt;include-html&gt;</code>, <code>&lt;jsonld-breadcrumblist&gt;</code>, <code>&lt;dynamic-indexer&gt;</code>, <code>&lt;peer-page-indexer&gt;</code>, and <code>&lt;site-menu&gt;</code>. Each page's <code>&lt;nav&gt;</code> includes a <code>&lt;noscript&gt;&lt;a href="/sitemap.html"&gt;...&lt;/a&gt;&lt;/noscript&gt;</code> link so crawlers and non-JS browsers reach every page cleanly.
                     </p>
 
                     <h2>5. Authoring Roles, Persistence &amp; Static Export</h2>
                     <ul>
-                        <li><strong>Lazy CMS Loading &amp; Roles:</strong> <code>woosh.js</code> loads <code>/_WOOSH_/CMS/cms.js</code> only when Edit Mode is enabled (and skips cleanly if <code>_WOOSH_/CMS/</code> is deleted in production). Authoring capabilities split between <strong>Editor Mode</strong> (safe block editing + page metadata form) and <strong>Admin Mode</strong> (full <code>&lt;head&gt;</code> editor + Source Studio for raw <code>&lt;body&gt;</code>, CSS, fragments, and site files).</li>
-                        <li><strong>Persistence Targets:</strong> Saves write to the local folder via File System Access API, preview in OPFS / Service Worker Cache, trigger downloads, or publish via optional Cloudflare &amp; Git Workers.</li>
-                        <li><strong>Output Mode (<code>Orig</code>):</strong> Checked preserves structural component tags cleanly inside the raw document; unchecked exports expanded static HTML with CMS artifacts stripped.</li>
+                        <li><strong>Lazy CMS Loading &amp; Roles:</strong> <code>woosh.js</code> loads <code>/_WOOSH_/CMS/cms.js</code> only when Edit Mode (or <code>?woosh_plugins=1</code>) is enabled, resolving automatically from the engine&rsquo;s own origin and skipping cleanly if <code>_WOOSH_/CMS/</code> is deleted in production. <a href="/_WOOSH_/CMS/config.html">Site Configuration</a> selects the CMS language (<code>Auto</code> / <code>English</code> / <code>Italiano</code>) and splits authoring capabilities across <strong>Social Mode</strong> (single-<code>&lt;pre&gt;</code> post composer with top image &amp; bottom attachments), <strong>Editor Mode</strong> (safe block editing, forms &amp; page metadata form), and <strong>Admin Mode</strong> (full <code>&lt;head&gt;</code> editor + Source Studio for raw <code>&lt;body&gt;</code>, CSS, fragments, and site files).</li>
+                        <li><strong>Persistence Targets:</strong> Fresh installs default to browser <strong>OPFS via Service Worker</strong> (<code>useOpfs: true</code>) for zero-setup staging, while direct File System Access API writes (<a href="/_WOOSH_/CMS/fs-publish.html">Local Folder Publishing</a>), Service Worker Cache, Downloads, Cloudflare Worker, and Git Worker remain disabled until configured in <a href="/_WOOSH_/CMS/advanced-config.html">Advanced Configuration</a> or their worker setup pages.</li>
+                        <li><strong>Output Mode (<code>Orig</code>) &amp; Bulk Static Export:</strong> Configured in <a href="/_WOOSH_/CMS/config.html">Site Configuration</a> (<code>Orig</code> ON by default and mirrored to <code>&lt;html data-woosh-orig="true|false"&gt;</code>), preserving pre-hydration Web Component tags when enabled or exporting expanded static HTML when disabled (Admin Mode also includes a bulk static site exporter in <code>config.html</code>).</li>
                     </ul>
                     <p>
                         Add-ons and companion writers extend the save pipeline cleanly over standard DOM <code>CustomEvent</code>s; see <a href="/_WOOSH_/site/docs/manual.html#save-workflow-integration">Custom JavaScript Events</a>.

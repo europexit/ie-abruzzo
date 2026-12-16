@@ -1,0 +1,13 @@
+{
+  "id": "woosh-include-html",
+  "name": "Include HTML",
+  "tier": "woosh",
+  "tagName": "include-html",
+  "entry": "plugins/woosh/include-html/IncludeHtml.js",
+  "readme": "plugins/woosh/include-html/README.md",
+  "test": "plugins/woosh/include-html/IncludeHtml.test.js",
+  "description": "Renders shared HTML fragments cleanly and preserves `<include-html>` source tags in Orig saves.",
+  "dependencies": [],
+  "events": ["woosh:fragment-updated", "woosh:orig-change", "woosh:before-save"],
+  "toggleable": true
+}

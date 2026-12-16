@@ -1,0 +1,13 @@
+{
+  "id": "vanilla-stripe-button",
+  "name": "Stripe Button",
+  "tier": "vanilla",
+  "tagName": "stripe-button",
+  "entry": "plugins/vanilla/stripe-button/StripeButton.js",
+  "readme": "plugins/vanilla/stripe-button/README.md",
+  "test": "plugins/vanilla/stripe-button/StripeButton.test.js",
+  "description": "Secure Stripe Payment Link and Buy Button renderer with HTTPS host checks.",
+  "dependencies": [],
+  "events": [],
+  "toggleable": true
+}

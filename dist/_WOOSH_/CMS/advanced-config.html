@@ -1,0 +1,1806 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Advanced Configuration - WOOSH CMS</title>
+        <meta name="description" content="Configure domain, base URL, persistence targets, local master directory, and Service Worker caching for WOOSH CMS" />
+        <link rel="up" href="./config.html" title="Site Configuration" />
+        <script type="application/ld+json" id="woosh-jsonld-graph">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "./advanced-config.html#webpage",
+      "url": "./advanced-config.html",
+      "headline": "Advanced Configuration - WOOSH CMS",
+      "description": "Configure domain, base URL, persistence targets, local master directory, and Service Worker caching for WOOSH CMS",
+      "mainEntityOfPage": "./advanced-config.html",
+      "breadcrumb": { "@id": "./advanced-config.html#breadcrumb" }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "./advanced-config.html#breadcrumb",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Home", "item": "/" },
+        { "@type": "ListItem", "position": 2, "name": "Site Configuration", "item": "./config.html" },
+        { "@type": "ListItem", "position": 3, "name": "Advanced Configuration", "item": "./advanced-config.html" }
+      ]
+    }
+  ]
+}
+        </script>
+        <link rel="icon" href="/favicon.ico" />
+        <meta name="color-scheme" content="light dark" />
+        <script>
+            try {
+                const store = JSON.parse(localStorage.getItem("site-theme") || "{}");
+                const t = store.theme || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+                if (t) document.documentElement.dataset.theme = t;
+            } catch(e) {}
+        </script>
+        <link rel="stylesheet" href="../site/blank/style.css" />
+        <link rel="stylesheet" href="./config.css" />
+
+        <!-- Unified Woosh loader script -->
+        <script type="module" src="../woosh.js"></script>
+    </head>
+
+    <body>
+        <a href="#main-content" class="skip-link">Skip to main content</a>
+        <header>
+            <a href="/" class="logo" aria-label="WOOSH CMS Home">
+                <img src="../site/blank/logo.svg" alt="Woosh Logo" />
+            </a>
+            <input class="menu-btn" type="checkbox" id="menu-btn" />
+            <label class="menu-icon" for="menu-btn" aria-label="Toggle navigation menu">
+                <span></span>
+            </label>
+
+            <nav>
+                <include-html src="../site/assets/nav.html" shadow="none"></include-html>
+                <noscript><a href="/sitemap.html">Static Navigation Map</a></noscript>
+            </nav>
+        </header>
+
+        <main id="main-content">
+            <section class="hero-section">
+                <auto-page-title></auto-page-title>
+            </section>
+            <div class="content-layout">
+                <article>
+                    <p>
+                        <jsonld-breadcrumblist></jsonld-breadcrumblist>
+                    </p>
+                    <div class="woosh-config-page">
+                        <h2 class="config-lead-title">
+                            <svg-icon src="../ionicons/svg/construct.svg" class="icon"></svg-icon>
+                            <span>Advanced Configuration</span>
+                        </h2>
+                        <p class="subtitle">Configure optional production domain &amp; base URL overrides, persistence targets, Local Master Directory access, and Service Worker caching.</p>
+
+                        <div id="woosh-success-msg" class="woosh-success" role="status" aria-live="polite"></div>
+                        <div id="woosh-error-msg" class="woosh-error" role="alert"></div>
+                        <div id="woosh-warning-msg" class="woosh-warning-alert" role="alert" aria-live="polite"></div>
+
+                        <div id="origin-context-banner" class="origin-context-banner" role="status" aria-live="polite">
+                            <div class="origin-context-meta">
+                                <span id="origin-context-badge" class="origin-context-badge">Detecting URL Context...</span>
+                                <span id="origin-context-details">Inspecting sitemap.html configuration and localStorage cache...</span>
+                            </div>
+                            <a href="./config.html" class="config-btn secondary config-btn--sm" style="text-decoration: none;">
+                                <svg-icon src="../ionicons/svg/settings.svg" class="icon"></svg-icon>
+                                <span>Site Configuration</span>
+                            </a>
+                        </div>
+
+                        <!-- ═══ DOMAIN & BASE URL OVERRIDES ═══ -->
+                        <div class="settings-panel" id="domain-baseurl-panel">
+                            <h3><svg-icon src="../ionicons/svg/globe.svg" class="icon"></svg-icon> <span>Domain &amp; Base URL</span></h3>
+                            <p>When WOOSH runs directly on your live website, its origin is already known. Set these fields only if you edit on a local dev server or want an explicit canonical production origin for <code>sitemap.xml</code>, <code>feed.xml</code>, and canonical meta tags.</p>
+
+                            <form id="woosh-advanced-domain-form">
+                                <div class="woosh-form-group">
+                                    <label for="config-baseUrl">Base URL (optional)</label>
+                                    <div class="btn-row btn-row--compact" style="margin-top: 0; align-items: center;">
+                                        <input type="url" id="config-baseUrl" name="baseUrl" placeholder="https://example.com" style="flex: 1 1 260px;" />
+                                        <button type="button" class="config-btn secondary config-btn--sm" id="btn-use-current-origin">
+                                            <svg-icon src="../ionicons/svg/globe.svg" class="icon"></svg-icon>
+                                            <span>Use Current Origin</span>
+                                        </button>
+                                    </div>
+                                    <p class="woosh-help-text">Canonical URL of your published site (e.g. <code>https://example.com</code>). Leave blank to derive automatically from the active origin or use relative URLs.</p>
+                                </div>
+
+                                <div class="woosh-form-group">
+                                    <label for="config-domain">Domain (optional)</label>
+                                    <input type="text" id="config-domain" name="domain" placeholder="example.com" />
+                                    <p class="woosh-help-text">Production hostname (e.g. <code>example.com</code>). Used in sitemaps and feeds to override local test hosts; derived automatically from Base URL if empty.</p>
+                                </div>
+
+                                <div class="form-actions">
+                                    <button type="button" class="config-btn secondary" id="btn-clear-domain-fields">
+                                        <svg-icon src="../ionicons/svg/close.svg" class="icon"></svg-icon>
+                                        <span>Clear Overrides</span>
+                                    </button>
+                                    <button type="submit" class="config-btn primary" id="btn-save-domain-baseurl">
+                                        <svg-icon src="../ionicons/svg/save.svg" class="icon"></svg-icon>
+                                        <span>Save Domain &amp; Base URL</span>
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+
+                        <!-- ═══ PERSISTENCE & LOCAL PREVIEW OPTIONS ═══ -->
+                        <div class="settings-panel" id="persist-options-panel">
+                            <h3><svg-icon src="../ionicons/svg/save.svg" class="icon"></svg-icon> <span>Persistence &amp; Local Preview Options</span></h3>
+                            <p>Choose where clicking <strong>Persist</strong> stores edited pages and their dependent artifacts (<code>sitemap.html</code>, <code>sitemap.xml</code>, <code>feed.xml</code>, directory indexes, and search indexes). Browser capabilities are checked automatically below.</p>
+
+                            <div class="woosh-form-group persist-checkbox-row" id="persist-row-opfs">
+                                <div class="persist-option-header">
+                                    <label class="checkbox-label">
+                                        <input type="checkbox" id="persist-use-opfs" checked />
+                                        <span><strong>OPFS via Service Worker</strong> &mdash; store edits in Origin Private File System and serve them live in this browser so you can test edits directly</span>
+                                    </label>
+                                    <span id="cap-badge-opfs" class="cap-status">Checking...</span>
+                                </div>
+                            </div>
+
+                            <div class="woosh-form-group persist-checkbox-row" id="persist-row-sw-cache">
+                                <div class="persist-option-header">
+                                    <label class="checkbox-label">
+                                        <input type="checkbox" id="persist-use-sw-cache" />
+                                        <span><strong>Service Worker Cache</strong> &mdash; store edits in Cache Storage (<code>woosh-sw-edits-v1</code>) served by <code>/woosh-sw.js</code></span>
+                                    </label>
+                                    <span id="cap-badge-sw-cache" class="cap-status">Checking...</span>
+                                </div>
+                            </div>
+
+                            <div class="woosh-form-group persist-checkbox-row" id="persist-row-download">
+                                <div class="persist-option-header">
+                                    <label class="checkbox-label">
+                                        <input type="checkbox" id="persist-use-download" />
+                                        <span><strong>Download Edits</strong> &mdash; download edited pages and regenerated sitemaps/feeds as files</span>
+                                    </label>
+                                    <span id="cap-badge-download" class="cap-status">Checking...</span>
+                                </div>
+                            </div>
+
+                            <div class="woosh-form-group persist-checkbox-row" id="persist-row-fs-api">
+                                <div class="persist-option-header">
+                                    <label class="checkbox-label">
+                                        <input type="checkbox" id="persist-use-fs-api" />
+                                        <span><strong>File System Access API (Local Master Directory)</strong> &mdash; write edits directly into your connected site folder</span>
+                                    </label>
+                                    <span id="cap-badge-fs-api" class="cap-status">Checking...</span>
+                                </div>
+
+                                <div class="persist-fs-dir-subbox" id="fs-master-dir-subbox">
+                                    <h4>Local Master Directory</h4>
+                                    <p class="woosh-help-text" style="margin-bottom: 0.65rem;">Connect a local site folder so pages, sitemaps, and indexes write directly when File System Access API persistence is enabled.</p>
+                                    <div id="folder-status" class="status-text status-text--folder">
+                                        Checking directory handle...
+                                    </div>
+                                    <div id="folder-validation-warning" class="woosh-warning-alert" role="alert" aria-live="polite"></div>
+                                    <div class="btn-row">
+                                        <button type="button" class="config-btn primary config-btn--sm" id="btn-select-folder">
+                                            <svg-icon src="../ionicons/svg/folder.svg" class="icon"></svg-icon>
+                                            <span>Select Local Master Directory</span>
+                                        </button>
+                                        <button type="button" class="config-btn secondary disconnect-btn config-btn--sm" id="btn-disconnect-folder">
+                                            <svg-icon src="../ionicons/svg/close.svg" class="icon"></svg-icon>
+                                            <span>Disconnect Directory</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="persist-subbox" id="persist-sw-options-subbox">
+                                <div class="woosh-form-group woosh-form-group--borderless">
+                                    <h4>Published-Site Service Worker Caching (<code>/woosh-sw.js</code>)</h4>
+                                    <p class="woosh-help-text" style="margin-bottom: 0.65rem;">Published visitors cache only matching path prefixes in <code>woosh-site-cache-v1</code> (cache-first). Every 5 minutes the worker checks <code>sitemap.html</code>, and if updated clears the entire cache and reloads precached assets.</p>
+
+                                    <label for="sw-path-prefixes">Cacheable Path Prefixes (one leading-<code>/</code> prefix per line)</label>
+                                    <textarea id="sw-path-prefixes" rows="3" placeholder="/_WOOSH_/fonts/&#10;/_WOOSH_/site/assets/"></textarea>
+                                    <p class="woosh-help-text">Any GET request whose URL pathname starts with a listed prefix is served cache-first.</p>
+
+                                    <label for="sw-precache-urls" style="margin-top: 0.65rem; display: block;">Startup Precache URLs (optional, one path per line)</label>
+                                    <textarea id="sw-precache-urls" rows="2" placeholder="/sitemap.html&#10;/"></textarea>
+                                    <p class="woosh-help-text">Specific URLs warmed immediately on install and reloaded whenever <code>sitemap.html</code> updates.</p>
+
+                                    <div id="sw-status-text" class="status-text" style="margin-top: 0.6rem;">Checking Service Worker status...</div>
+                                    <div class="btn-row btn-row--compact">
+                                        <button type="button" class="config-btn secondary config-btn--sm" id="btn-sw-regenerate">
+                                            <svg-icon src="../ionicons/svg/code-slash.svg" class="icon"></svg-icon>
+                                            <span>Regenerate /woosh-sw.js</span>
+                                        </button>
+                                        <button type="button" class="config-btn secondary config-btn--sm" id="btn-sw-warm-precache">
+                                            <svg-icon src="../ionicons/svg/flash.svg" class="icon"></svg-icon>
+                                            <span>Reload Precached Assets</span>
+                                        </button>
+                                        <button type="button" class="config-btn secondary config-btn--sm" id="btn-sw-check-sitemap">
+                                            <svg-icon src="../ionicons/svg/refresh.svg" class="icon"></svg-icon>
+                                            <span>Check sitemap.html Now</span>
+                                        </button>
+                                        <button type="button" class="config-btn secondary config-btn--sm" id="btn-sw-clear-precache">
+                                            <svg-icon src="../ionicons/svg/close.svg" class="icon"></svg-icon>
+                                            <span>Clear Site Cache</span>
+                                        </button>
+                                        <button type="button" class="config-btn secondary config-btn--sm" id="btn-sw-clear-edits">
+                                            <svg-icon src="../ionicons/svg/trash.svg" class="icon"></svg-icon>
+                                            <span>Clear OPFS Preview Edits</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="btn-row btn-row--compact" style="margin-top: 0.85rem;">
+                                <button type="button" class="config-btn primary config-btn--sm" id="btn-persist-save">
+                                    <svg-icon src="../ionicons/svg/checkmark.svg" class="icon"></svg-icon>
+                                    <span>Save Persistence &amp; Caching Options</span>
+                                </button>
+                            </div>
+
+                            <div class="persist-subbox" id="persist-pending-subbox">
+                                <h4>Staged OPFS Edits Awaiting Publication</h4>
+                                <div id="persist-pending-status" class="status-text status-text--folder" style="margin-bottom: 0.75rem;">Checking staged queue...</div>
+                                <div class="btn-row btn-row--compact">
+                                    <a href="./fs-publish.html" class="config-btn secondary config-btn--sm" style="text-decoration: none;">
+                                        <svg-icon src="../ionicons/svg/document-text.svg" class="icon"></svg-icon>
+                                        <span>Inspect Diffs &amp; Publish</span>
+                                    </a>
+                                    <button type="button" class="btn-danger config-btn--sm" id="btn-clear-pending">
+                                        <svg-icon src="../ionicons/svg/trash.svg" class="icon"></svg-icon>
+                                        <span>Clear Pending Queue</span>
+                                    </button>
+                                </div>
+                                <div id="pending-clear-confirm" class="woosh-inline-confirm" role="alertdialog" aria-labelledby="pending-clear-confirm-copy">
+                                    <span id="pending-clear-confirm-copy"><strong>Clear pending staged file records?</strong> Live targets are not affected.</span>
+                                    <div class="btn-row btn-row--compact" style="margin-top: 0;">
+                                        <button type="button" class="btn-danger config-btn--sm" id="btn-clear-pending-confirm">Confirm Clear</button>
+                                        <button type="button" class="config-btn secondary config-btn--sm" id="btn-clear-pending-cancel">Cancel</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- ═══ AI PROVIDERS & API KEYS ═══ -->
+                        <div class="settings-panel" id="ai-providers-panel">
+                            <h3><svg-icon src="../ionicons/svg/hardware-chip.svg" class="icon"></svg-icon> <span>AI Providers &amp; API Keys</span></h3>
+                            <p>Configure your own API keys for <strong>Gemini</strong> and any <strong>OpenAI / OpenAI-compatible</strong> endpoint (such as OpenAI, Unsloth Studio, Ollama, or LM Studio) so the CMS AI Panel can inspect and operate on the current page. Keys remain strictly in this browser&rsquo;s <code>localStorage</code>.</p>
+
+                            <div id="ai-config-status" class="status-text" style="margin-bottom: 1rem;">Checking AI configuration...</div>
+
+                            <form id="woosh-ai-config-form">
+                                <div class="ai-field-grid">
+                                    <div class="woosh-form-group woosh-form-group--borderless">
+                                        <label for="ai-default-provider">Active Default Provider</label>
+                                        <select id="ai-default-provider" name="provider">
+                                            <option value="gemini">Google Gemini</option>
+                                            <option value="openai">OpenAI / Compatible (/v1/chat/completions)</option>
+                                        </select>
+                                        <p class="woosh-help-text">You can also switch providers live inside the AI Panel.</p>
+                                    </div>
+
+                                    <div class="woosh-form-group woosh-form-group--borderless">
+                                        <label for="ai-transport">Request Transport</label>
+                                        <select id="ai-transport" name="transport">
+                                            <option value="auto">Auto (Local Proxy &rarr; Direct Browser)</option>
+                                            <option value="proxy">Local Server Proxy Only (/_woosh_ai_proxy)</option>
+                                            <option value="direct">Direct Browser Fetch</option>
+                                        </select>
+                                        <p class="woosh-help-text">Auto uses the local WOOSH proxy when running via <code>server.js</code> to avoid CORS on custom endpoints.</p>
+                                    </div>
+                                </div>
+
+                                <div class="ai-provider-subbox" id="ai-gemini-subbox">
+                                    <h4>
+                                        <span>Google Gemini</span>
+                                        <span id="ai-gemini-key-state" class="cap-status cap-status--unsupported">No key</span>
+                                    </h4>
+
+                                    <div class="woosh-form-group">
+                                        <label for="ai-gemini-key">Gemini API Key</label>
+                                        <div class="ai-key-row">
+                                            <input type="password" id="ai-gemini-key" name="geminiApiKey" placeholder="AIza..." autocomplete="off" spellcheck="false" />
+                                            <button type="button" class="config-btn secondary config-btn--sm" id="btn-toggle-gemini-key" aria-label="Show or hide Gemini API key">Show</button>
+                                        </div>
+                                        <p class="woosh-help-text">Stored locally in <code>woosh.aiConfig</code>.</p>
+                                    </div>
+
+                                    <div class="ai-field-grid">
+                                        <div class="woosh-form-group woosh-form-group--borderless">
+                                            <label for="ai-gemini-model">Gemini Model</label>
+                                            <input type="text" id="ai-gemini-model" name="geminiModel" list="ai-gemini-model-list" placeholder="gemini-4-hydrogen" />
+                                            <datalist id="ai-gemini-model-list">
+                                                <option value="gemini-4-hydrogen"></option>
+                                                <option value="gemini-4-neon"></option>
+                                                <option value="gemini-4-carbon"></option>
+                                                <option value="gemini-3.5-flash-lite"></option>
+                                            </datalist>
+                                        </div>
+
+                                        <div class="woosh-form-group woosh-form-group--borderless">
+                                            <label for="ai-gemini-base-url">Gemini API Base URL</label>
+                                            <input type="url" id="ai-gemini-base-url" name="geminiBaseUrl" placeholder="https://generativelanguage.googleapis.com" />
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="ai-provider-subbox" id="ai-openai-subbox">
+                                    <h4>
+                                        <span>OpenAI / Compatible API</span>
+                                        <span id="ai-openai-key-state" class="cap-status cap-status--unsupported">No key</span>
+                                    </h4>
+
+                                    <div class="woosh-form-group">
+                                        <label for="ai-openai-key">OpenAI / Compatible API Key</label>
+                                        <div class="ai-key-row">
+                                            <input type="password" id="ai-openai-key" name="openaiApiKey" placeholder="sk-... or sk-unsloth-..." autocomplete="off" spellcheck="false" />
+                                            <button type="button" class="config-btn secondary config-btn--sm" id="btn-toggle-openai-key" aria-label="Show or hide OpenAI API key">Show</button>
+                                        </div>
+                                        <p class="woosh-help-text">Sent via <code>Authorization: Bearer ...</code>. Works with OpenAI keys, Unsloth Studio (<code>sk-unsloth-...</code>), or any placeholder for keyless local servers.</p>
+                                    </div>
+
+                                    <div class="ai-field-grid">
+                                        <div class="woosh-form-group woosh-form-group--borderless">
+                                            <label for="ai-openai-base-url">OpenAI Endpoint Base URL</label>
+                                            <input type="url" id="ai-openai-base-url" name="openaiBaseUrl" placeholder="https://api.openai.com" />
+                                            <p class="woosh-help-text">Accepts a base origin (<code>https://api.openai.com</code>, <code>http://localhost:8888</code>), <code>.../v1</code>, or a full <code>.../v1/chat/completions</code> URL.</p>
+                                        </div>
+
+                                        <div class="woosh-form-group woosh-form-group--borderless">
+                                            <label for="ai-openai-model">OpenAI / Compatible Model</label>
+                                            <div class="ai-key-row">
+                                                <input type="text" id="ai-openai-model" name="openaiModel" list="ai-openai-model-list" placeholder="gpt-4.1-mini" />
+                                                <button type="button" class="config-btn secondary config-btn--sm" id="btn-fetch-openai-models">List Models</button>
+                                            </div>
+                                            <datalist id="ai-openai-model-list">
+                                                <option value="gpt-4.1"></option>
+                                                <option value="gpt-4.1-mini"></option>
+                                                <option value="gpt-4o"></option>
+                                                <option value="o4-mini"></option>
+                                            </datalist>
+                                            <select id="ai-openai-model-select" aria-label="Fetched OpenAI models" style="margin-top: 0.45rem;" hidden></select>
+                                            <p class="woosh-help-text" id="ai-openai-models-status">Click <strong>List Models</strong> to query <code>/v1/models</code> from the Base URL above.</p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="woosh-form-group" style="margin-top: 1rem;">
+                                    <label class="checkbox-label">
+                                        <input type="checkbox" id="ai-confirm-edits" name="confirmEdits" />
+                                        <span><strong>Require confirmation before applying AI page edits</strong> &mdash; preview proposed page operations with Apply / Dismiss controls instead of applying immediately</span>
+                                    </label>
+                                </div>
+
+                                <div class="woosh-form-group woosh-form-group--borderless">
+                                    <label for="ai-system-prompt">Additional System Instructions (optional)</label>
+                                    <textarea id="ai-system-prompt" name="systemPrompt" rows="2" placeholder="e.g. Keep copy concise, preserve existing CSS classes, write in British English..."></textarea>
+                                </div>
+
+                                <div class="form-actions">
+                                    <button type="button" class="btn-danger" id="btn-clear-ai-keys">
+                                        <svg-icon src="../ionicons/svg/trash.svg" class="icon"></svg-icon>
+                                        <span>Clear Saved Keys</span>
+                                    </button>
+                                    <button type="submit" class="config-btn primary" id="btn-save-ai-config">
+                                        <svg-icon src="../ionicons/svg/save.svg" class="icon"></svg-icon>
+                                        <span>Save AI Configuration</span>
+                                    </button>
+                                </div>
+                            </form>
+
+                            <div class="ai-skills-subbox" id="ai-skills-manager">
+                                <div class="ai-skills-header">
+                                    <div>
+                                        <h4>
+                                            <svg-icon src="../ionicons/svg/sparkles.svg" class="icon"></svg-icon>
+                                            <span>AI Skill Manager (Declarative Prompts)</span>
+                                        </h4>
+                                        <p class="woosh-help-text" style="margin: 0.25rem 0 0;">
+                                            Manage reusable <code>SKILL.md</code> (Markdown) and <code>.json</code> skill packs stored in browser <code>localStorage</code>. Active skills append their rules to the AI Panel&rsquo;s system prompt for matching CMS edit roles.
+                                        </p>
+                                    </div>
+                                    <span id="ai-skills-budget" class="cap-status cap-status--supported">0 active &middot; ~0 tok</span>
+                                </div>
+
+                                <div id="ai-skills-budget-warning" class="woosh-warning-alert" role="status" aria-live="polite"></div>
+
+                                <div class="btn-row btn-row--compact" style="margin-bottom: 0.9rem;">
+                                    <button type="button" class="config-btn primary config-btn--sm" id="btn-skill-new">
+                                        <svg-icon src="../ionicons/svg/add.svg" class="icon"></svg-icon>
+                                        <span>New Skill</span>
+                                    </button>
+                                    <button type="button" class="config-btn secondary config-btn--sm" id="btn-skill-import-file">
+                                        <svg-icon src="../ionicons/svg/cloud-upload.svg" class="icon"></svg-icon>
+                                        <span>Import .md / .json</span>
+                                    </button>
+                                    <input type="file" id="ai-skill-file-input" accept=".md,.markdown,.txt,.json" multiple hidden />
+                                    <button type="button" class="config-btn secondary config-btn--sm" id="btn-skill-import-paste">
+                                        <svg-icon src="../ionicons/svg/clipboard.svg" class="icon"></svg-icon>
+                                        <span>Paste Skill</span>
+                                    </button>
+                                    <button type="button" class="config-btn secondary config-btn--sm" id="btn-skill-export-all">
+                                        <svg-icon src="../ionicons/svg/download.svg" class="icon"></svg-icon>
+                                        <span>Export All (.json)</span>
+                                    </button>
+                                    <button type="button" class="config-btn secondary config-btn--sm" id="btn-skill-restore-starters">
+                                        <svg-icon src="../ionicons/svg/refresh.svg" class="icon"></svg-icon>
+                                        <span>Restore Starters</span>
+                                    </button>
+                                </div>
+
+                                <!-- Paste / Import Review Box -->
+                                <div id="ai-skill-import-box" class="ai-skill-editor-box" hidden>
+                                    <div class="ai-skill-editor-head">
+                                        <h5>Import &amp; Inspect Skills</h5>
+                                        <button type="button" class="config-btn secondary config-btn--sm" id="btn-skill-import-close">
+                                            <svg-icon src="../ionicons/svg/close.svg" class="icon"></svg-icon>
+                                            <span>Close</span>
+                                        </button>
+                                    </div>
+                                    <div id="ai-skill-paste-wrap">
+                                        <div class="woosh-form-group woosh-form-group--borderless">
+                                            <label for="ai-skill-paste-input">Paste <code>SKILL.md</code> Markdown (optional YAML frontmatter) or JSON bundle</label>
+                                            <textarea id="ai-skill-paste-input" rows="5" placeholder="---&#10;name: Brand Voice&#10;description: Crisp active-voice editorial style&#10;roles: [social, editor, admin]&#10;---&#10;Write short active-voice paragraphs and preserve semantic HTML5."></textarea>
+                                        </div>
+                                        <div class="btn-row btn-row--compact" style="margin-bottom: 0.75rem;">
+                                            <button type="button" class="config-btn secondary config-btn--sm" id="btn-skill-parse-paste">
+                                                <svg-icon src="../ionicons/svg/code-slash.svg" class="icon"></svg-icon>
+                                                <span>Preview Pasted Skill</span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div id="ai-skill-preview-wrap" hidden>
+                                        <p class="woosh-help-text" id="ai-skill-preview-summary" style="margin-top: 0; font-weight: 600;"></p>
+                                        <div id="ai-skill-preview-list" class="ai-skill-preview-list"></div>
+                                        <div class="btn-row btn-row--compact">
+                                            <button type="button" class="config-btn primary config-btn--sm" id="btn-skill-confirm-import">
+                                                <svg-icon src="../ionicons/svg/checkmark.svg" class="icon"></svg-icon>
+                                                <span>Import (Keep Inactive)</span>
+                                            </button>
+                                            <button type="button" class="config-btn secondary config-btn--sm" id="btn-skill-confirm-import-activate">
+                                                <svg-icon src="../ionicons/svg/flash.svg" class="icon"></svg-icon>
+                                                <span>Import &amp; Activate</span>
+                                            </button>
+                                            <button type="button" class="config-btn secondary config-btn--sm" id="btn-skill-cancel-preview">Cancel</button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Inline Create / Edit Skill Editor -->
+                                <div id="ai-skill-editor-box" class="ai-skill-editor-box" hidden>
+                                    <div class="ai-skill-editor-head">
+                                        <h5 id="ai-skill-editor-title">New AI Skill</h5>
+                                        <button type="button" class="config-btn secondary config-btn--sm" id="btn-skill-editor-cancel">
+                                            <svg-icon src="../ionicons/svg/close.svg" class="icon"></svg-icon>
+                                            <span>Cancel</span>
+                                        </button>
+                                    </div>
+                                    <input type="hidden" id="ai-skill-edit-prev-id" value="" />
+                                    <div class="ai-field-grid">
+                                        <div class="woosh-form-group woosh-form-group--borderless">
+                                            <label for="ai-skill-name">Skill Name</label>
+                                            <input type="text" id="ai-skill-name" placeholder="e.g. Accessibility Reviewer" maxlength="120" />
+                                        </div>
+                                        <div class="woosh-form-group woosh-form-group--borderless">
+                                            <label for="ai-skill-id">Slug ID (optional)</label>
+                                            <input type="text" id="ai-skill-id" placeholder="auto-generated-from-name" maxlength="64" />
+                                        </div>
+                                    </div>
+                                    <div class="woosh-form-group woosh-form-group--borderless" style="margin-top: 0.75rem;">
+                                        <label for="ai-skill-desc">Short Description</label>
+                                        <input type="text" id="ai-skill-desc" placeholder="One-line summary of what this skill enforces" maxlength="280" />
+                                    </div>
+                                    <div class="woosh-form-group woosh-form-group--borderless" style="margin-top: 0.75rem;">
+                                        <label>Allowed CMS Edit Roles</label>
+                                        <div class="ai-skill-roles-row">
+                                            <label class="checkbox-label">
+                                                <input type="checkbox" class="ai-skill-role-check" value="social" checked />
+                                                <span>Social</span>
+                                            </label>
+                                            <label class="checkbox-label">
+                                                <input type="checkbox" class="ai-skill-role-check" value="editor" checked />
+                                                <span>Editor</span>
+                                            </label>
+                                            <label class="checkbox-label">
+                                                <input type="checkbox" class="ai-skill-role-check" value="admin" checked />
+                                                <span>Admin</span>
+                                            </label>
+                                        </div>
+                                    </div>
+                                    <div class="woosh-form-group woosh-form-group--borderless" style="margin-top: 0.75rem;">
+                                        <label for="ai-skill-starter">Optional Quick Starter Prompt (shown when active in empty chat)</label>
+                                        <input type="text" id="ai-skill-starter" placeholder="e.g. Audit heading levels, alt text, and link labels on this page." maxlength="1000" />
+                                    </div>
+                                    <div class="woosh-form-group woosh-form-group--borderless" style="margin-top: 0.75rem;">
+                                        <label for="ai-skill-instructions">
+                                            Declarative Instructions
+                                            <span id="ai-skill-editor-tokens" class="woosh-help-text" style="display: inline; font-weight: 500; margin-left: 0.45rem;">(0 chars · ~0 tok)</span>
+                                        </label>
+                                        <textarea id="ai-skill-instructions" rows="6" placeholder="Write rules, formatting guidelines, or SEO constraints appended when this skill is enabled..."></textarea>
+                                    </div>
+                                    <div class="woosh-form-group woosh-form-group--borderless" style="margin-top: 0.65rem;">
+                                        <label class="checkbox-label">
+                                            <input type="checkbox" id="ai-skill-enabled" />
+                                            <span>Activate immediately after saving</span>
+                                        </label>
+                                    </div>
+                                    <div class="btn-row btn-row--compact" style="margin-top: 0.85rem;">
+                                        <button type="button" class="config-btn primary config-btn--sm" id="btn-skill-save">
+                                            <svg-icon src="../ionicons/svg/save.svg" class="icon"></svg-icon>
+                                            <span>Save Skill</span>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div id="ai-skills-list" class="ai-skills-list"></div>
+                            </div>
+                        </div>
+
+                        <div class="config-back-link">
+                            <a href="./config.html">&larr; Back to Site Configuration</a>
+                            &middot;
+                            <a href="./fs-publish.html">Local Folder Publishing</a>
+                            &middot;
+                            <a href="./cf-worker.html">CF Worker Config</a>
+                            &middot;
+                            <a href="./git-worker.html">Git Worker Config</a>
+                            &middot;
+                            <a href="/">Built Site</a>
+                        </div>
+                    </div>
+                </article>
+                <include-html src="../site/assets/sidebar.html" shadow="none"></include-html>
+            </div>
+        </main>
+        <footer>
+            <include-html src="../site/assets/footer.html"></include-html>
+        </footer>
+
+        <script type="module">
+            import {
+                DEFAULT_SITEMAP_PATH,
+                loadSiteConfig,
+                saveSiteConfig,
+                discoverAndLoadSitemapConfig,
+                getCachedSiteConfig,
+                detectEditingOriginContext,
+                resolveConfiguredSitemapUrlPath,
+            } from "../lib/siteConfigStore.js";
+            import { getStoredDirHandle, storeDirHandle, clearStoredDirHandle, verifyDirPermission, validateMasterDirectory } from "../lib/dirStore.js";
+            import { writeFileToDir, downloadAsBlob } from "../lib/fileIO.js";
+            import { generateRootServiceWorkerScript } from "../lib/swGenerator.js";
+            import { escapeHtml, extractDomainFromUrl, sanitizeDomain } from "../lib/utils.js";
+            import {
+                loadPersistPrefs,
+                savePersistPrefs,
+                loadSwCachePrefs,
+                saveSwCachePrefs,
+                probeAllPersistenceCapabilities,
+                syncServiceWorkerWithPrefs,
+                warmSwPrecache,
+                checkSwSitemapNow,
+                clearSwPrecache,
+                clearLocalPreviewEdits,
+                getSwStatus,
+                getPendingChanges,
+                clearPendingChanges,
+                SW_CACHE_CHECK_INTERVAL_MS,
+            } from "../lib/persistStore.js";
+            import {
+                OPENAI_MODEL_PRESETS,
+                loadAiConfig,
+                saveAiConfig,
+                clearAiApiKeys,
+                maskApiKey,
+            } from "./lib/aiConfigStore.js";
+            import { listOpenAiModels } from "./lib/aiClient.js";
+            import {
+                AI_SKILLS_CHANGED_EVENT,
+                AI_SKILL_WARN_TOKENS,
+                loadAiSkills,
+                upsertAiSkill,
+                deleteAiSkill,
+                toggleAiSkill,
+                importAiSkills,
+                restoreStarterAiSkills,
+                estimateSkillTokens,
+                serializeSkillMarkdown,
+                serializeSkillsExportJson,
+                parseSkillsImportPayload,
+            } from "./lib/aiSkillStore.js";
+
+            const successMsg = document.getElementById("woosh-success-msg");
+            const errorMsg = document.getElementById("woosh-error-msg");
+            const warningMsg = document.getElementById("woosh-warning-msg");
+
+            const originContextBanner = document.getElementById("origin-context-banner");
+            const originContextBadge = document.getElementById("origin-context-badge");
+            const originContextDetails = document.getElementById("origin-context-details");
+
+            const domainForm = document.getElementById("woosh-advanced-domain-form");
+            const baseUrlInput = document.getElementById("config-baseUrl");
+            const domainInput = document.getElementById("config-domain");
+            const btnUseCurrentOrigin = document.getElementById("btn-use-current-origin");
+            const btnClearDomainFields = document.getElementById("btn-clear-domain-fields");
+
+            const folderStatus = document.getElementById("folder-status");
+            const folderValidationWarning = document.getElementById("folder-validation-warning");
+            const btnSelectFolder = document.getElementById("btn-select-folder");
+            const btnDisconnectFolder = document.getElementById("btn-disconnect-folder");
+
+            const persistOpfsCheck = document.getElementById("persist-use-opfs");
+            const persistSwCacheCheck = document.getElementById("persist-use-sw-cache");
+            const persistDownloadCheck = document.getElementById("persist-use-download");
+            const persistFsApiCheck = document.getElementById("persist-use-fs-api");
+            const persistPendingSubbox = document.getElementById("persist-pending-subbox");
+            const swPathPrefixesInput = document.getElementById("sw-path-prefixes");
+            const swPrecacheUrlsInput = document.getElementById("sw-precache-urls");
+            const swStatusText = document.getElementById("sw-status-text");
+            const persistPendingStatus = document.getElementById("persist-pending-status");
+            const btnPersistSave = document.getElementById("btn-persist-save");
+            const btnSwRegenerate = document.getElementById("btn-sw-regenerate");
+            const btnSwWarmPrecache = document.getElementById("btn-sw-warm-precache");
+            const btnSwCheckSitemap = document.getElementById("btn-sw-check-sitemap");
+            const btnSwClearPrecache = document.getElementById("btn-sw-clear-precache");
+            const btnSwClearEdits = document.getElementById("btn-sw-clear-edits");
+            const btnClearPending = document.getElementById("btn-clear-pending");
+            const pendingClearConfirmBox = document.getElementById("pending-clear-confirm");
+            const btnClearPendingConfirm = document.getElementById("btn-clear-pending-confirm");
+            const btnClearPendingCancel = document.getElementById("btn-clear-pending-cancel");
+            const fsMasterDirSubbox = document.getElementById("fs-master-dir-subbox");
+
+            let loadedSiteConfig = null;
+            let isDomainUserModified = false;
+            let warningTimeoutId = null;
+            let remoteWorkersEnabled = { cf: false, git: false };
+
+            function showSuccess(msg) {
+                if (!successMsg) return;
+                successMsg.textContent = msg;
+                successMsg.classList.add("visible");
+                setTimeout(() => successMsg.classList.remove("visible"), 3500);
+            }
+
+            function showError(msg) {
+                if (!errorMsg) return;
+                errorMsg.textContent = msg;
+                errorMsg.classList.add("visible");
+                setTimeout(() => errorMsg.classList.remove("visible"), 5000);
+            }
+
+            function showWarning(msg) {
+                if (!warningMsg) return;
+                if (warningTimeoutId) clearTimeout(warningTimeoutId);
+                if (!msg) {
+                    warningMsg.textContent = "";
+                    warningMsg.classList.remove("visible");
+                    return;
+                }
+                warningMsg.textContent = msg;
+                warningMsg.classList.add("visible");
+                warningTimeoutId = setTimeout(() => {
+                    warningMsg.classList.remove("visible");
+                    warningTimeoutId = null;
+                }, 9000);
+            }
+
+            function updateOriginContextBanner(configData, { sourcePath = null, cached = Boolean(getCachedSiteConfig()) } = {}) {
+                if (!originContextBanner || !originContextBadge || !originContextDetails) return;
+                const ctx = detectEditingOriginContext(configData);
+                originContextBanner.classList.remove("origin-context-banner--local", "origin-context-banner--live", "origin-context-banner--missing");
+
+                if (!configData) {
+                    originContextBanner.classList.add("origin-context-banner--missing");
+                    originContextBadge.textContent = "Site Configuration Not Found";
+                    originContextDetails.textContent =
+                        "Open Site Configuration to locate or initialize your sitemap.html.";
+                    return;
+                }
+
+                const sourceDesc = sourcePath ? `Source: ${sourcePath}` : `Sitemap: ${resolveConfiguredSitemapUrlPath(configData)}`;
+                const cacheDesc = cached ? "localStorage cached" : "not cached";
+
+                if (ctx.isLocalDev) {
+                    originContextBanner.classList.add("origin-context-banner--local");
+                    originContextBadge.textContent = "Editing Context: Local Dev Server";
+                    const targetLabel = ctx.configuredBaseUrl || ctx.configuredDomain || "none set (relative canonical URLs)";
+                    originContextDetails.textContent = `${ctx.currentOrigin || window.location.host} -> production target: ${targetLabel} (${sourceDesc}, ${cacheDesc}).`;
+                } else {
+                    originContextBanner.classList.add("origin-context-banner--live");
+                    originContextBadge.textContent = "Editing Context: Own Live Address";
+                    originContextDetails.textContent = `${ctx.currentOrigin || window.location.origin} (${sourceDesc}, ${cacheDesc}).`;
+                }
+            }
+
+            function populateDomainForm(configData) {
+                loadedSiteConfig = configData || null;
+                if (!configData) return;
+                if (baseUrlInput) baseUrlInput.value = configData.baseUrl || "";
+                if (domainInput) domainInput.value = configData.domain || "";
+                isDomainUserModified = Boolean(configData.domain);
+            }
+
+            baseUrlInput?.addEventListener("input", () => {
+                const derived = extractDomainFromUrl(baseUrlInput.value);
+                if (derived && domainInput && (!domainInput.value || !isDomainUserModified)) {
+                    domainInput.value = derived;
+                }
+            });
+
+            domainInput?.addEventListener("input", () => {
+                isDomainUserModified = true;
+            });
+
+            domainInput?.addEventListener("blur", () => {
+                if (domainInput.value) {
+                    domainInput.value = sanitizeDomain(domainInput.value);
+                }
+            });
+
+            btnUseCurrentOrigin?.addEventListener("click", () => {
+                const origin = window.location.origin;
+                const host = window.location.hostname;
+                if (baseUrlInput && origin && origin !== "null") {
+                    baseUrlInput.value = origin;
+                }
+                if (domainInput && host) {
+                    domainInput.value = sanitizeDomain(host);
+                    isDomainUserModified = false;
+                }
+                showSuccess("Filled Base URL and Domain from the current browser origin. Click Save to apply.");
+            });
+
+            btnClearDomainFields?.addEventListener("click", () => {
+                if (baseUrlInput) baseUrlInput.value = "";
+                if (domainInput) domainInput.value = "";
+                isDomainUserModified = false;
+                showSuccess("Cleared Domain & Base URL inputs. Click Save to remove overrides.");
+            });
+
+            domainForm?.addEventListener("submit", async (e) => {
+                e.preventDefault();
+                let nextBaseUrl = String(baseUrlInput?.value || "").trim();
+                if (nextBaseUrl && !/^https?:\/\//i.test(nextBaseUrl)) {
+                    nextBaseUrl = "https://" + nextBaseUrl;
+                }
+                if (baseUrlInput) baseUrlInput.value = nextBaseUrl;
+
+                let nextDomain = String(domainInput?.value || "").trim();
+                if (nextDomain) {
+                    nextDomain = sanitizeDomain(nextDomain);
+                } else if (nextBaseUrl) {
+                    nextDomain = extractDomainFromUrl(nextBaseUrl);
+                }
+                if (domainInput) domainInput.value = nextDomain;
+
+                try {
+                    const existing =
+                        loadedSiteConfig ||
+                        (await loadSiteConfig({ forceRefresh: true }).catch(() => null)) ||
+                        getCachedSiteConfig() || {
+                            name: {
+                                title: "My Website",
+                                description: "A self-editing webpage powered by WOOSH CMS.",
+                            },
+                            sitemap: { path: DEFAULT_SITEMAP_PATH },
+                        };
+
+                    const mergedConfig = {
+                        ...existing,
+                        baseUrl: nextBaseUrl,
+                        domain: nextDomain,
+                    };
+
+                    const result = await saveSiteConfig(mergedConfig);
+                    if (result.aborted) return;
+
+                    populateDomainForm(mergedConfig);
+                    updateOriginContextBanner(mergedConfig, { sourcePath: result.path, cached: true });
+                    await updateFolderStatus();
+                    showSuccess("Domain & Base URL saved to sitemap meta tags and cached in localStorage.");
+                } catch (err) {
+                    showError("Failed to save Domain & Base URL: " + err.message);
+                }
+            });
+
+            // ── Directory Handle Management ──
+            function renderFolderValidationWarning(validation, dirName = "") {
+                if (!folderValidationWarning) return;
+                if (!validation || validation.ok || !Array.isArray(validation.warnings) || validation.warnings.length === 0) {
+                    folderValidationWarning.innerHTML = "";
+                    folderValidationWarning.classList.remove("visible");
+                    return;
+                }
+                const itemsHtml = validation.warnings
+                    .map((msg) => `<li>${escapeHtml(msg)}</li>`)
+                    .join("");
+                folderValidationWarning.innerHTML = `
+                    <div class="woosh-warning-alert-title">
+                        <strong>Directory check warning for &ldquo;${escapeHtml(dirName)}&rdquo;:</strong>
+                        This may not be the right directory.
+                    </div>
+                    <ul class="woosh-warning-alert-list">${itemsHtml}</ul>
+                `;
+                folderValidationWarning.classList.add("visible");
+            }
+
+            async function updateFolderStatus() {
+                if (!folderStatus) return null;
+                if (!("showDirectoryPicker" in window)) {
+                    folderStatus.innerHTML = "<span class='folder-status--error'>Unsupported in this browser: Directory Picker API is unavailable.</span>";
+                    btnDisconnectFolder?.classList.remove("visible");
+                    renderFolderValidationWarning(null);
+                    return null;
+                }
+                const handle = await getStoredDirHandle();
+                if (!handle) {
+                    folderStatus.innerHTML = "<span class='folder-status--error'>No local site directory connected.</span>";
+                    btnDisconnectFolder?.classList.remove("visible");
+                    renderFolderValidationWarning(null);
+                    return null;
+                }
+                const permitted = await verifyDirPermission(handle, true);
+                if (permitted) {
+                    const activeConfig = loadedSiteConfig || (await loadSiteConfig().catch(() => null));
+                    const validation = await validateMasterDirectory(handle, { config: activeConfig });
+                    renderFolderValidationWarning(validation, handle.name);
+                    if (validation.ok) {
+                        folderStatus.innerHTML = `<span class='folder-status--connected'>Connected to directory: <b>${escapeHtml(handle.name)}</b> (Read/Write access active)</span>`;
+                    } else {
+                        folderStatus.innerHTML = `<span class='folder-status--warning'>Connected to directory: <b>${escapeHtml(handle.name)}</b> (Read/Write access active &mdash; check warning below)</span>`;
+                    }
+                    btnDisconnectFolder?.classList.add("visible");
+                    return validation;
+                } else {
+                    folderStatus.innerHTML = `<span class='folder-status--warning'>Directory <b>${escapeHtml(handle.name)}</b> is saved, but permission is required. Click below to grant access.</span>`;
+                    btnDisconnectFolder?.classList.add("visible");
+                    renderFolderValidationWarning(null);
+                    return null;
+                }
+            }
+
+            btnSelectFolder?.addEventListener("click", async () => {
+                try {
+                    if (!("showDirectoryPicker" in window)) {
+                        showError("Directory Picker API is not supported in this browser.");
+                        return;
+                    }
+                    const handle = await window.showDirectoryPicker({ mode: "readwrite" });
+                    await storeDirHandle(handle);
+                    const validation = await updateFolderStatus();
+                    if (validation && !validation.ok) {
+                        showWarning(
+                            `Warning: "${handle.name}" was connected, but ${validation.warnings.join(" ")}`
+                        );
+                    } else {
+                        showWarning("");
+                        showSuccess(`Directory "${handle.name}" connected.`);
+                    }
+                } catch (err) {
+                    if (err.name !== "AbortError") {
+                        showError("Directory selection failed: " + err.message);
+                    }
+                }
+            });
+
+            btnDisconnectFolder?.addEventListener("click", async () => {
+                await clearStoredDirHandle();
+                showWarning("");
+                await updateFolderStatus();
+                showSuccess("Local directory disconnected.");
+            });
+
+            // ── Persistence & Published-Site Service Worker Caching ──
+            function syncPersistOptionVisibility() {
+                const fsApiEnabled = Boolean(persistFsApiCheck?.checked);
+                const pendingCount = getPendingChanges().length;
+
+                if (fsMasterDirSubbox) fsMasterDirSubbox.hidden = !fsApiEnabled;
+                if (persistPendingSubbox) {
+                    persistPendingSubbox.hidden = !(remoteWorkersEnabled.cf || remoteWorkersEnabled.git || pendingCount > 0);
+                }
+            }
+
+            function setCapBadge(badgeId, rowId, supported, unsupportedLabel, supportedLabel = "Supported") {
+                const badge = document.getElementById(badgeId);
+                const row = document.getElementById(rowId);
+                if (badge) {
+                    badge.textContent = supported ? supportedLabel : unsupportedLabel;
+                    badge.className = `cap-status ${supported ? "cap-status--supported" : "cap-status--unsupported"}`;
+                }
+                if (row) {
+                    row.classList.toggle("is-unsupported", !supported);
+                }
+            }
+
+            async function refreshBrowserCapabilities() {
+                const browserCaps = await probeAllPersistenceCapabilities();
+
+                setCapBadge(
+                    "cap-badge-opfs",
+                    "persist-row-opfs",
+                    browserCaps.opfs.supported,
+                    "Unsupported in this browser",
+                    "Supported"
+                );
+                if (persistOpfsCheck) {
+                    persistOpfsCheck.disabled = !browserCaps.opfs.supported;
+                    if (!browserCaps.opfs.supported) persistOpfsCheck.checked = false;
+                }
+
+                setCapBadge(
+                    "cap-badge-sw-cache",
+                    "persist-row-sw-cache",
+                    browserCaps.swCache.supported,
+                    `Unsupported (${browserCaps.swCache.reason || "unavailable"})`,
+                    "Supported"
+                );
+                if (persistSwCacheCheck) {
+                    persistSwCacheCheck.disabled = !browserCaps.swCache.supported;
+                    if (!browserCaps.swCache.supported) persistSwCacheCheck.checked = false;
+                }
+                if (btnSwWarmPrecache) btnSwWarmPrecache.disabled = !browserCaps.swCache.supported;
+                if (btnSwCheckSitemap) btnSwCheckSitemap.disabled = !browserCaps.swCache.supported;
+                if (btnSwClearPrecache) btnSwClearPrecache.disabled = !browserCaps.swCache.supported;
+
+                setCapBadge(
+                    "cap-badge-download",
+                    "persist-row-download",
+                    browserCaps.download.supported,
+                    "Unsupported in this browser",
+                    "Supported"
+                );
+                if (persistDownloadCheck) {
+                    persistDownloadCheck.disabled = !browserCaps.download.supported;
+                    if (!browserCaps.download.supported) persistDownloadCheck.checked = false;
+                }
+
+                setCapBadge(
+                    "cap-badge-fs-api",
+                    "persist-row-fs-api",
+                    browserCaps.fsApi.supported,
+                    "Unsupported in this browser",
+                    browserCaps.fsApi.dirPickerSupported ? "Supported" : "Single-file only"
+                );
+                if (persistFsApiCheck) {
+                    persistFsApiCheck.disabled = !browserCaps.fsApi.supported;
+                    if (!browserCaps.fsApi.supported) persistFsApiCheck.checked = false;
+                }
+                const dirUnsupported = !browserCaps.fsApi.dirPickerSupported;
+                if (fsMasterDirSubbox) fsMasterDirSubbox.classList.toggle("is-disabled", dirUnsupported);
+                if (btnSelectFolder) {
+                    btnSelectFolder.disabled = dirUnsupported;
+                    if (dirUnsupported) btnSelectFolder.title = "Directory picker is unsupported in this browser";
+                }
+                if (btnDisconnectFolder) {
+                    btnDisconnectFolder.disabled = dirUnsupported;
+                }
+                if (dirUnsupported && folderStatus) {
+                    folderStatus.innerHTML = "<span class='folder-status--error'>Unsupported in this browser: Directory Picker API is unavailable.</span>";
+                }
+
+                return browserCaps;
+            }
+
+            async function refreshSwAndPendingStatus() {
+                const pending = getPendingChanges();
+                if (persistPendingStatus) {
+                    persistPendingStatus.textContent =
+                        pending.length === 0
+                            ? "0 pending staged files awaiting explicit publication."
+                            : `${pending.length} staged ${pending.length === 1 ? "file" : "files"} awaiting publication: ${pending.map((p) => p.path).slice(0, 6).join(", ")}${pending.length > 6 ? "..." : ""}`;
+                }
+                try {
+                    const status = await getSwStatus();
+                    if (!swStatusText) return;
+                    if (!status.supported) {
+                        swStatusText.textContent = "Service Workers are not supported in this browser.";
+                    } else if (!status.registered && status.scriptMissing) {
+                        swStatusText.textContent = "Root /woosh-sw.js not found yet. Click \"Regenerate /woosh-sw.js\" to generate it for your site root (/).";
+                    } else if (!status.registered) {
+                        swStatusText.textContent = "Service Worker ready at /woosh-sw.js (save caching options to register).";
+                    } else {
+                        const cfgPrefixes = status.config?.pathPrefixes || [];
+                        const lastCheckTs = status.checkState?.lastCheckedAt
+                            ? new Date(status.checkState.lastCheckedAt).toLocaleTimeString()
+                            : "pending";
+                        swStatusText.textContent =
+                            `SW active (${cfgPrefixes.length} path prefix(es), 5m sitemap check; last checked ${lastCheckTs}) · Site cache: ${status.precacheCount || 0} asset(s) · Local OPFS edits: ${status.editsCount || 0} · Tombstones: ${status.tombstonesCount || 0}.`;
+                    }
+                } catch {}
+            }
+
+            async function renderPersistPanel() {
+                const prefs = loadPersistPrefs();
+                const swCachePrefs = loadSwCachePrefs();
+                if (persistOpfsCheck) persistOpfsCheck.checked = prefs.useOpfs;
+                if (persistSwCacheCheck) persistSwCacheCheck.checked = prefs.useSwCache;
+                if (persistDownloadCheck) persistDownloadCheck.checked = prefs.useDownload;
+                if (persistFsApiCheck) persistFsApiCheck.checked = prefs.useFsApi;
+                if (swPathPrefixesInput) {
+                    swPathPrefixesInput.value = (swCachePrefs.pathPrefixes || []).join("\n");
+                }
+                if (swPrecacheUrlsInput) {
+                    swPrecacheUrlsInput.value = (swCachePrefs.precacheUrls || []).join("\n");
+                }
+
+                await refreshBrowserCapabilities();
+                await refreshSwAndPendingStatus();
+                syncPersistOptionVisibility();
+            }
+
+            function readSwCachingFormInputs() {
+                const savedSw = saveSwCachePrefs({
+                    pathPrefixes: swPathPrefixesInput?.value ?? "",
+                    precacheUrls: swPrecacheUrlsInput?.value ?? "",
+                    checkIntervalMs: SW_CACHE_CHECK_INTERVAL_MS,
+                });
+                if (swPathPrefixesInput) swPathPrefixesInput.value = savedSw.pathPrefixes.join("\n");
+                if (swPrecacheUrlsInput) swPrecacheUrlsInput.value = savedSw.precacheUrls.join("\n");
+                return savedSw;
+            }
+
+            async function applyAndSavePersistPrefs({ showToast = true } = {}) {
+                const useOpfs = Boolean(persistOpfsCheck?.checked && !persistOpfsCheck?.disabled);
+                const useSwCache = Boolean(persistSwCacheCheck?.checked && !persistSwCacheCheck?.disabled);
+                const useDownload = Boolean(persistDownloadCheck?.checked && !persistDownloadCheck?.disabled);
+                const useFsApi = Boolean(persistFsApiCheck?.checked && !persistFsApiCheck?.disabled);
+                const swCachePrefs = readSwCachingFormInputs();
+
+                const saved = savePersistPrefs({
+                    useOpfs,
+                    useSwCache,
+                    useDownload,
+                    useFsApi,
+                });
+
+                try {
+                    await syncServiceWorkerWithPrefs({
+                        ...saved,
+                        pathPrefixes: swCachePrefs.pathPrefixes,
+                        precacheUrls: swCachePrefs.precacheUrls,
+                        checkIntervalMs: swCachePrefs.checkIntervalMs,
+                    });
+                } catch (err) {
+                    showError("Service Worker configuration warning: " + err.message);
+                }
+
+                await refreshBrowserCapabilities();
+                await refreshSwAndPendingStatus();
+                syncPersistOptionVisibility();
+                if (showToast) {
+                    showSuccess("Persistence and Service Worker prefix caching options saved.");
+                }
+            }
+
+            btnPersistSave?.addEventListener("click", () => applyAndSavePersistPrefs({ showToast: true }));
+            persistOpfsCheck?.addEventListener("change", () => {
+                syncPersistOptionVisibility();
+                applyAndSavePersistPrefs({ showToast: false });
+            });
+            persistSwCacheCheck?.addEventListener("change", syncPersistOptionVisibility);
+            persistDownloadCheck?.addEventListener("change", syncPersistOptionVisibility);
+            persistFsApiCheck?.addEventListener("change", syncPersistOptionVisibility);
+
+            btnSwRegenerate?.addEventListener("click", async () => {
+                try {
+                    const swCachePrefs = readSwCachingFormInputs();
+                    const script = generateRootServiceWorkerScript({
+                        pathPrefixes: swCachePrefs.pathPrefixes,
+                        precacheUrls: swCachePrefs.precacheUrls,
+                        checkIntervalMs: swCachePrefs.checkIntervalMs,
+                    });
+
+                    const rootDirHandle = await getStoredDirHandle();
+                    if (rootDirHandle && (await verifyDirPermission(rootDirHandle, true))) {
+                        await writeFileToDir(rootDirHandle, "woosh-sw.js", script);
+                        await syncServiceWorkerWithPrefs({
+                            ...loadPersistPrefs(),
+                            pathPrefixes: swCachePrefs.pathPrefixes,
+                            precacheUrls: swCachePrefs.precacheUrls,
+                            checkIntervalMs: swCachePrefs.checkIntervalMs,
+                        });
+                        await refreshSwAndPendingStatus();
+                        showSuccess("Regenerated /woosh-sw.js directly in your connected site root directory.");
+                    } else {
+                        downloadAsBlob(script, "woosh-sw.js", "application/javascript");
+                        showSuccess("Generated woosh-sw.js download — place it at your site root (/) so zero custom HTTP headers are needed.");
+                    }
+                } catch (err) {
+                    showError("Failed to regenerate /woosh-sw.js: " + err.message);
+                }
+            });
+
+            btnSwWarmPrecache?.addEventListener("click", async () => {
+                try {
+                    const swCachePrefs = readSwCachingFormInputs();
+                    await applyAndSavePersistPrefs({ showToast: false });
+                    const res = await warmSwPrecache({
+                        pathPrefixes: swCachePrefs.pathPrefixes,
+                        precacheUrls: swCachePrefs.precacheUrls,
+                        resetCache: true,
+                    });
+                    await refreshSwAndPendingStatus();
+                    showSuccess(`Reloaded ${res.count || 0} precached asset(s) into Service Worker site cache.`);
+                } catch (err) {
+                    showError("SW precache reload failed: " + err.message);
+                }
+            });
+
+            btnSwCheckSitemap?.addEventListener("click", async () => {
+                try {
+                    const res = await checkSwSitemapNow();
+                    await refreshSwAndPendingStatus();
+                    if (res?.refreshed) {
+                        showSuccess(`sitemap.html changed: cleared site cache and reloaded ${res.reloadedCount || 0} asset(s).`);
+                    } else if (res?.offline) {
+                        showWarning("Offline — unable to reach /sitemap.html for freshness check.");
+                    } else {
+                        showSuccess("sitemap.html unchanged; cached site assets remain fresh.");
+                    }
+                } catch (err) {
+                    showError("Sitemap freshness check failed: " + err.message);
+                }
+            });
+
+            btnSwClearPrecache?.addEventListener("click", async () => {
+                try {
+                    await clearSwPrecache();
+                    await refreshSwAndPendingStatus();
+                    showSuccess("Cleared Service Worker published-site cache.");
+                } catch (err) {
+                    showError("Failed to clear SW site cache: " + err.message);
+                }
+            });
+
+            btnSwClearEdits?.addEventListener("click", async () => {
+                try {
+                    await clearLocalPreviewEdits();
+                    await refreshSwAndPendingStatus();
+                    showSuccess("Cleared locally persisted OPFS and Service Worker Cache preview edits.");
+                } catch (err) {
+                    showError("Failed to clear local preview edits: " + err.message);
+                }
+            });
+
+            btnClearPending?.addEventListener("click", () => {
+                pendingClearConfirmBox?.classList.add("visible");
+            });
+
+            btnClearPendingCancel?.addEventListener("click", () => {
+                pendingClearConfirmBox?.classList.remove("visible");
+            });
+
+            btnClearPendingConfirm?.addEventListener("click", async () => {
+                pendingClearConfirmBox?.classList.remove("visible");
+                await clearPendingChanges();
+                await refreshSwAndPendingStatus();
+                showSuccess("Cleared pending edits queue.");
+            });
+
+            // ── AI Providers & API Keys Configuration ──
+            const aiConfigForm = document.getElementById("woosh-ai-config-form");
+            const aiConfigStatus = document.getElementById("ai-config-status");
+            const aiDefaultProviderSelect = document.getElementById("ai-default-provider");
+            const aiTransportSelect = document.getElementById("ai-transport");
+            const aiGeminiKeyInput = document.getElementById("ai-gemini-key");
+            const aiGeminiModelInput = document.getElementById("ai-gemini-model");
+            const aiGeminiBaseUrlInput = document.getElementById("ai-gemini-base-url");
+            const aiGeminiKeyState = document.getElementById("ai-gemini-key-state");
+            const btnToggleGeminiKey = document.getElementById("btn-toggle-gemini-key");
+            const aiOpenAiKeyInput = document.getElementById("ai-openai-key");
+            const aiOpenAiBaseUrlInput = document.getElementById("ai-openai-base-url");
+            const aiOpenAiModelInput = document.getElementById("ai-openai-model");
+            const aiOpenAiModelList = document.getElementById("ai-openai-model-list");
+            const aiOpenAiModelSelect = document.getElementById("ai-openai-model-select");
+            const aiOpenAiModelsStatus = document.getElementById("ai-openai-models-status");
+            const btnFetchOpenAiModels = document.getElementById("btn-fetch-openai-models");
+            const aiOpenAiKeyState = document.getElementById("ai-openai-key-state");
+            const btnToggleOpenAiKey = document.getElementById("btn-toggle-openai-key");
+            const aiConfirmEditsCheck = document.getElementById("ai-confirm-edits");
+            const aiSystemPromptInput = document.getElementById("ai-system-prompt");
+            const btnClearAiKeys = document.getElementById("btn-clear-ai-keys");
+
+            function wirePasswordToggle(btn, input) {
+                btn?.addEventListener("click", () => {
+                    if (!input) return;
+                    const reveal = input.type === "password";
+                    input.type = reveal ? "text" : "password";
+                    btn.textContent = reveal ? "Hide" : "Show";
+                });
+            }
+            wirePasswordToggle(btnToggleGeminiKey, aiGeminiKeyInput);
+            wirePasswordToggle(btnToggleOpenAiKey, aiOpenAiKeyInput);
+
+            aiOpenAiModelSelect?.addEventListener("change", () => {
+                const picked = String(aiOpenAiModelSelect.value || "").trim();
+                if (picked && aiOpenAiModelInput) {
+                    aiOpenAiModelInput.value = picked;
+                }
+            });
+
+            btnFetchOpenAiModels?.addEventListener("click", async () => {
+                if (!btnFetchOpenAiModels) return;
+                btnFetchOpenAiModels.disabled = true;
+                if (aiOpenAiModelsStatus) {
+                    aiOpenAiModelsStatus.textContent = "Querying /v1/models...";
+                }
+                try {
+                    const res = await listOpenAiModels({
+                        config: {
+                            transport: aiTransportSelect?.value || "auto",
+                            openaiApiKey: aiOpenAiKeyInput?.value ?? "",
+                            openaiBaseUrl: aiOpenAiBaseUrlInput?.value ?? "",
+                        },
+                    });
+                    const models = res.models || [];
+                    if (aiOpenAiModelList) {
+                        const merged = Array.from(new Set([...models, ...OPENAI_MODEL_PRESETS]));
+                        aiOpenAiModelList.innerHTML = merged
+                            .map((m) => `<option value="${escapeHtml(m)}"></option>`)
+                            .join("");
+                    }
+                    if (aiOpenAiModelSelect) {
+                        if (models.length > 0) {
+                            const currentVal = String(aiOpenAiModelInput?.value || "").trim();
+                            if (
+                                aiOpenAiModelInput &&
+                                (!currentVal || (currentVal === "gpt-4.1-mini" && !models.includes("gpt-4.1-mini")))
+                            ) {
+                                aiOpenAiModelInput.value = models[0];
+                            }
+                            const activeVal = String(aiOpenAiModelInput?.value || "").trim();
+                            aiOpenAiModelSelect.innerHTML = [
+                                `<option value="">Select from ${models.length} discovered model${models.length === 1 ? "" : "s"}...</option>`,
+                                ...models.map(
+                                    (m) =>
+                                        `<option value="${escapeHtml(m)}"${m === activeVal ? " selected" : ""}>${escapeHtml(m)}</option>`
+                                ),
+                            ].join("");
+                            aiOpenAiModelSelect.hidden = false;
+                        } else {
+                            aiOpenAiModelSelect.hidden = true;
+                        }
+                    }
+                    if (aiOpenAiModelsStatus) {
+                        aiOpenAiModelsStatus.textContent =
+                            models.length > 0
+                                ? `Found ${models.length} model${models.length === 1 ? "" : "s"} at ${res.url} (${res.via}).`
+                                : `Connected to ${res.url}, but no models were returned.`;
+                    }
+                } catch (err) {
+                    if (aiOpenAiModelSelect) aiOpenAiModelSelect.hidden = true;
+                    if (aiOpenAiModelsStatus) {
+                        aiOpenAiModelsStatus.textContent = `Could not list models: ${err?.message || err}`;
+                    }
+                } finally {
+                    btnFetchOpenAiModels.disabled = false;
+                }
+            });
+
+            function renderAiConfigForm(cfg = loadAiConfig()) {
+                const effectiveProvider = cfg.provider === "openai" ? "openai" : "gemini";
+                if (aiDefaultProviderSelect) aiDefaultProviderSelect.value = effectiveProvider;
+                if (aiTransportSelect) aiTransportSelect.value = cfg.transport;
+                if (aiGeminiKeyInput) aiGeminiKeyInput.value = cfg.geminiApiKey || "";
+                if (aiGeminiModelInput) aiGeminiModelInput.value = cfg.geminiModel || "";
+                if (aiGeminiBaseUrlInput) aiGeminiBaseUrlInput.value = cfg.geminiBaseUrl || "";
+                if (aiOpenAiKeyInput) aiOpenAiKeyInput.value = cfg.openaiApiKey || "";
+                if (aiOpenAiBaseUrlInput) aiOpenAiBaseUrlInput.value = cfg.openaiBaseUrl || "";
+                if (aiOpenAiModelInput) aiOpenAiModelInput.value = cfg.openaiModel || "";
+                if (aiConfirmEditsCheck) aiConfirmEditsCheck.checked = Boolean(cfg.confirmEdits);
+                if (aiSystemPromptInput) aiSystemPromptInput.value = cfg.systemPrompt || "";
+
+                if (aiGeminiKeyState) {
+                    const hasKey = Boolean(cfg.geminiApiKey);
+                    aiGeminiKeyState.textContent = hasKey ? `Key set (${maskApiKey(cfg.geminiApiKey)})` : "No key";
+                    aiGeminiKeyState.className = `cap-status ${hasKey ? "cap-status--supported" : "cap-status--unsupported"}`;
+                }
+                if (aiOpenAiKeyState) {
+                    const hasKey = Boolean(cfg.openaiApiKey);
+                    aiOpenAiKeyState.textContent = hasKey ? `Key set (${maskApiKey(cfg.openaiApiKey)})` : "No key";
+                    aiOpenAiKeyState.className = `cap-status ${hasKey ? "cap-status--supported" : "cap-status--unsupported"}`;
+                }
+                if (aiConfigStatus) {
+                    const ready = [];
+                    if (cfg.geminiApiKey) ready.push(`Gemini (${cfg.geminiModel})`);
+                    if (cfg.openaiApiKey) ready.push(`OpenAI (${cfg.openaiModel})`);
+                    const activeLabel =
+                        effectiveProvider === "openai" ? "OpenAI / Compatible" : "Google Gemini";
+                    aiConfigStatus.textContent =
+                        ready.length > 0
+                            ? `Default provider: ${activeLabel} · Configured: ${ready.join(" · ")}`
+                            : `Default provider: ${activeLabel} · No API keys saved yet.`;
+                    aiConfigStatus.className = `status-text ${ready.length > 0 ? "status-text--enabled" : "status-text--disabled"}`;
+                }
+            }
+
+            aiConfigForm?.addEventListener("submit", (e) => {
+                e.preventDefault();
+                const saved = saveAiConfig({
+                    provider: aiDefaultProviderSelect?.value,
+                    transport: aiTransportSelect?.value,
+                    geminiApiKey: aiGeminiKeyInput?.value ?? "",
+                    geminiModel: aiGeminiModelInput?.value ?? "",
+                    geminiBaseUrl: aiGeminiBaseUrlInput?.value ?? "",
+                    openaiApiKey: aiOpenAiKeyInput?.value ?? "",
+                    openaiBaseUrl: aiOpenAiBaseUrlInput?.value ?? "",
+                    openaiModel: aiOpenAiModelInput?.value ?? "",
+                    confirmEdits: Boolean(aiConfirmEditsCheck?.checked),
+                    systemPrompt: aiSystemPromptInput?.value ?? "",
+                });
+                renderAiConfigForm(saved);
+                showSuccess("AI provider configuration and keys saved to localStorage.");
+            });
+
+            btnClearAiKeys?.addEventListener("click", () => {
+                const cleared = clearAiApiKeys();
+                renderAiConfigForm(cleared);
+                showSuccess("Cleared stored Gemini and OpenAI API keys from localStorage.");
+            });
+
+            // ── AI Skill Manager ──
+            const aiSkillsBudget = document.getElementById("ai-skills-budget");
+            const aiSkillsBudgetWarning = document.getElementById("ai-skills-budget-warning");
+            const aiSkillsList = document.getElementById("ai-skills-list");
+            const btnSkillNew = document.getElementById("btn-skill-new");
+            const btnSkillImportFile = document.getElementById("btn-skill-import-file");
+            const aiSkillFileInput = document.getElementById("ai-skill-file-input");
+            const btnSkillImportPaste = document.getElementById("btn-skill-import-paste");
+            const btnSkillExportAll = document.getElementById("btn-skill-export-all");
+            const btnSkillRestoreStarters = document.getElementById("btn-skill-restore-starters");
+
+            const aiSkillImportBox = document.getElementById("ai-skill-import-box");
+            const btnSkillImportClose = document.getElementById("btn-skill-import-close");
+            const aiSkillPasteWrap = document.getElementById("ai-skill-paste-wrap");
+            const aiSkillPasteInput = document.getElementById("ai-skill-paste-input");
+            const btnSkillParsePaste = document.getElementById("btn-skill-parse-paste");
+            const aiSkillPreviewWrap = document.getElementById("ai-skill-preview-wrap");
+            const aiSkillPreviewSummary = document.getElementById("ai-skill-preview-summary");
+            const aiSkillPreviewList = document.getElementById("ai-skill-preview-list");
+            const btnSkillConfirmImport = document.getElementById("btn-skill-confirm-import");
+            const btnSkillConfirmImportActivate = document.getElementById("btn-skill-confirm-import-activate");
+            const btnSkillCancelPreview = document.getElementById("btn-skill-cancel-preview");
+
+            const aiSkillEditorBox = document.getElementById("ai-skill-editor-box");
+            const aiSkillEditorTitle = document.getElementById("ai-skill-editor-title");
+            const btnSkillEditorCancel = document.getElementById("btn-skill-editor-cancel");
+            const aiSkillEditPrevId = document.getElementById("ai-skill-edit-prev-id");
+            const aiSkillNameInput = document.getElementById("ai-skill-name");
+            const aiSkillIdInput = document.getElementById("ai-skill-id");
+            const aiSkillDescInput = document.getElementById("ai-skill-desc");
+            const aiSkillStarterInput = document.getElementById("ai-skill-starter");
+            const aiSkillInstructionsInput = document.getElementById("ai-skill-instructions");
+            const aiSkillEditorTokens = document.getElementById("ai-skill-editor-tokens");
+            const aiSkillEnabledCheck = document.getElementById("ai-skill-enabled");
+            const btnSkillSave = document.getElementById("btn-skill-save");
+            const aiSkillRoleChecks = Array.from(document.querySelectorAll(".ai-skill-role-check"));
+
+            let stagedImportSkills = [];
+
+            function updateSkillEditorTokenCount() {
+                if (!aiSkillEditorTokens) return;
+                const est = estimateSkillTokens(aiSkillInstructionsInput?.value || "");
+                aiSkillEditorTokens.textContent = `(${est.chars.toLocaleString()} chars · ~${est.tokens.toLocaleString()} tok)`;
+            }
+
+            function closeSkillEditor() {
+                if (aiSkillEditorBox) aiSkillEditorBox.hidden = true;
+            }
+
+            function openSkillEditor(skill = null) {
+                if (!aiSkillEditorBox) return;
+                if (aiSkillImportBox) aiSkillImportBox.hidden = true;
+                aiSkillEditorBox.hidden = false;
+                if (aiSkillEditorTitle) {
+                    aiSkillEditorTitle.textContent = skill ? `Edit Skill: ${skill.name}` : "New AI Skill";
+                }
+                if (aiSkillEditPrevId) aiSkillEditPrevId.value = skill ? skill.id : "";
+                if (aiSkillNameInput) aiSkillNameInput.value = skill ? skill.name : "";
+                if (aiSkillIdInput) aiSkillIdInput.value = skill ? skill.id : "";
+                if (aiSkillDescInput) aiSkillDescInput.value = skill ? skill.description || "" : "";
+                if (aiSkillStarterInput) aiSkillStarterInput.value = skill ? skill.starterPrompt || "" : "";
+                if (aiSkillInstructionsInput) aiSkillInstructionsInput.value = skill ? skill.instructions || "" : "";
+                if (aiSkillEnabledCheck) aiSkillEnabledCheck.checked = skill ? Boolean(skill.enabled) : false;
+                const activeRoles = skill?.roles || ["social", "editor", "admin"];
+                aiSkillRoleChecks.forEach((cb) => {
+                    cb.checked = activeRoles.includes(cb.value);
+                });
+                updateSkillEditorTokenCount();
+                aiSkillNameInput?.focus();
+            }
+
+            function closeImportBox() {
+                stagedImportSkills = [];
+                if (aiSkillImportBox) aiSkillImportBox.hidden = true;
+                if (aiSkillPreviewWrap) aiSkillPreviewWrap.hidden = true;
+                if (aiSkillPreviewList) aiSkillPreviewList.textContent = "";
+            }
+
+            function showImportPreview(skills, { showPasteArea = false, originLabel = "import" } = {}) {
+                stagedImportSkills = skills;
+                if (!aiSkillImportBox || !aiSkillPreviewWrap || !aiSkillPreviewList) return;
+                closeSkillEditor();
+                aiSkillImportBox.hidden = false;
+                if (aiSkillPasteWrap) aiSkillPasteWrap.hidden = !showPasteArea;
+                aiSkillPreviewWrap.hidden = false;
+
+                const totalEst = estimateSkillTokens(skills);
+                if (aiSkillPreviewSummary) {
+                    aiSkillPreviewSummary.textContent =
+                        `Review ${skills.length} parsed skill${skills.length === 1 ? "" : "s"} from ${originLabel} (${totalEst.chars.toLocaleString()} chars · ~${totalEst.tokens.toLocaleString()} tokens). Check instructions before importing:`;
+                }
+
+                aiSkillPreviewList.textContent = "";
+                for (const skill of skills) {
+                    const est = estimateSkillTokens(skill.instructions);
+                    const item = document.createElement("div");
+                    item.className = "ai-skill-preview-item";
+
+                    const meta = document.createElement("div");
+                    meta.className = "ai-skill-preview-meta";
+
+                    const left = document.createElement("div");
+                    const strong = document.createElement("strong");
+                    strong.textContent = skill.name;
+                    const idSpan = document.createElement("span");
+                    idSpan.className = "ai-skill-badge";
+                    idSpan.style.marginLeft = "0.45rem";
+                    idSpan.textContent = skill.id;
+                    left.append(strong, idSpan);
+
+                    const right = document.createElement("span");
+                    right.className = "ai-skill-badge";
+                    right.textContent = `${skill.roles.join(", ")} · ~${est.tokens} tok`;
+
+                    meta.append(left, right);
+                    item.appendChild(meta);
+
+                    if (skill.description) {
+                        const desc = document.createElement("p");
+                        desc.className = "woosh-help-text";
+                        desc.style.margin = "0 0 0.35rem";
+                        desc.textContent = skill.description;
+                        item.appendChild(desc);
+                    }
+
+                    const code = document.createElement("pre");
+                    code.className = "ai-skill-preview-code";
+                    code.textContent = skill.instructions;
+                    item.appendChild(code);
+
+                    aiSkillPreviewList.appendChild(item);
+                }
+            }
+
+            function renderAiSkillsManager(skills = loadAiSkills()) {
+                const active = skills.filter((s) => s.enabled);
+                const est = estimateSkillTokens(skills, { onlyEnabled: true });
+
+                if (aiSkillsBudget) {
+                    aiSkillsBudget.textContent = `${active.length} active · ${est.chars.toLocaleString()} chars · ~${est.tokens.toLocaleString()} tok`;
+                    aiSkillsBudget.className = `cap-status ${
+                        est.tokens > AI_SKILL_WARN_TOKENS ? "cap-status--unsupported" : "cap-status--supported"
+                    }`;
+                }
+
+                if (aiSkillsBudgetWarning) {
+                    if (est.tokens > AI_SKILL_WARN_TOKENS) {
+                        aiSkillsBudgetWarning.textContent =
+                            `Active skills add ~${est.tokens.toLocaleString()} tokens per turn. Consider disabling unused skills when using smaller local models.`;
+                        aiSkillsBudgetWarning.classList.add("visible");
+                    } else {
+                        aiSkillsBudgetWarning.textContent = "";
+                        aiSkillsBudgetWarning.classList.remove("visible");
+                    }
+                }
+
+                if (!aiSkillsList) return;
+                aiSkillsList.textContent = "";
+
+                if (skills.length === 0) {
+                    const empty = document.createElement("div");
+                    empty.className = "ai-skills-empty";
+                    empty.textContent = "No AI skills saved yet. Click \"New Skill\", \"Import .md / .json\", or \"Restore Starters\" to add one.";
+                    aiSkillsList.appendChild(empty);
+                    return;
+                }
+
+                for (const skill of skills) {
+                    const skillEst = estimateSkillTokens(skill.instructions);
+                    const card = document.createElement("div");
+                    card.className = `ai-skill-card${skill.enabled ? " is-active" : ""}`;
+
+                    const top = document.createElement("div");
+                    top.className = "ai-skill-card-top";
+
+                    const info = document.createElement("div");
+                    info.className = "ai-skill-card-info";
+
+                    const switchLabel = document.createElement("label");
+                    switchLabel.className = "switch";
+                    switchLabel.title = skill.enabled ? "Disable skill" : "Activate skill";
+                    const toggleInput = document.createElement("input");
+                    toggleInput.type = "checkbox";
+                    toggleInput.checked = Boolean(skill.enabled);
+                    toggleInput.setAttribute("aria-label", `Toggle skill ${skill.name}`);
+                    toggleInput.addEventListener("change", () => {
+                        const updated = toggleAiSkill(skill.id, toggleInput.checked);
+                        renderAiSkillsManager(updated);
+                    });
+                    const slider = document.createElement("span");
+                    slider.className = "slider";
+                    switchLabel.append(toggleInput, slider);
+
+                    const textWrap = document.createElement("div");
+                    textWrap.style.minWidth = "0";
+
+                    const titleRow = document.createElement("div");
+                    titleRow.className = "ai-skill-title-row";
+
+                    const titleSpan = document.createElement("span");
+                    titleSpan.className = "ai-skill-title";
+                    titleSpan.textContent = skill.name;
+                    titleRow.appendChild(titleSpan);
+
+                    if (skill.enabled) {
+                        const activeBadge = document.createElement("span");
+                        activeBadge.className = "ai-skill-badge ai-skill-badge--active";
+                        activeBadge.textContent = "Active";
+                        titleRow.appendChild(activeBadge);
+                    }
+
+                    const idBadge = document.createElement("span");
+                    idBadge.className = "ai-skill-badge";
+                    idBadge.textContent = skill.id;
+                    titleRow.appendChild(idBadge);
+
+                    const metaBadge = document.createElement("span");
+                    metaBadge.className = "ai-skill-badge";
+                    metaBadge.textContent = `${skill.roles.join("/")} · ~${skillEst.tokens} tok`;
+                    titleRow.appendChild(metaBadge);
+
+                    textWrap.appendChild(titleRow);
+
+                    if (skill.description) {
+                        const descP = document.createElement("p");
+                        descP.className = "ai-skill-desc";
+                        descP.textContent = skill.description;
+                        textWrap.appendChild(descP);
+                    }
+
+                    info.append(switchLabel, textWrap);
+
+                    const actions = document.createElement("div");
+                    actions.className = "ai-skill-actions";
+
+                    const editBtn = document.createElement("button");
+                    editBtn.type = "button";
+                    editBtn.className = "config-btn secondary config-btn--sm";
+                    editBtn.textContent = "Edit";
+                    editBtn.addEventListener("click", () => openSkillEditor(skill));
+
+                    const exportBtn = document.createElement("button");
+                    exportBtn.type = "button";
+                    exportBtn.className = "config-btn secondary config-btn--sm";
+                    exportBtn.textContent = "Export .md";
+                    exportBtn.addEventListener("click", () => {
+                        const md = serializeSkillMarkdown(skill);
+                        downloadAsBlob(md, `${skill.id}.md`, "text/markdown;charset=utf-8");
+                        showSuccess(`Exported "${skill.name}" as ${skill.id}.md.`);
+                    });
+
+                    const deleteBtn = document.createElement("button");
+                    deleteBtn.type = "button";
+                    deleteBtn.className = "btn-danger config-btn--sm";
+                    deleteBtn.textContent = "Delete";
+                    deleteBtn.addEventListener("click", () => {
+                        if (deleteBtn.dataset.armed !== "1") {
+                            deleteBtn.dataset.armed = "1";
+                            deleteBtn.textContent = "Confirm Delete";
+                            setTimeout(() => {
+                                if (deleteBtn.isConnected) {
+                                    deleteBtn.dataset.armed = "";
+                                    deleteBtn.textContent = "Delete";
+                                }
+                            }, 3500);
+                            return;
+                        }
+                        const updated = deleteAiSkill(skill.id);
+                        renderAiSkillsManager(updated);
+                        showSuccess(`Deleted AI skill "${skill.name}".`);
+                    });
+
+                    actions.append(editBtn, exportBtn, deleteBtn);
+                    top.append(info, actions);
+                    card.appendChild(top);
+
+                    const details = document.createElement("details");
+                    details.className = "ai-skill-instructions-details";
+                    const summary = document.createElement("summary");
+                    summary.textContent = "View instructions";
+                    const pre = document.createElement("pre");
+                    pre.className = "ai-skill-preview-code";
+                    pre.style.marginTop = "0.4rem";
+                    pre.textContent = skill.starterPrompt
+                        ? `Starter Prompt: ${skill.starterPrompt}\n\n${skill.instructions}`
+                        : skill.instructions;
+                    details.append(summary, pre);
+                    card.appendChild(details);
+
+                    aiSkillsList.appendChild(card);
+                }
+            }
+
+            btnSkillNew?.addEventListener("click", () => openSkillEditor(null));
+            btnSkillEditorCancel?.addEventListener("click", closeSkillEditor);
+            aiSkillInstructionsInput?.addEventListener("input", updateSkillEditorTokenCount);
+
+            btnSkillSave?.addEventListener("click", () => {
+                try {
+                    const selectedRoles = aiSkillRoleChecks
+                        .filter((cb) => cb.checked)
+                        .map((cb) => cb.value);
+                    const res = upsertAiSkill(
+                        {
+                            id: aiSkillIdInput?.value || "",
+                            name: aiSkillNameInput?.value || "",
+                            description: aiSkillDescInput?.value || "",
+                            starterPrompt: aiSkillStarterInput?.value || "",
+                            instructions: aiSkillInstructionsInput?.value || "",
+                            roles: selectedRoles.length > 0 ? selectedRoles : ["social", "editor", "admin"],
+                            enabled: Boolean(aiSkillEnabledCheck?.checked),
+                            source: "custom",
+                        },
+                        { previousId: aiSkillEditPrevId?.value || null }
+                    );
+                    closeSkillEditor();
+                    renderAiSkillsManager(res.skills);
+                    showSuccess(`Saved AI skill "${res.skill.name}".`);
+                } catch (err) {
+                    showError(err?.message || "Failed to save AI skill.");
+                }
+            });
+
+            btnSkillImportFile?.addEventListener("click", () => {
+                if (aiSkillFileInput) {
+                    aiSkillFileInput.value = "";
+                    aiSkillFileInput.click();
+                }
+            });
+
+            aiSkillFileInput?.addEventListener("change", async () => {
+                const files = Array.from(aiSkillFileInput.files || []);
+                if (files.length === 0) return;
+                try {
+                    const collected = [];
+                    for (const file of files) {
+                        const text = await file.text();
+                        const parsed = parseSkillsImportPayload(text, { filename: file.name });
+                        collected.push(...parsed);
+                    }
+                    showImportPreview(collected, {
+                        showPasteArea: false,
+                        originLabel: files.map((f) => f.name).join(", "),
+                    });
+                } catch (err) {
+                    showError(err?.message || "Failed to parse imported skill file.");
+                }
+            });
+
+            btnSkillImportPaste?.addEventListener("click", () => {
+                closeSkillEditor();
+                if (aiSkillImportBox) aiSkillImportBox.hidden = false;
+                if (aiSkillPasteWrap) aiSkillPasteWrap.hidden = false;
+                if (aiSkillPreviewWrap) aiSkillPreviewWrap.hidden = true;
+                aiSkillPasteInput?.focus();
+            });
+
+            btnSkillParsePaste?.addEventListener("click", () => {
+                try {
+                    const parsed = parseSkillsImportPayload(aiSkillPasteInput?.value || "");
+                    showImportPreview(parsed, { showPasteArea: true, originLabel: "pasted text" });
+                } catch (err) {
+                    showError(err?.message || "Could not parse pasted skill content.");
+                }
+            });
+
+            btnSkillImportClose?.addEventListener("click", closeImportBox);
+            btnSkillCancelPreview?.addEventListener("click", closeImportBox);
+
+            function finalizeSkillImport(activate) {
+                if (stagedImportSkills.length === 0) return;
+                const res = importAiSkills(stagedImportSkills, { activate });
+                closeImportBox();
+                if (aiSkillPasteInput) aiSkillPasteInput.value = "";
+                renderAiSkillsManager(res.skills);
+                showSuccess(
+                    `Imported ${res.addedCount} new and updated ${res.updatedCount} existing skill(s)${activate ? " (activated)" : " (inactive)"}.`
+                );
+            }
+
+            btnSkillConfirmImport?.addEventListener("click", () => finalizeSkillImport(false));
+            btnSkillConfirmImportActivate?.addEventListener("click", () => finalizeSkillImport(true));
+
+            btnSkillExportAll?.addEventListener("click", () => {
+                const skills = loadAiSkills();
+                if (skills.length === 0) {
+                    showWarning("No AI skills to export.");
+                    return;
+                }
+                const bundle = serializeSkillsExportJson(skills);
+                downloadAsBlob(bundle, "woosh-ai-skills.json", "application/json;charset=utf-8");
+                showSuccess(`Exported ${skills.length} AI skill(s) to woosh-ai-skills.json.`);
+            });
+
+            btnSkillRestoreStarters?.addEventListener("click", () => {
+                const res = restoreStarterAiSkills();
+                renderAiSkillsManager(res.skills);
+                showSuccess(
+                    res.restoredCount > 0
+                        ? `Restored ${res.restoredCount} starter AI skill(s).`
+                        : "All built-in starter AI skills are already present."
+                );
+            });
+
+            document.addEventListener(AI_SKILLS_CHANGED_EVENT, (e) => {
+                renderAiSkillsManager(e.detail?.skills || loadAiSkills());
+            });
+            window.addEventListener("storage", (e) => {
+                if (e.key === "woosh" || e.key === "woosh.aiSkills" || e.key === null) {
+                    renderAiSkillsManager();
+                }
+                if (e.key === "woosh" || e.key === "woosh.aiConfig" || e.key === null) {
+                    renderAiConfigForm();
+                }
+            });
+
+            // ── Init ──
+            async function bootstrapAdvancedConfigPage() {
+                renderAiConfigForm();
+                renderAiSkillsManager();
+                try {
+                    const discovery = await discoverAndLoadSitemapConfig({ requireMetaTags: true });
+                    if (discovery.found && discovery.config) {
+                        populateDomainForm(discovery.config);
+                        updateOriginContextBanner(discovery.config, {
+                            sourcePath: discovery.sourcePath,
+                            cached: true,
+                        });
+                    } else {
+                        const cached = getCachedSiteConfig() || (await loadSiteConfig().catch(() => null));
+                        populateDomainForm(cached);
+                        updateOriginContextBanner(cached, { cached: Boolean(getCachedSiteConfig()) });
+                    }
+                } catch {
+                    const cached = getCachedSiteConfig();
+                    populateDomainForm(cached);
+                    updateOriginContextBanner(cached, { cached: Boolean(cached) });
+                }
+
+                await updateFolderStatus();
+                await renderPersistPanel();
+
+                try {
+                    const [{ loadCfWorkerPrefs }, { loadGitWorkerPrefs }] = await Promise.all([
+                        import("./lib/cfWorkerAuth.js"),
+                        import("./lib/gitWorkerClient.js"),
+                    ]);
+                    const cfPrefs = loadCfWorkerPrefs();
+                    const gitPrefs = loadGitWorkerPrefs();
+                    remoteWorkersEnabled = {
+                        cf: Boolean(cfPrefs.enabled),
+                        git: Boolean(gitPrefs.enabled),
+                    };
+                    syncPersistOptionVisibility();
+                } catch {}
+            }
+
+            bootstrapAdvancedConfigPage();
+        </script>
+    </body>
+</html>

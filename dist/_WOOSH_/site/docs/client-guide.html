@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Client Guide: Chrome &amp; Upload - WOOSH CMS</title>
-    <meta name="description" content="Step-by-step client guide for Windows, macOS, and Linux users to launch WOOSH CMS in preinstalled Google Chrome, connect the local WOOSH folder with the File System Access API, edit pages, and upload with Wrangler.">
+    <meta name="description" content="Step-by-step client guide for Windows, macOS, and Linux users to launch WOOSH CMS in preinstalled Google Chrome, connect the local WOOSH folder with the File System Access API, edit pages, and upload with Cloudflare cf CLI.">
     <link rel="canonical" href="http://localhost:3000/_WOOSH_/site/docs/client-guide.html">
     <link rel="up" href="/_WOOSH_/site/docs/index.html" title="Documentation">
     <script type="application/ld+json" id="woosh-jsonld-graph">
@@ -16,7 +16,7 @@
       "@id": "/_WOOSH_/site/docs/client-guide.html#webpage",
       "url": "/_WOOSH_/site/docs/client-guide.html",
       "name": "Edit and Upload a WOOSH Site with Preinstalled Chrome",
-      "description": "Step-by-step client guide for Windows, macOS, and Linux users to launch WOOSH CMS in preinstalled Google Chrome, connect the local WOOSH folder with the File System Access API, edit pages, and upload with Wrangler.",
+      "description": "Step-by-step client guide for Windows, macOS, and Linux users to launch WOOSH CMS in preinstalled Google Chrome, connect the local WOOSH folder with the File System Access API, edit pages, and upload with Cloudflare cf CLI.",
       "datePublished": "2026-12-05",
       "author": { "@type": "Organization", "name": "Woosh" },
       "mainEntityOfPage": "/_WOOSH_/site/docs/client-guide.html",
@@ -128,25 +128,25 @@
                         Connecting Chrome directly to your local folder lets WOOSH save edited HTML pages, sitemaps, and search indexes straight to disk instead of downloading copies one by one.
                     </p>
                     <ol>
-                        <li>On the <a href="/_WOOSH_/CMS/config.html">Site Configuration</a> page (<code>http://localhost:3000/_WOOSH_/CMS/config.html</code>), turn on <strong>Enable Edit Mode</strong>.</li>
+                        <li>On the <a href="/_WOOSH_/CMS/config.html">Site Configuration</a> page (<code>http://localhost:3000/<wbr>_WOOSH_/CMS/config.html</code>), turn on <strong>Enable Edit Mode</strong>.</li>
                         <li>Under <strong>CMS Capability Mode</strong>, keep <strong>Editor Mode (Safe)</strong> selected (or choose <strong>Social Mode</strong> / <strong>Admin Mode</strong> if your workflow requires it).</li>
-                        <li>Scroll to <strong>Persistence &amp; Local Preview Options</strong> and confirm <strong>File System Access API (Local Master Directory)</strong> is checked and displays <code>Supported</code>.</li>
+                        <li>Open <a href="/_WOOSH_/CMS/fs-publish.html">Local Folder Publishing</a> (<code>/_WOOSH_/CMS/fs-publish.html</code>, linked directly from Site Configuration)&mdash;or open <a href="/_WOOSH_/CMS/advanced-config.html">Advanced Configuration</a> if you want <strong>Persist</strong> to write directly to disk every time instead of staging in browser OPFS first.</li>
                         <li>Click <strong>Select Local Master Directory</strong>.</li>
                         <li>In Chrome&rsquo;s folder chooser, open your extracted bundle folder and select the <strong><code>public</code></strong> folder&mdash;the folder that directly contains <code>index.html</code> and <code>_WOOSH_</code>.</li>
                         <li>When Chrome displays the permission dialog (<em>&ldquo;Let site edit files?&rdquo;</em> / <em>&ldquo;localhost wants to view and edit files in public&rdquo;</em>), click <strong>Edit files</strong> (or <strong>Allow</strong>).</li>
-                        <li>Verify the status line turns green: <code>Connected to directory: public (Read/Write access active)</code> with no directory warning banner.</li>
+                        <li>Verify the status line turns green (<code>Connected to directory: public ...</code>) with no directory warning banner.</li>
                     </ol>
 
                     <div class="woosh-notice">
                         <strong>Picking the Exact Folder</strong>
                         <p style="margin: 0.45rem 0 0;">
-                            Always select the <strong><code>public</code></strong> subfolder (containing <code>index.html</code> and <code>_WOOSH_/</code>). Do <em>not</em> select the outer archive folder that holds <code>wrangler.toml</code>, and do <em>not</em> select the inner <code>_WOOSH_</code> folder by itself. If you pick the wrong folder, WOOSH shows a directory check warning explaining which file was missing; click <strong>Disconnect Directory</strong> and select <code>public</code> instead.
+                            Always select the <strong><code>public</code></strong> subfolder (containing <code>index.html</code> and <code>_WOOSH_/</code>). Do <em>not</em> select the outer archive folder that holds <code>cloudflare.config.ts</code>, and do <em>not</em> select the inner <code>_WOOSH_</code> folder by itself. If you pick the wrong folder, WOOSH shows a directory check warning explaining which file was missing; click <strong>Disconnect Directory</strong> and select <code>public</code> instead.
                         </p>
                     </div>
 
                     <h3>Returning in a Future Session</h3>
                     <p>
-                        Chrome remembers your chosen <code>public</code> folder inside browser storage. The next time you start WOOSH and visit a page or open <a href="/_WOOSH_/CMS/config.html">Site Configuration</a>, Chrome may ask you once to re-confirm write permission (<strong>Edit files</strong>) or click <strong>Select Local Master Directory</strong> again. If Chrome ever blocks the File System Access API, open the built-in <a href="/_WOOSH_/CMS/fsapicheck.html">File System API Check</a> page to verify browser flags and permissions.
+                        Chrome remembers your chosen <code>public</code> folder inside browser storage. The next time you start WOOSH and open <a href="/_WOOSH_/CMS/fs-publish.html">Local Folder Publishing</a> or <a href="/_WOOSH_/CMS/advanced-config.html">Advanced Configuration</a>, Chrome may ask you once to re-confirm write permission (<strong>Verify / Grant Permission</strong> &rarr; <strong>Edit files</strong>) or click <strong>Select Local Master Directory</strong> again. If Chrome ever blocks the File System Access API, open the built-in <a href="/_WOOSH_/CMS/fsapicheck.html">File System API Check</a> page to verify browser flags and permissions.
                     </p>
 
                     <h2>4. Edit Pages &amp; Persist Changes Locally</h2>
@@ -154,10 +154,10 @@
                         <li>Navigate to any page on your local site (for example, <a href="/">Site Home</a> at <code>http://localhost:3000/</code>).</li>
                         <li>Click <strong>Edit</strong> in the floating WOOSH toolbar (or press <code>Ctrl+E</code> on Windows/Linux, <code>Cmd+E</code> on macOS).</li>
                         <li>Click any text block, heading, or list to edit HTML or toggle <strong>MD</strong> for Markdown, then press <code>Ctrl+Enter</code> (or click outside/commit). Use <strong>Meta</strong> in the toolbar to update the page title and search description, or <strong>New Page</strong> / <strong>Sitemap</strong> to add and reorder pages.</li>
-                        <li>Click <strong>Persist</strong> in the toolbar (or press <code>Ctrl+S</code> / <code>Cmd+S</code>). WOOSH writes the updated page HTML, <code>sitemap.html</code>, <code>sitemap.xml</code>, and <code>feed.xml</code> directly into your local <code>public</code> folder.</li>
+                        <li>Click <strong>Persist</strong> in the toolbar (or press <code>Ctrl+S</code> / <code>Cmd+S</code>). By default, WOOSH stages your edited page, <code>sitemap.html</code>, <code>sitemap.xml</code>, and <code>feed.xml</code> in browser OPFS (or writes straight to <code>public/</code> when <strong>File System Access API</strong> is enabled in <a href="/_WOOSH_/CMS/advanced-config.html">Advanced Configuration</a>). Click <strong>Publish</strong> in the toolbar (or open <a href="/_WOOSH_/CMS/fs-publish.html">Local Folder Publishing</a>) to review diffs and write staged changes into <code>public/</code>.</li>
                     </ol>
 
-                    <h2>5. Upload the Updated Site with Wrangler</h2>
+                    <h2>5. Upload the Updated Site with Cloudflare CLI (<code>cf</code>)</h2>
                     <p>
                         Once your edits look right on <code>http://localhost:3000</code> and are saved to <code>public/</code>, upload the static site to Cloudflare Workers Static Assets using the deploy script included in your extracted folder:
                     </p>
@@ -171,16 +171,16 @@
                     <section class="woosh-os-panel" data-os-panel="windows" role="tabpanel">
                         <ol>
                             <li>Double-click <code>deploy-site.bat</code> in your extracted bundle folder.</li>
-                            <li><strong>First Upload Only:</strong> Wrangler opens a Cloudflare login page in Google Chrome. Sign in to your Cloudflare account and click <strong>Allow</strong> so Wrangler receives an OAuth session token.</li>
-                            <li>Wrangler reads <code>wrangler.toml</code>, skips local CMS/server files listed in <code>public\.assetsignore</code>, and uploads your updated <code>public\</code> site to Cloudflare&rsquo;s edge. Wait until it prints the live <code>https://...</code> URL and press any key to close.</li>
+                            <li><strong>First Upload Only:</strong> The <code>cf</code> CLI opens a Cloudflare login page in Google Chrome. Sign in to your Cloudflare account and click <strong>Allow</strong> so <code>cf</code> receives an OAuth session token.</li>
+                            <li><code>cf</code> reads <code>cloudflare.config.ts</code>, skips local CMS/server files listed in <code>public\.assetsignore</code>, and uploads your updated <code>public\</code> site to Cloudflare&rsquo;s edge. Wait until it prints the live <code>https://...</code> URL and press any key to close.</li>
                         </ol>
                     </section>
 
                     <section class="woosh-os-panel" data-os-panel="macos" role="tabpanel" hidden>
                         <ol>
                             <li>Double-click <code>Deploy-Site.command</code> (Right-Click &rarr; <strong>Open</strong> on first run).</li>
-                            <li><strong>First Upload Only:</strong> Wrangler opens Cloudflare login in Google Chrome. Sign in and authorize Wrangler.</li>
-                            <li>Wrangler deploys <code>./public</code> according to <code>wrangler.toml</code> and <code>public/.assetsignore</code>, then prints your live site URL.</li>
+                            <li><strong>First Upload Only:</strong> The <code>cf</code> CLI opens Cloudflare login in Google Chrome. Sign in and authorize access.</li>
+                            <li><code>cf</code> deploys <code>./public</code> according to <code>cloudflare.config.ts</code> and <code>public/.assetsignore</code>, then prints your live site URL.</li>
                         </ol>
                     </section>
 
@@ -193,8 +193,8 @@
 ./deploy-site.sh</code></pre>
                                 </div>
                             </li>
-                            <li><strong>First Upload Only:</strong> Wrangler opens a Cloudflare login URL in Chrome (or prints the URL in the terminal if headless). Sign in and authorize Wrangler.</li>
-                            <li>Wrangler uploads <code>./public</code> (excluding <code>public/.assetsignore</code> entries) and outputs your live <code>https://...</code> deployment URL.</li>
+                            <li><strong>First Upload Only:</strong> The <code>cf</code> CLI opens a Cloudflare login URL in Chrome (or prints the URL in the terminal if headless). Sign in and authorize access.</li>
+                            <li><code>cf</code> uploads <code>./public</code> (excluding <code>public/.assetsignore</code> entries) and outputs your live <code>https://...</code> deployment URL.</li>
                         </ol>
                     </section>
 
@@ -217,7 +217,7 @@
                                 <tr>
                                     <td><strong>Select Local Master Directory</strong> is disabled</td>
                                     <td>Opened via <code>file://</code>, LAN IP, Incognito/Guest profile, or non-Chromium browser</td>
-                                    <td>Open <code>http://localhost:3000/_WOOSH_/CMS/config.html</code> in a standard Google Chrome window and verify <a href="/_WOOSH_/CMS/fsapicheck.html">FS API Check</a>.</td>
+                                    <td>Open <code>http://localhost:3000/_WOOSH_/CMS/fs-publish.html</code> in a standard Google Chrome window and verify <a href="/_WOOSH_/CMS/fsapicheck.html">FS API Check</a>.</td>
                                 </tr>
                                 <tr>
                                     <td>Directory check warning after picking folder</td>
@@ -225,14 +225,14 @@
                                     <td>Click <strong>Disconnect Directory</strong>, click <strong>Select Local Master Directory</strong>, and choose the <code>public</code> folder.</td>
                                 </tr>
                                 <tr>
-                                    <td>Persist triggers browser file downloads instead of saving to disk</td>
-                                    <td>Write permission expired after restarting Chrome or FS API checkbox unchecked</td>
-                                    <td>Re-open <a href="/_WOOSH_/CMS/config.html">Site Configuration</a>, check <strong>File System Access API</strong>, and re-grant write access to <code>public</code>.</td>
+                                    <td>Edits stay in browser OPFS instead of writing straight to <code>public/</code></td>
+                                    <td>OPFS staging is enabled by default, or FS API permission expired</td>
+                                    <td>Open <a href="/_WOOSH_/CMS/fs-publish.html">Local Folder Publishing</a> (or click toolbar <strong>Publish</strong>) to flush staged files, or check <strong>File System Access API</strong> in <a href="/_WOOSH_/CMS/advanced-config.html">Advanced Configuration</a>.</td>
                                 </tr>
                                 <tr>
                                     <td>Changes visible on <code>localhost:3000</code> but not on live site</td>
-                                    <td>Edits were saved locally only and not deployed yet</td>
-                                    <td>Run <code>deploy-site</code> (<code>wrangler deploy</code>) and hard-refresh your live URL.</td>
+                                    <td>Edits were staged/saved locally only and not published/deployed yet</td>
+                                    <td>Flush staged OPFS edits to <code>public/</code> (if needed), run <code>deploy-site</code> (<code>cf deploy</code>), and hard-refresh your live URL.</td>
                                 </tr>
                             </tbody>
                         </table>

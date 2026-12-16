@@ -4,35 +4,31 @@
  * @license AGPL-3.0-only
  */
 
-import { createNSStore } from "./async-nsstore.js";
 import { saveFileSmart, readFileFromDir } from "./fileIO.js";
 import { getStoredDirHandle, verifyDirPermission } from "./dirStore.js";
 import { readLocalPersistedText } from "./persistStore.js";
-import { formatReadableDate, resolveBaseUrl } from "./utils.js";
+import {
+  clearIdbSiteConfig,
+  getIdbSiteConfig,
+  getIdbSiteStructure,
+  saveIdbSiteConfig,
+  saveIdbSiteStructure,
+} from "./idbStore.js";
+import { formatReadableDate, resolveBaseUrl, resolveCanonicalBaseUrl, detectEditingOriginContext } from "./utils.js";
 import { fetchWithRetry, fetchWithTimeout } from "./net.js";
 
 export const DEFAULT_SYSTEM_FOLDER = "_WOOSH_";
 export const DEFAULT_SITEMAP_PATH = "/sitemap.html";
 export const DEFAULT_SITEMAP_REL_PATH = "sitemap.html";
-const CONFIG_POINTER_KEY = "woosh.siteConfigPointer";
+export const STANDARD_SITEMAP_XML_PATH = "sitemap.xml";
+export const STANDARD_ATOM_FEED_PATH = "feed.xml";
+export const SITE_CONFIG_STORAGE_KEY = "woosh.siteConfig";
+export const CONFIG_POINTER_KEY = "woosh.siteConfigPointer";
 
-let siteConfigStoreInstance = null;
-
-const getSiteConfigStore = (storeNamespace) => {
-  if (
-    !siteConfigStoreInstance ||
-    siteConfigStoreInstance.namespace !== storeNamespace
-  ) {
-    siteConfigStoreInstance = createNSStore({
-      storage: typeof sessionStorage !== "undefined" ? sessionStorage : null,
-      namespace: storeNamespace,
-    });
-  }
-  return siteConfigStoreInstance;
-};
+export { detectEditingOriginContext, resolveCanonicalBaseUrl };
 
 /**
- * Infers the active system folder name from a module URL inside `<systemFolder>/(lib|CMS|plugins)/...`.
+ * Infers the active system folder name from a module URL inside `<systemFolder>/(engine|lib|CMS|plugins)/...`.
  * Falls back to empty string when the URL does not match that layout.
  *
  * @param {string} [moduleUrl=import.meta.url]
@@ -41,7 +37,7 @@ const getSiteConfigStore = (storeNamespace) => {
 export function detectSystemFolderFromModuleUrl(moduleUrl = import.meta.url) {
   try {
     const pathname = new URL(moduleUrl, "http://localhost/").pathname || "";
-    const match = /\/([^/]+)\/(?:lib|CMS|plugins)(?:\/|$)/i.exec(pathname);
+    const match = /\/([^/]+)\/(?:engine|lib|CMS|plugins)(?:\/|$)/i.exec(pathname);
     const candidate = match ? match[1].trim() : "";
     if (
       candidate &&
@@ -71,15 +67,170 @@ export function resolveConfiguredSystemFolder(config = null, moduleUrl = import.
   return detectSystemFolderFromModuleUrl(moduleUrl) || DEFAULT_SYSTEM_FOLDER;
 }
 
+function escapeRegExpForPath(value) {
+  return String(value || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * Returns true if `moduleUrl` is served from an HTTP(S) origin different from `locationLike`.
+ *
+ * @param {string} [moduleUrl=""]
+ * @param {Location|string|null} [locationLike]
+ * @returns {boolean}
+ */
+export function isExternalModuleOrigin(
+  moduleUrl = "",
+  locationLike = typeof window !== "undefined" ? window.location : null
+) {
+  if (!moduleUrl || !/^https?:\/\//i.test(String(moduleUrl))) return false;
+  let hostOrigin = "";
+  try {
+    if (typeof locationLike === "string" && /^https?:\/\//i.test(locationLike)) {
+      hostOrigin = new URL(locationLike).origin;
+    } else if (locationLike && typeof locationLike.origin === "string" && locationLike.origin !== "null") {
+      hostOrigin = locationLike.origin;
+    } else if (locationLike && typeof locationLike.href === "string" && /^https?:\/\//i.test(locationLike.href)) {
+      hostOrigin = new URL(locationLike.href).origin;
+    }
+  } catch {}
+  if (!hostOrigin) return false;
+  try {
+    return new URL(moduleUrl).origin !== hostOrigin;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Returns the rooted URL prefix for the active system folder (e.g. `"/_WOOSH_"`).
+ * When the active module URL was imported from an external origin (different from `window.location.origin`),
+ * or `config.systemBaseUrl` is set, returns the full external base URL ending at the system folder
+ * (e.g. `"https://cdn.example.com/_WOOSH_"`) so CMS assets, icons, and manifests load from that external origin.
  *
  * @param {Object|null} [config=null]
  * @param {string} [moduleUrl=import.meta.url]
  * @returns {string}
  */
-export function getSystemRootPrefix(config = null, moduleUrl = import.meta.url) {
-  return `/${resolveConfiguredSystemFolder(config, moduleUrl)}`;
+export function getSystemRootPrefix(
+  config = null,
+  moduleUrl = import.meta.url,
+  locationLike = typeof window !== "undefined" ? window.location : null
+) {
+  const explicitBase = config?.systemBaseUrl ? String(config.systemBaseUrl).trim().replace(/\/+$/, "") : "";
+  if (explicitBase && /^https?:\/\//i.test(explicitBase)) {
+    return explicitBase;
+  }
+
+  const sysFolder = resolveConfiguredSystemFolder(config, moduleUrl);
+
+  if (
+    moduleUrl &&
+    /^https?:\/\//i.test(String(moduleUrl)) &&
+    isExternalModuleOrigin(moduleUrl, locationLike)
+  ) {
+    try {
+      const parsed = new URL(moduleUrl);
+      const sysMatch = new RegExp(`^((?:.*/)?${escapeRegExpForPath(sysFolder)})(?:/|$)`, "i").exec(parsed.pathname);
+      if (sysMatch) {
+        return `${parsed.origin}${sysMatch[1].replace(/\/+$/, "")}`;
+      }
+      const layoutMatch = /^((?:.*\/)?[^/]+)\/(?:engine|lib|CMS|plugins)(?:\/|$)/i.exec(parsed.pathname);
+      if (layoutMatch) {
+        return `${parsed.origin}${layoutMatch[1].replace(/\/+$/, "")}`;
+      }
+      const rootGuess = parsed.pathname.replace(/\/woosh\.js$/i, "").replace(/\/+$/, "");
+      return rootGuess ? `${parsed.origin}${rootGuess}` : `${parsed.origin}/${sysFolder}`;
+    } catch {}
+  }
+
+  return `/${sysFolder}`;
+}
+
+/**
+ * Resolves the target URL for the CMS toolbar Config button.
+ * When `WooshEngine.js` is imported from an external CDN/CMS origin, resolves
+ * `config.html` on the **host site's own origin** (`/<systemFolder>/CMS/config.html`)
+ * instead of navigating to the remote module host whose `localStorage`, OPFS, and
+ * `/sitemap.html` belong to a different origin.
+ *
+ * @param {Object} [opts={}]
+ * @param {string} [opts.moduleUrl=import.meta.url]
+ * @param {Location|string|null} [opts.locationLike]
+ * @param {Object|null} [opts.config=null]
+ * @returns {{ url: string, localPath: string, isCrossOrigin: boolean }}
+ */
+export function resolveToolbarConfigTarget({
+  moduleUrl = import.meta.url,
+  locationLike = typeof window !== "undefined" ? window.location : null,
+  config = null,
+} = {}) {
+  const sysFolder = resolveConfiguredSystemFolder(config, moduleUrl);
+  const localPath = `/${sysFolder}/CMS/config.html`;
+  const isCrossOrigin = isExternalModuleOrigin(moduleUrl, locationLike);
+
+  let hostOrigin = "";
+  let hostHref = "";
+  try {
+    if (typeof locationLike === "string" && /^https?:\/\//i.test(locationLike)) {
+      const parsed = new URL(locationLike);
+      hostOrigin = parsed.origin;
+      hostHref = parsed.href;
+    } else if (locationLike) {
+      if (typeof locationLike.origin === "string" && locationLike.origin !== "null") {
+        hostOrigin = locationLike.origin;
+      }
+      if (typeof locationLike.href === "string" && /^https?:\/\//i.test(locationLike.href)) {
+        hostHref = locationLike.href;
+        if (!hostOrigin) hostOrigin = new URL(hostHref).origin;
+      }
+    }
+  } catch {}
+
+  if (!isCrossOrigin) {
+    try {
+      const resolved = new URL("../config.html", moduleUrl).href;
+      return { url: resolved, localPath, isCrossOrigin: false };
+    } catch {
+      const fallback = hostOrigin ? new URL(localPath, hostOrigin).href : localPath;
+      return { url: fallback, localPath, isCrossOrigin: false };
+    }
+  }
+
+  let url = localPath;
+  if (hostOrigin || hostHref) {
+    try {
+      url = new URL(localPath, hostOrigin || hostHref).href;
+    } catch {
+      url = localPath;
+    }
+  }
+  return { url, localPath, isCrossOrigin: true };
+}
+
+/**
+ * Verifies that a local-origin `config.html` endpoint actually serves WOOSH Site
+ * Configuration rather than a 404 or an SPA catch-all `index.html` fallback.
+ *
+ * @param {string} localConfigUrl
+ * @param {typeof fetch|null} [fetchImpl=null]
+ * @returns {Promise<boolean>}
+ */
+export async function probeLocalConfigPage(localConfigUrl, fetchImpl = null) {
+  if (!localConfigUrl) return false;
+  try {
+    const res = fetchImpl
+      ? await fetchImpl(localConfigUrl, { method: "GET", cache: "no-store" })
+      : await fetchWithTimeout(localConfigUrl, { method: "GET", cache: "no-store", timeoutMs: 3000 });
+    if (!res || !res.ok) return false;
+    const ct = String(res.headers?.get?.("content-type") || "").toLowerCase();
+    if (ct && !ct.includes("text/html") && !ct.includes("application/xhtml")) {
+      return false;
+    }
+    const html = typeof res.text === "function" ? await res.text() : "";
+    return /\bwoosh-config-page\b/i.test(html) && /\bid=["']edit-mode-toggle["']/i.test(html);
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -117,10 +268,10 @@ export function resolveConfiguredSitemapUrlPath(config = null) {
   return `/${resolveConfiguredSitemapRelPath(config)}`;
 }
 
-function readSiteConfigPointer() {
+export function readSiteConfigPointer(storage = typeof localStorage !== "undefined" ? localStorage : null) {
   try {
-    if (typeof localStorage === "undefined") return null;
-    const raw = localStorage.getItem(CONFIG_POINTER_KEY);
+    if (!storage) return null;
+    const raw = storage.getItem(CONFIG_POINTER_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     return parsed && typeof parsed === "object" ? parsed : null;
@@ -129,124 +280,279 @@ function readSiteConfigPointer() {
   }
 }
 
-function writeSiteConfigPointer(configData) {
+export function writeSiteConfigPointer(configData, storage = typeof localStorage !== "undefined" ? localStorage : null) {
   try {
-    if (typeof localStorage === "undefined" || !configData) return;
+    if (!storage || !configData) return;
     const pointer = {
       sitemapPath: resolveConfiguredSitemapUrlPath(configData),
-      systemFolder: resolveConfiguredSystemFolder(configData),
-      sitemapXmlPath: configData.sitemapXml?.path || "sitemap.xml",
-      atomPath: configData.atom?.path || "feed.xml",
     };
-    localStorage.setItem(CONFIG_POINTER_KEY, JSON.stringify(pointer));
+    storage.setItem(CONFIG_POINTER_KEY, JSON.stringify(pointer));
   } catch {}
 }
 
 /**
- * Extracts configuration object from a sitemap.html text/DOM representation.
- * @param {string} htmlText
+ * Checks whether a parsed site config object contains valid WOOSH configuration metadata.
+ * @param {unknown} config
+ * @returns {boolean}
+ */
+export function isValidSiteConfigObject(config) {
+  if (!config || typeof config !== "object") return false;
+  const hasTitle = Boolean(String(config.name?.title || "").trim());
+  const hasSitemap = Boolean(String(config.sitemap?.path || "").trim());
+  return hasTitle || hasSitemap;
+}
+
+/**
+ * Reads cached site configuration synchronously from `localStorage` (`woosh.siteConfig`).
+ * @param {Pick<Storage, "getItem">|null} [storage]
  * @returns {Object|null}
  */
-export function extractConfigFromSitemapHtml(htmlText) {
+export function getCachedSiteConfig(storage = typeof localStorage !== "undefined" ? localStorage : null) {
+  try {
+    if (!storage) return null;
+    const raw = storage.getItem(SITE_CONFIG_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return isValidSiteConfigObject(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Caches full site configuration into `localStorage` (`woosh.siteConfig`) alongside pointer metadata.
+ * @param {Object} configData
+ * @param {Pick<Storage, "setItem">|null} [storage]
+ * @returns {Object|null}
+ */
+export function cacheSiteConfig(configData, storage = typeof localStorage !== "undefined" ? localStorage : null) {
+  if (!isValidSiteConfigObject(configData)) return null;
+  try {
+    if (storage) {
+      storage.setItem(SITE_CONFIG_STORAGE_KEY, JSON.stringify(configData));
+      writeSiteConfigPointer(configData, storage);
+    }
+  } catch {}
+  return configData;
+}
+
+/**
+ * Clears cached site configuration from `localStorage` (`woosh.siteConfig`).
+ * @param {Pick<Storage, "removeItem">|null} [storage]
+ */
+export function clearCachedSiteConfig(storage = typeof localStorage !== "undefined" ? localStorage : null) {
+  try {
+    storage?.removeItem(SITE_CONFIG_STORAGE_KEY);
+  } catch {}
+  clearIdbSiteConfig().catch(() => {});
+}
+
+const CORE_CONFIG_META_NAMES = [
+  "site-title",
+  "sitemap-path",
+  "base-url",
+  "domain",
+];
+
+function extractMetaMapFromHtmlRegex(htmlText) {
+  const map = new Map();
+  const metaTagRe = /<meta\b([^>]*?)\/?>/gi;
+  let match;
+  while ((match = metaTagRe.exec(htmlText)) !== null) {
+    const attrs = match[1];
+    const nameMatch = /\bname\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(attrs);
+    if (!nameMatch) continue;
+    const name = String(nameMatch[1] ?? nameMatch[2] ?? "").trim().toLowerCase();
+    if (!name) continue;
+    const contentMatch = /\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(attrs);
+    const content = contentMatch ? String(contentMatch[1] ?? contentMatch[2] ?? "") : "";
+    if (!map.has(name)) {
+      map.set(name, content);
+    }
+  }
+  return map;
+}
+
+/**
+ * Checks whether an HTML document declares explicit WOOSH site configuration `<meta>` tags.
+ * Prevents generic/unrelated HTML or 404 fallback pages from masquerading as `sitemap.html`.
+ *
+ * @param {string} htmlText
+ * @returns {boolean}
+ */
+export function hasSitemapConfigMetaTags(htmlText) {
+  if (!htmlText || typeof htmlText !== "string") return false;
+  try {
+    if (typeof DOMParser !== "undefined") {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(htmlText, "text/html");
+      const foundViaDom = CORE_CONFIG_META_NAMES.some((name) =>
+        Boolean(doc.querySelector(`meta[name="${name}"]`))
+      );
+      if (foundViaDom) return true;
+    }
+  } catch {}
+  const metaMap = extractMetaMapFromHtmlRegex(htmlText);
+  return CORE_CONFIG_META_NAMES.some((name) => metaMap.has(name));
+}
+
+function buildJsonLdFromMetaAndScript({
+  globalLdRaw = "",
+  jsonldType = "",
+  jsonldName = "",
+  publisherType = "",
+  publisherName = "",
+  publisherLogo = "",
+  authorName = "",
+} = {}) {
+  let parsedJsonLd = null;
+  if (globalLdRaw && globalLdRaw.trim()) {
+    try {
+      parsedJsonLd = JSON.parse(globalLdRaw.trim());
+    } catch {}
+  }
+
+  const hasMetaFields = Boolean(
+    jsonldType || jsonldName || publisherType || publisherName || publisherLogo || authorName
+  );
+  if (!globalLdRaw && !hasMetaFields) return undefined;
+
+  const resolvedType = jsonldType || parsedJsonLd?.["@type"] || "WebSite";
+  const resolvedName = jsonldName || parsedJsonLd?.name || "";
+  const resolvedPubType = publisherType || parsedJsonLd?.publisher?.["@type"] || "Organization";
+  const resolvedPubName = publisherName || parsedJsonLd?.publisher?.name || "";
+  const resolvedPubLogo =
+    publisherLogo ||
+    (typeof parsedJsonLd?.publisher?.logo === "string"
+      ? parsedJsonLd.publisher.logo
+      : parsedJsonLd?.publisher?.logo?.url) ||
+    "";
+  const resolvedAuthorName = authorName || parsedJsonLd?.author?.name || "";
+
+  const out = {
+    type: resolvedType,
+    name: resolvedName,
+    publisher: {
+      type: resolvedPubType,
+      name: resolvedPubName,
+      ...(resolvedPubLogo ? { logo: resolvedPubLogo } : {}),
+    },
+    ...(resolvedAuthorName ? { author: { name: resolvedAuthorName } } : {}),
+  };
+
+  if (parsedJsonLd && typeof parsedJsonLd === "object") {
+    out.parsed = parsedJsonLd;
+    out.raw = globalLdRaw.trim();
+  } else if (globalLdRaw && globalLdRaw.trim()) {
+    out.raw = globalLdRaw.trim();
+  }
+
+  return out;
+}
+
+/**
+ * Extracts site configuration strictly from custom `<meta>` tags (single source of truth)
+ * plus optional `#woosh-global-jsonld` Schema.org script inside `sitemap.html`.
+ *
+ * @param {string} htmlText
+ * @param {{ requireMetaTags?: boolean }} [options]
+ * @returns {Object|null}
+ */
+export function extractConfigFromSitemapHtml(htmlText, { requireMetaTags = false } = {}) {
   if (!htmlText) return null;
-  const detectedSys = detectSystemFolderFromModuleUrl() || DEFAULT_SYSTEM_FOLDER;
   try {
     if (typeof DOMParser !== "undefined") {
       const parser = new DOMParser();
       const doc = parser.parseFromString(htmlText, "text/html");
 
-      // 1. Try script tag with ID #woosh-site-config
-      const scriptEl = doc.getElementById("woosh-site-config");
-      if (scriptEl && scriptEl.textContent.trim()) {
-        try {
-          const parsed = JSON.parse(scriptEl.textContent.trim());
-          if (parsed && typeof parsed === "object") {
-            if (!parsed.systemFolder) {
-              parsed.systemFolder = detectedSys;
-            }
-            if (!parsed.sitemap) {
-              parsed.sitemap = { path: DEFAULT_SITEMAP_PATH, autoGenerate: true };
-            } else if (!parsed.sitemap.path) {
-              parsed.sitemap.path = DEFAULT_SITEMAP_PATH;
-            }
-            if (!parsed.atom) {
-              parsed.atom = { path: "feed.xml", autoGenerate: true };
-            }
-            if (!parsed.jsonLd) {
-              const globalScript = doc.getElementById("woosh-global-jsonld");
-              if (globalScript && globalScript.textContent.trim()) {
-                try {
-                  parsed.jsonLd = JSON.parse(globalScript.textContent.trim());
-                } catch (e) {
-                  parsed.jsonLd = { raw: globalScript.textContent.trim() };
-                }
-              }
-            }
-            return parsed;
-          }
-        } catch (e) {
-          console.warn("Failed to parse #woosh-site-config JSON in sitemap.html:", e);
-        }
+      const hasCoreMeta = CORE_CONFIG_META_NAMES.some((name) =>
+        Boolean(doc.querySelector(`meta[name="${name}"]`))
+      );
+
+      // Regex fallback check if DOMParser shim is partial
+      const regexMap = extractMetaMapFromHtmlRegex(htmlText);
+      const hasAnyCore =
+        hasCoreMeta || CORE_CONFIG_META_NAMES.some((name) => regexMap.has(name));
+      if (requireMetaTags && !hasAnyCore) {
+        return null;
       }
 
-      // 2. Fallback: Parse meta tags
-      const getMeta = (name) => doc.querySelector(`meta[name="${name}"]`)?.getAttribute("content") || "";
+      const getMeta = (name) => {
+        const el = doc.querySelector(`meta[name="${name}"]`);
+        if (el) {
+          const val = el.getAttribute("content");
+          if (val !== null && val !== undefined) return val;
+        }
+        return regexMap.has(name) ? regexMap.get(name) : "";
+      };
+
       const siteTitle = getMeta("site-title") || doc.title || "WOOSH CMS";
       const siteDesc = getMeta("site-description");
-      const systemFolder = getMeta("system-folder") || detectedSys;
       const sitemapPath = getMeta("sitemap-path") || DEFAULT_SITEMAP_PATH;
       const baseUrl = getMeta("base-url");
       const domain = getMeta("domain");
-      const autoGenStr = getMeta("sitemap-autogenerate");
-      const sitemapXmlPath = getMeta("sitemap-xml-path") || "sitemap.xml";
-      const sitemapXmlAutoGenStr = getMeta("sitemap-xml-autogenerate");
-      const atomPath = getMeta("atom-path") || "feed.xml";
-      const atomAutoGenStr = getMeta("atom-autogenerate");
-      const version = getMeta("version") || "2.0.0";
       const lastUpdatedMeta = getMeta("last-updated");
+
+      const globalScriptEl = doc.getElementById("woosh-global-jsonld");
+      let globalLdRaw = globalScriptEl?.textContent || "";
+      if (!globalLdRaw) {
+        const globalMatch = /<script\s+id=["']woosh-global-jsonld["'][^>]*>([\s\S]*?)<\/script>/i.exec(htmlText);
+        if (globalMatch) globalLdRaw = globalMatch[1] || "";
+      }
+
+      const jsonLd = buildJsonLdFromMetaAndScript({
+        globalLdRaw,
+        jsonldType: getMeta("jsonld-type"),
+        jsonldName: getMeta("jsonld-name"),
+        publisherType: getMeta("jsonld-publisher-type"),
+        publisherName: getMeta("jsonld-publisher-name"),
+        publisherLogo: getMeta("jsonld-publisher-logo"),
+        authorName: getMeta("jsonld-author-name"),
+      });
 
       return {
         name: { title: siteTitle, description: siteDesc },
-        systemFolder,
-        sitemap: { path: sitemapPath, autoGenerate: autoGenStr !== "false" },
-        sitemapXml: { path: sitemapXmlPath, autoGenerate: sitemapXmlAutoGenStr !== "false" },
-        atom: { path: atomPath, autoGenerate: atomAutoGenStr !== "false" },
+        sitemap: { path: sitemapPath },
         baseUrl,
         domain,
-        version,
         lastUpdated: lastUpdatedMeta || "",
+        ...(jsonLd ? { jsonLd } : {}),
       };
     } else {
       // Regex fallback for Node/testing environment
-      const scriptMatch = /<script\s+id=["']woosh-site-config["'][^>]*>([\s\S]*?)<\/script>/i.exec(htmlText);
-      if (scriptMatch && scriptMatch[1].trim()) {
-        try {
-          const parsed = JSON.parse(scriptMatch[1].trim());
-          if (parsed && typeof parsed === "object") {
-            if (!parsed.systemFolder) parsed.systemFolder = detectedSys;
-            if (!parsed.sitemap) parsed.sitemap = { path: DEFAULT_SITEMAP_PATH, autoGenerate: true };
-            else if (!parsed.sitemap.path) parsed.sitemap.path = DEFAULT_SITEMAP_PATH;
-            return parsed;
-          }
-        } catch (e) {}
+      const metaMap = extractMetaMapFromHtmlRegex(htmlText);
+      const hasCoreMeta = CORE_CONFIG_META_NAMES.some((name) => metaMap.has(name));
+      if (requireMetaTags && !hasCoreMeta) {
+        return null;
       }
-      const getMetaRegex = (name) => {
-        const m = new RegExp(`<meta\\s+name=["']${name}["']\\s+content=["']([^"']*)["']`, "i").exec(htmlText);
-        return m ? m[1] : "";
-      };
+
+      const getMetaRegex = (name) => (metaMap.has(name) ? metaMap.get(name) : "");
+      const titleMatch = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(htmlText);
+      const fallbackTitle = titleMatch ? titleMatch[1].trim() : "";
+
+      const globalMatch = /<script\s+id=["']woosh-global-jsonld["'][^>]*>([\s\S]*?)<\/script>/i.exec(htmlText);
+      const jsonLd = buildJsonLdFromMetaAndScript({
+        globalLdRaw: globalMatch ? globalMatch[1] : "",
+        jsonldType: getMetaRegex("jsonld-type"),
+        jsonldName: getMetaRegex("jsonld-name"),
+        publisherType: getMetaRegex("jsonld-publisher-type"),
+        publisherName: getMetaRegex("jsonld-publisher-name"),
+        publisherLogo: getMetaRegex("jsonld-publisher-logo"),
+        authorName: getMetaRegex("jsonld-author-name"),
+      });
+
       return {
-        name: { title: getMetaRegex("site-title") || "WOOSH CMS", description: getMetaRegex("site-description") },
-        systemFolder: getMetaRegex("system-folder") || detectedSys,
+        name: {
+          title: getMetaRegex("site-title") || fallbackTitle || "WOOSH CMS",
+          description: getMetaRegex("site-description"),
+        },
         sitemap: {
           path: getMetaRegex("sitemap-path") || DEFAULT_SITEMAP_PATH,
-          autoGenerate: getMetaRegex("sitemap-autogenerate") !== "false",
         },
-        sitemapXml: { path: getMetaRegex("sitemap-xml-path") || "sitemap.xml", autoGenerate: getMetaRegex("sitemap-xml-autogenerate") !== "false" },
-        atom: { path: getMetaRegex("atom-path") || "feed.xml", autoGenerate: getMetaRegex("atom-autogenerate") !== "false" },
         baseUrl: getMetaRegex("base-url"),
         domain: getMetaRegex("domain"),
-        version: getMetaRegex("version") || "2.0.0",
         lastUpdated: getMetaRegex("last-updated"),
+        ...(jsonLd ? { jsonLd } : {}),
       };
     }
   } catch (err) {
@@ -271,8 +577,6 @@ export function extractLastUpdatedFromSitemap(htmlOrDoc) {
       } else {
         const metaM = /<meta\s+name=["']last-updated["']\s+content=["']([^"']+)["']/i.exec(htmlOrDoc);
         if (metaM) return metaM[1];
-        const jsonM = /"lastUpdated"\s*:\s*"([^"]+)"/i.exec(htmlOrDoc);
-        if (jsonM) return jsonM[1];
         const timeM = /<time[^>]*datetime=["']([^"']+)["']/i.exec(htmlOrDoc);
         if (timeM) return timeM[1];
         return null;
@@ -284,14 +588,6 @@ export function extractLastUpdatedFromSitemap(htmlOrDoc) {
     const meta = doc.querySelector('meta[name="last-updated"]');
     if (meta?.getAttribute("content")) return meta.getAttribute("content");
 
-    const cfgScript = doc.getElementById("woosh-site-config");
-    if (cfgScript && cfgScript.textContent.trim()) {
-      try {
-        const parsed = JSON.parse(cfgScript.textContent.trim());
-        if (parsed?.lastUpdated) return parsed.lastUpdated;
-      } catch (e) {}
-    }
-
     const timeEl = doc.querySelector(".sitemap-updated time, #sitemap-last-updated time, time");
     if (timeEl?.getAttribute("datetime")) return timeEl.getAttribute("datetime");
     if (timeEl?.textContent?.trim()) return timeEl.textContent.trim();
@@ -302,7 +598,9 @@ export function extractLastUpdatedFromSitemap(htmlOrDoc) {
 }
 
 /**
- * Injects/updates configuration data inside sitemap.html HTML text.
+ * Injects/updates configuration data inside sitemap.html HTML text using custom `<meta>` tags
+ * as the strict single source of truth.
+ *
  * @param {string} htmlText - Original sitemap HTML.
  * @param {Object} configData - Config object to inject.
  * @returns {string} - Updated HTML string.
@@ -319,28 +617,14 @@ export function injectConfigIntoSitemapHtml(htmlText, configData) {
 
   // Ensure lastUpdated and resolved defaults are populated
   const isoLastUpdated = configData.lastUpdated || new Date().toISOString();
-  const resolvedSysFolder = resolveConfiguredSystemFolder(configData);
   const resolvedSitemapUrl = configData.sitemap?.path
     ? resolveConfiguredSitemapUrlPath(configData)
     : DEFAULT_SITEMAP_PATH;
 
-  configData.systemFolder = resolvedSysFolder;
   configData.sitemap = {
-    ...(configData.sitemap || {}),
     path: configData.sitemap?.path || resolvedSitemapUrl,
-    autoGenerate: configData.sitemap?.autoGenerate !== false,
   };
   configData.lastUpdated = isoLastUpdated;
-
-  // Update script tag
-  let scriptEl = doc.getElementById("woosh-site-config");
-  if (!scriptEl) {
-    scriptEl = doc.createElement("script");
-    scriptEl.id = "woosh-site-config";
-    scriptEl.type = "application/json";
-    head.appendChild(scriptEl);
-  }
-  scriptEl.textContent = JSON.stringify(configData, null, 2);
 
   // Helper to set/update meta tag
   const setMeta = (name, value) => {
@@ -356,15 +640,9 @@ export function injectConfigIntoSitemapHtml(htmlText, configData) {
 
   setMeta("site-title", configData.name?.title || "");
   setMeta("site-description", configData.name?.description || "");
-  setMeta("system-folder", resolvedSysFolder);
   setMeta("sitemap-path", configData.sitemap.path);
   setMeta("base-url", configData.baseUrl || "");
   setMeta("domain", configData.domain || "");
-  setMeta("sitemap-autogenerate", configData.sitemap?.autoGenerate !== false);
-  setMeta("sitemap-xml-path", configData.sitemapXml?.path || "sitemap.xml");
-  setMeta("sitemap-xml-autogenerate", configData.sitemapXml?.autoGenerate !== false);
-  setMeta("atom-path", configData.atom?.path || "feed.xml");
-  setMeta("version", configData.version || "2.0.0");
   setMeta("last-updated", isoLastUpdated);
 
   // Update visible visitor last update element if present
@@ -390,8 +668,26 @@ export function injectConfigIntoSitemapHtml(htmlText, configData) {
     }
   }
 
-  // Global JSON-LD Script tag in sitemap.html
+  // Global JSON-LD Script tag & meta tags in sitemap.html
   if (configData.jsonLd) {
+    const jld = configData.jsonLd;
+    const jldType = jld.type || jld.parsed?.["@type"] || jld["@type"] || "";
+    const jldName = jld.name || jld.parsed?.name || "";
+    const pubType = jld.publisher?.type || jld.parsed?.publisher?.["@type"] || jld.publisher?.["@type"] || "";
+    const pubName = jld.publisher?.name || jld.parsed?.publisher?.name || "";
+    const pubLogo =
+      typeof jld.publisher?.logo === "string"
+        ? jld.publisher.logo
+        : jld.publisher?.logo?.url || jld.parsed?.publisher?.logo?.url || jld.parsed?.publisher?.logo || "";
+    const authorName = jld.author?.name || jld.parsed?.author?.name || "";
+
+    if (jldType) setMeta("jsonld-type", jldType);
+    if (jldName) setMeta("jsonld-name", jldName);
+    if (pubType) setMeta("jsonld-publisher-type", pubType);
+    if (pubName) setMeta("jsonld-publisher-name", pubName);
+    if (pubLogo) setMeta("jsonld-publisher-logo", pubLogo);
+    if (authorName) setMeta("jsonld-author-name", authorName);
+
     let globalLdScript = doc.getElementById("woosh-global-jsonld");
     if (!globalLdScript) {
       globalLdScript = doc.createElement("script");
@@ -400,12 +696,12 @@ export function injectConfigIntoSitemapHtml(htmlText, configData) {
       head.appendChild(globalLdScript);
     }
     let ldContent = "";
-    if (typeof configData.jsonLd.raw === "string" && configData.jsonLd.raw.trim()) {
-      ldContent = configData.jsonLd.raw.trim();
-    } else if (configData.jsonLd.parsed) {
-      ldContent = JSON.stringify(configData.jsonLd.parsed, null, 2);
+    if (typeof jld.raw === "string" && jld.raw.trim()) {
+      ldContent = jld.raw.trim();
+    } else if (jld.parsed) {
+      ldContent = JSON.stringify(jld.parsed, null, 2);
     } else {
-      ldContent = JSON.stringify(configData.jsonLd, null, 2);
+      ldContent = JSON.stringify(jld, null, 2);
     }
     globalLdScript.textContent = "\n" + ldContent + "\n";
   }
@@ -457,9 +753,20 @@ async function readSitemapCandidateText(urlOrRelPath, { dirHandle = null } = {})
 export async function checkOnlineSitemapChanged(config = null, localSitemapHtml = null) {
   try {
     const activeConfig = config || (await loadSiteConfig());
+    const originContext = detectEditingOriginContext(activeConfig);
+
+    // When editing directly at the site's own live address, skip remote self-check
+    if (originContext.isOwnAddress && !originContext.isLocalDev) {
+      return {
+        hasChanged: false,
+        reason: "own_live_address",
+        originContext,
+      };
+    }
+
     const baseUrl = resolveBaseUrl(activeConfig);
     if (!baseUrl) {
-      return { hasChanged: false, reason: "no_base_url" };
+      return { hasChanged: false, reason: "no_base_url", originContext };
     }
 
     const sitemapRel = resolveConfiguredSitemapRelPath(activeConfig);
@@ -467,17 +774,17 @@ export async function checkOnlineSitemapChanged(config = null, localSitemapHtml 
     try {
       onlineUrl = new URL(sitemapRel, baseUrl).href;
     } catch {
-      return { hasChanged: false, reason: "invalid_url" };
+      return { hasChanged: false, reason: "invalid_url", originContext };
     }
 
     // Skip self-check if pointing to the exact current page URL
     if (typeof window !== "undefined" && window.location) {
       if (onlineUrl === window.location.href) {
-        return { hasChanged: false, reason: "same_page" };
+        return { hasChanged: false, reason: "same_page", originContext };
       }
     }
 
-    console.log(`Checking online sitemap status at ${onlineUrl}...`);
+    console.log(`Checking online sitemap status at ${onlineUrl} (context: ${originContext.mode})...`);
 
     // 1. Fetch online sitemap.html with short bounded timeout so slow origins never stall saves
     let response;
@@ -489,11 +796,11 @@ export async function checkOnlineSitemapChanged(config = null, localSitemapHtml 
     } catch (netErr) {
       const reason = netErr?.isTimeout ? "timeout" : "fetch_error";
       console.info(`Online sitemap check: unable to fetch online sitemap (${reason}):`, netErr.message);
-      return { hasChanged: false, reason };
+      return { hasChanged: false, reason, originContext };
     }
 
     if (!response.ok) {
-      return { hasChanged: false, reason: `http_${response.status}` };
+      return { hasChanged: false, reason: `http_${response.status}`, originContext };
     }
 
     const onlineHtml = await response.text();
@@ -529,10 +836,11 @@ export async function checkOnlineSitemapChanged(config = null, localSitemapHtml 
             localDate,
             baseUrl,
             reason: "newer_timestamp",
+            originContext,
           };
         } else if (onlineTime < localTime) {
           // Local is ahead of online; not an online update conflict
-          return { hasChanged: false, onlineUrl, onlineDate, localDate, baseUrl };
+          return { hasChanged: false, onlineUrl, onlineDate, localDate, baseUrl, originContext };
         }
       } else if (onlineDate !== localDate) {
         return {
@@ -542,6 +850,7 @@ export async function checkOnlineSitemapChanged(config = null, localSitemapHtml 
           localDate,
           baseUrl,
           reason: "different_datestring",
+          originContext,
         };
       }
     }
@@ -558,11 +867,12 @@ export async function checkOnlineSitemapChanged(config = null, localSitemapHtml 
           localDate: localDate || "Unknown",
           baseUrl,
           reason: "content_mismatch",
+          originContext,
         };
       }
     }
 
-    return { hasChanged: false, onlineUrl, onlineDate, localDate, baseUrl };
+    return { hasChanged: false, onlineUrl, onlineDate, localDate, baseUrl, originContext };
   } catch (err) {
     console.warn("Online sitemap check error:", err);
     return { hasChanged: false, reason: err.message };
@@ -570,20 +880,20 @@ export async function checkOnlineSitemapChanged(config = null, localSitemapHtml 
 }
 
 /**
- * Loads the site configuration from the configured HTML sitemap (default `/sitemap.html`),
- * checking any remembered custom sitemap location first and falling back to `<systemFolder>/sitemap.html`
- * or nsStore cache only if the primary sitemap file is not yet present.
- * @returns {Promise<Object|null>}
+ * Discovers, parses (strictly from custom meta tags), and caches `sitemap.html` config.
+ * Used by `config.html` auto-configuration and `loadSiteConfig()`.
+ *
+ * @param {Object} [options={}]
+ * @param {Array<string>} [options.extraCandidates=[]] - Additional paths to probe first (e.g., `?sitemap=...` or user input).
+ * @param {boolean} [options.requireMetaTags=true] - Require explicit WOOSH meta tags in the sitemap file.
+ * @returns {Promise<{ found: boolean, config: Object|null, sourcePath: string|null, htmlText: string|null, candidatesTried: string[] }>}
  */
-async function loadSiteConfig() {
-  const store = getSiteConfigStore("siteconfig");
-  let cachedConfig = null;
-  try {
-    cachedConfig = await store?.getItem("config");
-  } catch {}
-
+export async function discoverAndLoadSitemapConfig({
+  extraCandidates = [],
+  requireMetaTags = true,
+} = {}) {
+  const localCached = getCachedSiteConfig();
   const pointer = readSiteConfigPointer();
-  const detectedSys = detectSystemFolderFromModuleUrl() || DEFAULT_SYSTEM_FOLDER;
 
   let dirHandle = null;
   try {
@@ -596,53 +906,271 @@ async function loadSiteConfig() {
   const candidates = [];
   const addCandidate = (p) => {
     if (!p || typeof p !== "string") return;
-    const clean = p.startsWith("/") ? p : `/${p.replace(/^\/+/, "")}`;
+    const trimmed = p.trim();
+    if (!trimmed || trimmed.includes("..") || trimmed.includes("\\")) return;
+    const clean = trimmed.startsWith("/") ? trimmed : `/${trimmed.replace(/^\/+/, "")}`;
     if (!candidates.includes(clean)) candidates.push(clean);
   };
 
-  // 1. Check remembered custom sitemap path from pointer or cached session config
+  for (const extra of extraCandidates || []) {
+    addCandidate(resolveConfiguredSitemapUrlPath({ sitemap: { path: extra } }));
+  }
+
+  // Remembered custom sitemap path from pointer or cached config
   if (pointer?.sitemapPath) {
     addCandidate(resolveConfiguredSitemapUrlPath({ sitemap: { path: pointer.sitemapPath } }));
   }
-  if (cachedConfig?.sitemap?.path) {
-    addCandidate(resolveConfiguredSitemapUrlPath(cachedConfig));
+  if (localCached?.sitemap?.path) {
+    addCandidate(resolveConfiguredSitemapUrlPath(localCached));
   }
 
-  // 2. Canonical default sitemap path at website root
+  // Canonical default sitemap path at website root
   addCandidate(DEFAULT_SITEMAP_PATH);
 
-  // 3. Legacy fallback inside runtime system folder (only if primary sitemap doesn't exist)
-  addCandidate(`/${detectedSys}/sitemap.html`);
-
+  const candidatesTried = [];
   for (const candPath of candidates) {
+    candidatesTried.push(candPath);
     const htmlText = await readSitemapCandidateText(candPath, { dirHandle });
     if (!htmlText) continue;
 
-    let config = extractConfigFromSitemapHtml(htmlText);
+    let config = extractConfigFromSitemapHtml(htmlText, { requireMetaTags });
     if (!config) continue;
 
-    // If a fallback file points to a custom sitemap location that exists, prefer that location as source of truth
+    let resolvedSource = candPath;
+    let resolvedHtml = htmlText;
+
+    // If a fallback file declares a custom sitemap location that exists, follow it as source of truth
     const declaredUrl = resolveConfiguredSitemapUrlPath(config);
     if (declaredUrl && declaredUrl !== candPath && !candidates.includes(declaredUrl)) {
       const targetHtml = await readSitemapCandidateText(declaredUrl, { dirHandle });
       if (targetHtml) {
-        const targetCfg = extractConfigFromSitemapHtml(targetHtml);
+        const targetCfg = extractConfigFromSitemapHtml(targetHtml, { requireMetaTags });
         if (targetCfg) {
           config = targetCfg;
+          resolvedSource = declaredUrl;
+          resolvedHtml = targetHtml;
         }
       }
     }
 
-    try {
-      await store.setItem("config", config);
-    } catch {}
-    writeSiteConfigPointer(config);
-    return config;
+    cacheSiteConfig(config);
+    saveIdbSiteConfig({
+      config,
+      sourcePath: resolvedSource,
+      sitemapHtml: resolvedHtml,
+    }).catch(() => {});
+    return {
+      found: true,
+      config,
+      sourcePath: resolvedSource,
+      htmlText: resolvedHtml,
+      candidatesTried,
+    };
   }
 
-  // Fallback: Read from nsStore if available
-  if (cachedConfig) {
-    return cachedConfig;
+  return {
+    found: false,
+    config: null,
+    sourcePath: null,
+    htmlText: null,
+    candidatesTried,
+  };
+}
+
+/**
+ * Lightweight parser extracting active + draft page structure from `sitemap.html` HTML text
+ * for offline IndexedDB awareness without introducing a circular dependency on sitemap-generator.
+ *
+ * @param {string} htmlText
+ * @param {string} [systemFolder="_WOOSH_"]
+ * @returns {{ active: Array<Object>, drafts: Array<Object>, allPaths: string[] }}
+ */
+export function parseSitemapStructureSummary(htmlText, systemFolder = DEFAULT_SYSTEM_FOLDER) {
+  const active = [];
+  const drafts = [];
+  const seen = new Set();
+  if (!htmlText) return { active, drafts, allPaths: [] };
+
+  const cleanSys = String(systemFolder || DEFAULT_SYSTEM_FOLDER).replace(/^\/+|\/+$/g, "");
+  const isSys = (loc) => {
+    const clean = String(loc || "").replace(/^\/+/, "");
+    return clean === cleanSys || clean.startsWith(`${cleanSys}/`);
+  };
+
+  const draftRegex = /<!--\s*DRAFT:\s*<li[^>]*>\s*<a\s+[^>]*href=["']([^"']+)["'][^>]*>(.*?)<\/a>[\s\S]*?-->/gi;
+  let dm;
+  while ((dm = draftRegex.exec(htmlText)) !== null) {
+    const href = dm[1];
+    if (!href || isSys(href)) continue;
+    const title = dm[2].replace(/<[^>]+>/g, "").trim() || href;
+    if (!seen.has(href)) {
+      seen.add(href);
+      drafts.push({ loc: href, title, isDraft: true });
+    }
+  }
+
+  const withoutComments = htmlText.replace(/<!--[\s\S]*?-->/g, "");
+  const linkRegex = /<li[^>]*>\s*<a\s+([^>]*href=["']([^"']+)["'][^>]*)>(.*?)<\/a>/gi;
+  let lm;
+  while ((lm = linkRegex.exec(withoutComments)) !== null) {
+    const attrs = lm[1] || "";
+    const href = lm[2];
+    if (!href || href.startsWith("#") || /^(mailto:|tel:|javascript:)/i.test(href)) continue;
+    if (isSys(href) || seen.has(href)) continue;
+    seen.add(href);
+    const title = (lm[3] || "").replace(/<[^>]+>/g, "").trim() || href;
+    const descM = /\bdata-description=["']([^"']*)["']/i.exec(attrs);
+    const lastM = /\bdata-lastmod=["']([^"']*)["']/i.exec(attrs);
+    active.push({
+      loc: href,
+      title,
+      description: descM ? descM[1] : "",
+      lastmod: lastM ? lastM[1] : "",
+      isDraft: false,
+    });
+  }
+
+  return {
+    active,
+    drafts,
+    allPaths: Array.from(seen),
+  };
+}
+
+/**
+ * Downloads (when needed or `forceRefresh: true`) `sitemap.html`, parses configuration
+ * and complete site structure, and stores both in IndexedDB + `woosh.siteConfig` so
+ * entering Edit Mode makes the editor aware of all pages offline.
+ *
+ * @param {Object} [options={}]
+ * @param {boolean} [options.forceRefresh=true]
+ * @param {Array<string>} [options.extraCandidates=[]]
+ * @returns {Promise<{ found: boolean, config: Object|null, siteStructure: Object|null, sourcePath: string|null, htmlText: string|null }>}
+ */
+export async function downloadAndSyncSiteContext({
+  forceRefresh = true,
+  extraCandidates = [],
+} = {}) {
+  if (!forceRefresh) {
+    const [idbRecord, idbStructure] = await Promise.all([
+      getIdbSiteConfig().catch(() => null),
+      getIdbSiteStructure().catch(() => null),
+    ]);
+    const idbCfg = idbRecord?.config || idbRecord;
+    const localCfg = getCachedSiteConfig();
+    const cfg = isValidSiteConfigObject(idbCfg) ? idbCfg : localCfg;
+    if (cfg && idbStructure) {
+      return {
+        found: true,
+        config: cfg,
+        siteStructure: idbStructure,
+        sourcePath: idbRecord?.sourcePath || resolveConfiguredSitemapUrlPath(cfg),
+        htmlText: idbRecord?.sitemapHtml || null,
+      };
+    }
+  }
+
+  const discovery = await discoverAndLoadSitemapConfig({
+    extraCandidates,
+    requireMetaTags: true,
+  });
+
+  if (!discovery.found || !discovery.config) {
+    const [idbRecord, idbStructure] = await Promise.all([
+      getIdbSiteConfig().catch(() => null),
+      getIdbSiteStructure().catch(() => null),
+    ]);
+    const idbCfg = idbRecord?.config || idbRecord;
+    const cfg = isValidSiteConfigObject(idbCfg) ? idbCfg : getCachedSiteConfig();
+    if (cfg) {
+      cacheSiteConfig(cfg);
+      return {
+        found: true,
+        config: cfg,
+        siteStructure: idbStructure,
+        sourcePath: idbRecord?.sourcePath || resolveConfiguredSitemapUrlPath(cfg),
+        htmlText: idbRecord?.sitemapHtml || null,
+      };
+    }
+    return {
+      found: false,
+      config: null,
+      siteStructure: null,
+      sourcePath: null,
+      htmlText: null,
+    };
+  }
+
+  const config = discovery.config;
+  const sysFolder = resolveConfiguredSystemFolder(config);
+  const parsedStruct = parseSitemapStructureSummary(discovery.htmlText || "", sysFolder);
+  const siteStructure = {
+    sitemapPath: discovery.sourcePath || resolveConfiguredSitemapUrlPath(config),
+    systemFolder: sysFolder,
+    lastUpdated: config.lastUpdated || "",
+    active: parsedStruct.active,
+    drafts: parsedStruct.drafts,
+    allPaths: parsedStruct.allPaths,
+    syncedAt: Date.now(),
+  };
+
+  await Promise.all([
+    saveIdbSiteConfig({
+      config,
+      sourcePath: discovery.sourcePath || resolveConfiguredSitemapUrlPath(config),
+      sitemapHtml: discovery.htmlText || null,
+    }).catch(() => null),
+    saveIdbSiteStructure(siteStructure).catch(() => null),
+  ]);
+
+  if (typeof document !== "undefined" && typeof CustomEvent === "function") {
+    document.dispatchEvent(
+      new CustomEvent("woosh:site-context-synced", {
+        bubbles: true,
+        composed: true,
+        detail: {
+          config,
+          siteStructure,
+          sourcePath: discovery.sourcePath,
+        },
+      })
+    );
+  }
+
+  return {
+    found: true,
+    config,
+    siteStructure,
+    sourcePath: discovery.sourcePath,
+    htmlText: discovery.htmlText,
+  };
+}
+
+/**
+ * Loads the site configuration.
+ * Checks `localStorage["woosh.siteConfig"]` cache and IndexedDB first (unless `forceRefresh: true`),
+ * then parses custom meta tags from the configured `sitemap.html` and updates caches.
+ *
+ * @param {{ forceRefresh?: boolean, requireMetaTags?: boolean }} [options={}]
+ * @returns {Promise<Object|null>}
+ */
+async function loadSiteConfig({ forceRefresh = false, requireMetaTags = true } = {}) {
+  if (!forceRefresh) {
+    const cachedLocal = getCachedSiteConfig();
+    if (cachedLocal) {
+      return cachedLocal;
+    }
+    const idbRecord = await getIdbSiteConfig().catch(() => null);
+    const idbCfg = idbRecord?.config || idbRecord;
+    if (isValidSiteConfigObject(idbCfg)) {
+      cacheSiteConfig(idbCfg);
+      return idbCfg;
+    }
+  }
+
+  const discovery = await discoverAndLoadSitemapConfig({ requireMetaTags });
+  if (discovery.found && discovery.config) {
+    return discovery.config;
   }
 
   return null;
@@ -650,11 +1178,11 @@ async function loadSiteConfig() {
 
 /**
  * Saves the provided configuration data into the configured HTML sitemap file
- * (default `/sitemap.html`), updating `woosh.siteConfigPointer` and `nsStore`.
+ * (default `/sitemap.html`), updating `woosh.siteConfig`, `woosh.siteConfigPointer`, IndexedDB, and `nsStore`.
  * @param {Object} configData
  * @returns {Promise<{success: boolean, path?: string, method?: string, targets?: string[]}>}
  */
-async function saveSiteConfig(configData) {
+async function saveSiteConfig(configData, { initialHtml = "", directPublish = false } = {}) {
   const prevPointer = readSiteConfigPointer();
   const targetRel = resolveConfiguredSitemapRelPath(configData);
   const targetUrl = `/${targetRel}`;
@@ -669,28 +1197,26 @@ async function saveSiteConfig(configData) {
   } catch {}
 
   // Read existing sitemap HTML (prefer target path, then previous/default paths to preserve page links on migration)
-  let existingHtml = "";
-  const readCandidates = [targetUrl];
-  if (prevPointer?.sitemapPath && !readCandidates.includes(prevPointer.sitemapPath)) {
-    readCandidates.push(prevPointer.sitemapPath);
-  }
-  if (!readCandidates.includes(DEFAULT_SITEMAP_PATH)) {
-    readCandidates.push(DEFAULT_SITEMAP_PATH);
-  }
-  const legacySysUrl = `/${sysFolder}/sitemap.html`;
-  if (!readCandidates.includes(legacySysUrl)) {
-    readCandidates.push(legacySysUrl);
-  }
+  let existingHtml = initialHtml || "";
+  if (!existingHtml) {
+    const readCandidates = [targetUrl];
+    if (prevPointer?.sitemapPath && !readCandidates.includes(prevPointer.sitemapPath)) {
+      readCandidates.push(prevPointer.sitemapPath);
+    }
+    if (!readCandidates.includes(DEFAULT_SITEMAP_PATH)) {
+      readCandidates.push(DEFAULT_SITEMAP_PATH);
+    }
 
-  for (const cand of readCandidates) {
-    const found = await readSitemapCandidateText(cand, { dirHandle });
-    if (found) {
-      existingHtml = found;
-      break;
+    for (const cand of readCandidates) {
+      const found = await readSitemapCandidateText(cand, { dirHandle });
+      if (found) {
+        existingHtml = found;
+        break;
+      }
     }
   }
 
-  // Update HTML with new config data
+  // Update HTML with new config data (meta tags + global JSON-LD only)
   const updatedHtml = injectConfigIntoSitemapHtml(existingHtml, configData);
   const suggestedName = targetRel.split("/").pop() || "sitemap.html";
   const types = [{ description: "HTML Sitemap", accept: { "text/html": [".html"] } }];
@@ -698,23 +1224,33 @@ async function saveSiteConfig(configData) {
   const res = await saveFileSmart(targetRel, updatedHtml, suggestedName, types, {
     kind: "sitemap",
     isDependent: true,
+    directPublish,
   });
 
-  // Persist pointer and session cache
-  writeSiteConfigPointer(configData);
-  try {
-    const store = getSiteConfigStore("siteconfig");
-    if (store && configData) {
-      await store.setItem("config", configData);
-    }
-  } catch (err) {
-    console.warn("⚠️ Could not save to nsStore:", err.message);
-  }
+  // Persist full config and pointer in localStorage + IndexedDB
+  cacheSiteConfig(configData);
+  const parsedStruct = parseSitemapStructureSummary(updatedHtml, sysFolder);
+  await Promise.all([
+    saveIdbSiteConfig({
+      config: configData,
+      sourcePath: targetUrl,
+      sitemapHtml: updatedHtml,
+    }).catch(() => {}),
+    saveIdbSiteStructure({
+      sitemapPath: targetUrl,
+      systemFolder: sysFolder,
+      lastUpdated: configData.lastUpdated || "",
+      active: parsedStruct.active,
+      drafts: parsedStruct.drafts,
+      allPaths: parsedStruct.allPaths,
+      syncedAt: Date.now(),
+    }).catch(() => {}),
+  ]);
 
   return {
     success: true,
     path: targetUrl,
-    method: res.savedDirectly ? "fsapi" : "download",
+    method: res.savedDirectly ? "fsapi" : "opfs",
     targets: res.targets,
   };
 }
@@ -722,6 +1258,5 @@ async function saveSiteConfig(configData) {
 export {
   loadSiteConfig,
   saveSiteConfig,
-  getSiteConfigStore,
 };
 

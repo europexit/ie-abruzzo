@@ -1,0 +1,13 @@
+{
+  "id": "woosh-meta-fallbacks",
+  "name": "Meta Fallbacks",
+  "tier": "woosh",
+  "tagName": "meta-fallbacks",
+  "entry": "plugins/woosh/meta-fallbacks/MetaFallbacks.js",
+  "readme": "plugins/woosh/meta-fallbacks/README.md",
+  "test": "plugins/woosh/meta-fallbacks/MetaFallbacks.test.js",
+  "description": "Synthesizes fallback description and OpenGraph metadata before serialization.",
+  "dependencies": [],
+  "events": ["woosh:before-save"],
+  "toggleable": true
+}

@@ -1,0 +1,13 @@
+{
+  "id": "cms-sri-generator",
+  "name": "SRI Integrity Generator",
+  "tier": "cms",
+  "tagName": "woosh-sri-generator",
+  "entry": "CMS/plugins/sri-generator/SriGeneratorPlugin.js",
+  "readme": "CMS/plugins/sri-generator/README.md",
+  "test": "CMS/plugins/sri-generator/SriGeneratorPlugin.test.js",
+  "description": "Generates SHA-384/256/512 Subresource Integrity hashes and Import Map integrity snippets for cross-domain WOOSH hosting.",
+  "dependencies": ["cms-woosh-engine"],
+  "events": ["woosh:open-sri-generator", "woosh:close-overlays"],
+  "toggleable": true
+}

@@ -1,0 +1,13 @@
+{
+  "id": "vanilla-flash-msg",
+  "name": "Flash Message",
+  "tier": "vanilla",
+  "tagName": "flash-msg",
+  "entry": "plugins/vanilla/flash-msg/FlashMsg.js",
+  "readme": "plugins/vanilla/flash-msg/README.md",
+  "test": "plugins/vanilla/flash-msg/FlashMsg.test.js",
+  "description": "Transient toast banner reading sessionStorage flashmsg entries and flash-msg DOM events.",
+  "dependencies": [],
+  "events": ["flash-msg"],
+  "toggleable": true
+}

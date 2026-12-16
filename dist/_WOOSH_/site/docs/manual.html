@@ -76,11 +76,12 @@
                     <h2>1. Installation, Setup &amp; Roles</h2>
                     <ol>
                         <li><strong>Install:</strong> Copy <code>_WOOSH_/</code> into your website root and add <code>&lt;script type="module" src="/_WOOSH_/woosh.js"&gt;&lt;/script&gt;</code> to your pages (or start from <code>/_WOOSH_/site/blank/index.html</code>).</li>
-                        <li><strong>Serve:</strong> Run <code>node _WOOSH_/server.js</code> (supports <code>PORT=8080</code> and <code>--root</code>, plus local Worker test sandboxes), or point any plain static HTTP host at your site directory. For distributing a self-contained bundle with portable Node, Wrangler, and preinstalled Chrome launchers, see the <a href="/_WOOSH_/site/docs/packaging.html">Packaging Guide</a> and <a href="/_WOOSH_/site/docs/client-guide.html">Client Guide</a>.</li>
-                        <li><strong>Configure (<a href="/_WOOSH_/CMS/config.html"><code>/_WOOSH_/CMS/config.html</code></a>):</strong>
+                        <li><strong>Serve:</strong> Run <code>node _WOOSH_/server.js</code> (supports <code>PORT</code>, <code>HOST</code>, <code>--port</code>, <code>--host</code>, and <code>--root</code>, serves static CORS headers for cross-domain SRI hosting, plus local Worker test sandboxes), or point any plain static HTTP host at your site directory. For distributing a self-contained bundle with portable Node, Wrangler, and preinstalled Chrome launchers, see the <a href="/_WOOSH_/site/docs/packaging.html">Packaging Guide</a> and <a href="/_WOOSH_/site/docs/client-guide.html">Client Guide</a>.</li>
+                        <li><strong>Configure (<a href="/_WOOSH_/CMS/config.html"><code>/_WOOSH_/CMS/config.html</code></a> &amp; Sub-Pages):</strong>
                             <ul>
-                                <li>Turn on <strong>Enable Edit Mode</strong> and pick your <strong>Authoring Role</strong>: <strong>Editor Mode</strong> (safe block, form &amp; page metadata editing) or <strong>Admin Mode</strong> (full <code>&lt;head&gt;</code>, <code>&lt;body&gt;</code>, CSS, fragments &amp; site file access).</li>
-                                <li>Connect a <strong>Local Master Directory</strong> for direct disk writes, optionally regenerate root-scoped <code>/woosh-sw.js</code> for local preview caching, and save your site-wide metadata and Global JSON-LD into <code>sitemap.html</code> (default <code>/sitemap.html</code>).</li>
+                                <li>Turn on <strong>Enable Edit Mode</strong>, pick a <strong>CMS Capability Mode</strong> (<strong>Social Mode</strong> single-<code>&lt;pre&gt;</code> post composer, <strong>Editor Mode (Safe)</strong> for block, form &amp; page metadata editing, or <strong>Admin Mode (Full Access)</strong> for raw <code>&lt;head&gt;</code>, <code>&lt;body&gt;</code>, CSS, fragments, bulk static site export &amp; site files), set the <strong>CMS Interface Language</strong> (<code>Auto</code> / <code>English</code> / <code>Italiano</code>), and choose whether <strong>Preserve Original Dynamic Markup (<code>Orig</code>)</strong> stays ON.</li>
+                                <li>Save site-wide metadata and Global JSON-LD into <code>sitemap.html</code> (default <code>/sitemap.html</code>), reorder the sitemap hierarchy, or optionally install the <strong>Editor PWA</strong>.</li>
+                                <li>Fresh installs default to browser <strong>OPFS via Service Worker</strong> (<code>useOpfs: true</code>) for zero-setup staging, with all disk/remote publishing targets disabled until configured. Open <a href="/_WOOSH_/CMS/advanced-config.html">Advanced Configuration</a> for Base URL/Domain overrides, Persistence checkboxes, <code>/woosh-sw.js</code> caching rules, and BYO <strong>AI Providers &amp; API Keys</strong>; open <a href="/_WOOSH_/CMS/fs-publish.html">Local Folder Publishing</a> to connect a local folder via the File System Access API; or configure <a href="/_WOOSH_/CMS/cf-worker.html">CF Worker</a> and <a href="/_WOOSH_/CMS/git-worker.html">Git Worker</a> publishing.</li>
                             </ul>
                         </li>
                         <li><strong>Production Deployment:</strong> Delete <code>_WOOSH_/CMS/</code> on read-only production hosts if desired (or exclude it with <code>.assetsignore</code> on Cloudflare Static Assets); <code>woosh.js</code> and <code>server.js</code> skip missing CMS files cleanly.</li>
@@ -100,17 +101,17 @@
                                 <tr>
                                     <td><code>Edit</code></td>
                                     <td><code>Ctrl/Cmd+E</code></td>
-                                    <td>Toggles inline block editing on <code>#woosh-editable-content</code> and <code>&lt;form-editor&gt;</code>.</td>
+                                    <td>Toggles inline block editing on <code>#woosh-editable-content</code> (or the single-<code>&lt;pre&gt;</code> composer in Social Mode).</td>
                                 </tr>
                                 <tr>
                                     <td><code>Import</code></td>
                                     <td>&mdash;</td>
-                                    <td>Sanitizes and inserts local <code>.html</code>/<code>.htm</code> (or Office HTML) via <code>oocleanup.js</code>.</td>
+                                    <td>Sanitizes and inserts local <code>.html</code>/<code>.htm</code> (or Office HTML) via <code>CMS/lib/oocleanup.js</code>.</td>
                                 </tr>
                                 <tr>
-                                    <td><code>Meta</code></td>
+                                    <td><code>Meta</code> <em>(Editor / Admin)</em></td>
                                     <td>&mdash;</td>
-                                    <td>In <strong>Editor Mode</strong>, opens the safe metadata &amp; SEO form with Autofill. In <strong>Admin Mode</strong>, opens the generic <code>&lt;head&gt;</code> &amp; JSON-LD editor.</td>
+                                    <td>In <strong>Editor Mode</strong>, opens the safe metadata &amp; SEO form with Autofill. In <strong>Admin Mode</strong>, opens the generic <code>&lt;head&gt;</code> &amp; JSON-LD editor (hidden in Social Mode).</td>
                                 </tr>
                                 <tr>
                                     <td><code>Source</code> <em>(Admin)</em></td>
@@ -123,44 +124,84 @@
                                     <td>Opens <code>&lt;sitemap-editor&gt;</code> to reorder pages/folders, manage drafts, and register unlisted HTML files.</td>
                                 </tr>
                                 <tr>
-                                    <td><code>Base</code></td>
+                                    <td><code>Base</code> <em>(Editor / Admin)</em></td>
                                     <td>&mdash;</td>
-                                    <td>Opens <code>&lt;base-url-editor&gt;</code> to preview <code>&lt;base href="..."&gt;</code> across environments.</td>
+                                    <td>Opens <code>&lt;base-url-editor&gt;</code> to preview <code>&lt;base href="..."&gt;</code> across environments (hidden in Social Mode).</td>
                                 </tr>
                                 <tr>
-                                    <td><code>Forms</code></td>
+                                    <td><code>Forms</code> <em>(Editor / Admin)</em></td>
                                     <td>&mdash;</td>
-                                    <td>Toggles <code>&lt;form-editor&gt;</code> to edit any <code>&lt;form data-woosh-form&gt;</code> on the page.</td>
+                                    <td>Toggles <code>&lt;form-editor&gt;</code> to edit any <code>&lt;form data-woosh-form&gt;</code> on the page (hidden in Social Mode).</td>
+                                </tr>
+                                <tr>
+                                    <td><code>AI</code></td>
+                                    <td>&mdash;</td>
+                                    <td>Toggles <code>&lt;woosh-ai-panel&gt;</code> to inspect and edit the live page using configured Gemini or OpenAI-compatible APIs.</td>
                                 </tr>
                                 <tr>
                                     <td><code>Undo</code> / <code>Redo</code></td>
-                                    <td><code>Ctrl/Cmd+Z</code> / <code>Y</code></td>
+                                    <td><code>Ctrl/Cmd+Z</code> / <code>Y</code> (<code>Ctrl/Cmd+Shift+Z</code>)</td>
                                     <td>Steps backward/forward through stored edits for the active page.</td>
                                 </tr>
                                 <tr>
                                     <td><code>Snap</code></td>
                                     <td>&mdash;</td>
-                                    <td>Saves a named point-in-time snapshot into browser history.</td>
+                                    <td>Opens the snapshot dialog in <code>&lt;woosh-page-actions&gt;</code> to save or restore named browser history versions.</td>
                                 </tr>
                                 <tr>
-                                    <td><code>Orig</code></td>
-                                    <td>&mdash;</td>
-                                    <td>Checked preserves source Web Component tags; unchecked exports expanded static HTML.</td>
-                                </tr>
-                                <tr>
-                                    <td><code>Persist</code> / <code>Download</code></td>
+                                    <td><code>Persist</code></td>
                                     <td><code>Ctrl/Cmd+S</code></td>
-                                    <td>Persists clean HTML, regenerates <code>sitemap.html</code> (configured path), <code>sitemap.xml</code>, and <code>feed.xml</code>, and commits configured remote targets.</td>
+                                    <td>Serializes clean HTML (honoring <code>Orig</code> from <code>config.html</code>), saves via <code>saveFileSmart()</code> (OPFS by default), regenerates <code>sitemap.html</code>, <code>sitemap.xml</code>, and <code>feed.xml</code>, and fires <code>woosh:persist-commit</code>.</td>
                                 </tr>
                                 <tr>
                                     <td><code>Publish</code></td>
                                     <td>&mdash;</td>
-                                    <td>Promotes draft pages (flipping <code>woosh-status</code> and updating parent indexes) or batch-publishes pending files.</td>
+                                    <td>Opens <code>&lt;woosh-cf-publisher&gt;</code> with pending count badge to inspect staged OPFS diffs, selectively flush/discard changes to enabled targets, or promote draft pages.</td>
+                                </tr>
+                                <tr>
+                                    <td><code>Staged</code> <em>(when pending &gt; 0)</em></td>
+                                    <td>&mdash;</td>
+                                    <td>Quick popover badge showing pending staged OPFS files with line-by-line diff preview and discard buttons.</td>
+                                </tr>
+                                <tr>
+                                    <td><code>Upload</code> <em>(Editor / Admin)</em></td>
+                                    <td>&mdash;</td>
+                                    <td>Opens <code>&lt;woosh-asset-uploader&gt;</code> to upload images/media to <code>/assets/&lt;year&gt;/</code> across active targets (enabled once a storage target is active; hidden in Social Mode).</td>
+                                </tr>
+                                <tr>
+                                    <td><code>Download</code></td>
+                                    <td>&mdash;</td>
+                                    <td>Exports clean HTML directly as a browser file download.</td>
                                 </tr>
                                 <tr>
                                     <td><code>New Page</code> / <code>Delete</code></td>
                                     <td>&mdash;</td>
-                                    <td>Clones the layout into a new draft page or marks the active page for removal.</td>
+                                    <td>Clones the layout into a new draft page or stages an OPFS deletion tombstone for the active page.</td>
+                                </tr>
+                                <tr>
+                                    <td><code>Install App</code></td>
+                                    <td>&mdash;</td>
+                                    <td>Appears when not already running standalone to install the offline WOOSH CMS Editor PWA.</td>
+                                </tr>
+                                <tr>
+                                    <td><code>Plugins</code></td>
+                                    <td>&mdash;</td>
+                                    <td>Opens <code>&lt;woosh-plugin-manager&gt;</code> to inspect docs/manifests and enable or disable plugins interactively.</td>
+                                </tr>
+                                <tr>
+                                    <td><code>SRI</code></td>
+                                    <td>&mdash;</td>
+                                    <td>Opens <code>&lt;woosh-sri-generator&gt;</code> to compute SHA-384 checksums or validate manual SRI hashes and export Import Map / module script snippets.</td>
+                                </tr>
+                                <tr>
+                                    <td><code>Config</code></td>
+                                    <td>&mdash;</td>
+                                    <td>Navigates to <code>/_WOOSH_/CMS/config.html</code> (where <strong>CMS Capability Mode</strong>, <strong>Interface Language</strong>, and <strong>Orig</strong> serialization live).</td>
+                                </tr>
+                                <tr>
+                                    <td><code>Hide</code> / <code>Show</code></td>
+                                    <td>&mdash;</td>
+                                    <td>Click to collapse/expand the floating toolbar; press-and-hold (or drag) to move its viewport position.</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -168,11 +209,11 @@
 
                     <h2>3. Editing HTML &amp; Markdown Blocks (<code>&lt;block-editor&gt;</code>)</h2>
                     <ol>
-                        <li>Click <strong>Edit</strong> in the toolbar (<code>Ctrl+E</code>), then click any block inside <code>&lt;block-editor id="woosh-editable-content"&gt;</code>.</li>
-                        <li>Use the floating block textarea to edit raw HTML directly, or click <strong>MD</strong> to toggle bidirectional CommonMark <strong>Markdown</strong> editing (powered by <code>markdown.js</code>).</li>
+                        <li>Click <strong>Edit</strong> in the toolbar (<code>Ctrl+E</code>), then click any block inside <code>&lt;block-editor id="woosh-editable-content"&gt;</code>. (When <strong>Social Mode</strong> is selected in <code>config.html</code>, editing switches to the streamlined single-<code>&lt;pre&gt;</code> post composer with inline hero image, bottom attachments, and <code>rel="up"</code> breadcrumb sync.)</li>
+                        <li>Use the floating block textarea to edit raw HTML directly, or click <strong>MD</strong> to toggle bidirectional CommonMark <strong>Markdown</strong> editing (powered by <code>CMS/lib/markdown.js</code>).</li>
                         <li>Press <strong><code>Ctrl+Enter</code></strong> (or <strong><code>Enter</code></strong> in single-line HTML mode) to commit the change, or <strong><code>Esc</code></strong> to cancel.</li>
                         <li>Use the block action bar to change the tag (<code>p</code>, <code>h2</code>, <code>ul</code>, <code>div</code>, etc.), edit HTML attributes, reorder blocks up/down, copy/duplicate/paste, delete blocks, or <strong>Enter Container</strong> (with clickable breadcrumbs) to edit children inside nested elements.</li>
-                        <li>Click <strong>+ Add Block</strong> to insert new blocks at the cursor or bottom of the container.</li>
+                        <li>Click <strong>+ Add Block</strong> to insert new blocks at the cursor or bottom of the container, or insert uploaded assets via <code>&lt;woosh-asset-uploader&gt;</code>.</li>
                     </ol>
 
                     <h2>4. Managing Forms (<code>&lt;form-editor&gt;</code>)</h2>
@@ -236,10 +277,16 @@
                                     <td><code>action</code> (<code>"save"|"publish"|"download"|"create-page"|"delete"</code>), <code>path</code>, <code>html</code>, <code>renderOriginal</code>, <code>setHtml(nextHtml)</code>, <code>wooshUi</code>, <code>waitUntil</code></td>
                                 </tr>
                                 <tr>
-                                    <td><code>woosh:after-save</code></td>
-                                    <td>After <code>saveFileSmart()</code> and <code>generateSitemap()</code> complete.</td>
+                                    <td><code>woosh:persist-commit</code></td>
+                                    <td>After local/FS saving and sitemap regeneration during Save or Draft Promotion so enabled worker plugins can push remote commits.</td>
                                     <td>No &middot; <code>waitUntil</code></td>
-                                    <td><code>path</code>, <code>suggestedName</code>, <code>savedDirectly</code>, <code>handle</code>, <code>html</code>, <code>config</code>, <code>onlineChangeCheck</code>, <code>wooshUi</code>, <code>waitUntil</code></td>
+                                    <td><code>action</code> (<code>"save"|"promote-draft"</code>), <code>path</code>, <code>html</code>, <code>batchFiles</code>, <code>renderOriginal</code>, <code>config</code>, <code>results</code>, <code>reportWarning</code>, <code>wooshUi</code>, <code>waitUntil</code></td>
+                                </tr>
+                                <tr>
+                                    <td><code>woosh:after-save</code></td>
+                                    <td>After <code>saveFileSmart()</code>, <code>generateSitemap()</code>, and <code>woosh:persist-commit</code> complete.</td>
+                                    <td>No &middot; <code>waitUntil</code></td>
+                                    <td><code>path</code>, <code>suggestedName</code>, <code>savedDirectly</code>, <code>targets</code>, <code>handle</code>, <code>html</code>, <code>renderOriginal</code>, <code>config</code>, <code>originContext</code>, <code>onlineCheckPromise</code>, <code>commitResults</code>, <code>wooshUi</code>, <code>waitUntil</code></td>
                                 </tr>
                                 <tr>
                                     <td><code>woosh:save-error</code></td>
@@ -249,33 +296,33 @@
                                 </tr>
                                 <tr>
                                     <td><code>woosh:before-publish</code></td>
-                                    <td>Start of <strong>Publish</strong> on a draft page, before status or parent index changes.</td>
+                                    <td>Start of draft promotion (<code>promoteCurrentDraft</code>), before status or parent index changes.</td>
                                     <td>Yes (<code>preventDefault</code>) &middot; <code>waitUntil</code></td>
-                                    <td><code>path</code>, <code>upHref</code>, <code>renderOriginal</code>, <code>config</code>, <code>wooshUi</code>, <code>waitUntil</code></td>
+                                    <td><code>path</code>, <code>upHref</code>, <code>renderOriginal</code>, <code>config</code>, <code>originContext</code>, <code>wooshUi</code>, <code>waitUntil</code></td>
                                 </tr>
                                 <tr>
                                     <td><code>woosh:after-publish</code></td>
                                     <td>After draft status flips to <code>published</code>, parent index updates, page saves, and sitemaps regenerate.</td>
                                     <td>No &middot; <code>waitUntil</code></td>
-                                    <td><code>path</code>, <code>upHref</code>, <code>savedDirectly</code>, <code>handle</code>, <code>html</code>, <code>config</code>, <code>onlineChangeCheck</code>, <code>wooshUi</code>, <code>waitUntil</code></td>
+                                    <td><code>path</code>, <code>upHref</code>, <code>savedDirectly</code>, <code>handle</code>, <code>html</code>, <code>renderOriginal</code>, <code>config</code>, <code>onlineCheckPromise</code>, <code>wooshUi</code>, <code>waitUntil</code></td>
                                 </tr>
                                 <tr>
                                     <td><code>woosh:before-download</code></td>
                                     <td>Start of toolbar <strong>Download</strong> before serialization.</td>
                                     <td>Yes (<code>preventDefault</code>) &middot; <code>waitUntil</code></td>
-                                    <td><code>path</code>, <code>filename</code>, <code>renderOriginal</code>, <code>wooshUi</code>, <code>waitUntil</code></td>
+                                    <td><code>path</code>, <code>filename</code>, <code>renderOriginal</code>, <code>waitUntil</code></td>
                                 </tr>
                                 <tr>
                                     <td><code>woosh:after-download</code></td>
                                     <td>After <code>downloadAsBlob()</code> triggers the browser file download.</td>
                                     <td>No &middot; <code>waitUntil</code></td>
-                                    <td><code>path</code>, <code>filename</code>, <code>html</code>, <code>wooshUi</code>, <code>waitUntil</code></td>
+                                    <td><code>path</code>, <code>filename</code>, <code>html</code>, <code>renderOriginal</code>, <code>waitUntil</code></td>
                                 </tr>
                                 <tr>
                                     <td><code>woosh:sitemap-generated</code></td>
-                                    <td>End of <code>generateSitemap()</code> after writing HTML sitemap, <code>sitemap.xml</code>, and <code>feed.xml</code>.</td>
+                                    <td>End of <code>generateSitemap()</code> after writing HTML sitemap, <code>sitemap.xml</code>, and <code>feed.xml</code> (and re-emitted with <code>{ path }</code> by <code>WooshEngine</code>).</td>
                                     <td>No</td>
-                                    <td><code>count</code>, <code>sitemapHtmlPath</code>, <code>sitemapXmlPath</code>, <code>atomPath</code>, <code>lastUpdated</code></td>
+                                    <td><code>count</code>, <code>sitemapHtmlPath</code>, <code>sitemapXmlPath</code>, <code>atomPath</code>, <code>lastUpdated</code> (or <code>{ path }</code> from engine)</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -295,9 +342,9 @@
                             <tbody>
                                 <tr>
                                     <td><code>woosh:cms-ready</code></td>
-                                    <td>Once <code>&lt;woosh-ui&gt;</code> finishes initializing its toolbar, overlays, and shortcuts in Edit Mode.</td>
+                                    <td>Once <code>&lt;woosh-ui&gt;</code> finishes initializing its toolbar, listeners, and shortcuts in Edit Mode.</td>
                                     <td>No</td>
-                                    <td><code>wooshUi</code>, <code>isEditing</code>, <code>path</code></td>
+                                    <td><code>wooshUi</code>, <code>isEditing</code>, <code>renderOriginal</code>, <code>path</code></td>
                                 </tr>
                                 <tr>
                                     <td><code>woosh:edit-mode-change</code></td>
@@ -313,45 +360,45 @@
                                 </tr>
                                 <tr>
                                     <td><code>woosh:meta-updated</code></td>
-                                    <td>When the author clicks <strong>Apply &amp; Sync</strong> in the Page Meta &amp; SEO modal.</td>
+                                    <td>When the author clicks <strong>Apply &amp; Sync</strong> in Page Meta &amp; SEO or updates inline Social Mode breadcrumbs.</td>
                                     <td>No</td>
-                                    <td><code>fields</code>, <code>siteConfig</code>, <code>wooshUi</code></td>
+                                    <td><code>fields</code>, <code>siteConfig</code> (plus optional <code>wooshUi</code> / <code>breadcrumbs</code>)</td>
                                 </tr>
                                 <tr>
                                     <td><code>woosh:before-import</code></td>
                                     <td>After Office/HTML cleanup (<code>cleanLibreOfficeHTML</code>) and before inserting HTML into <code>&lt;block-editor&gt;</code>.</td>
                                     <td>Yes (<code>preventDefault</code>) &middot; <code>waitUntil</code></td>
-                                    <td><code>file</code>, <code>rawHtml</code>, <code>cleanedHtml</code>, <code>setCleanedHtml(nextHtml)</code>, <code>wooshUi</code>, <code>waitUntil</code></td>
+                                    <td><code>file</code>, <code>rawHtml</code>, <code>cleanedHtml</code>, <code>setCleanedHtml(nextHtml)</code>, <code>waitUntil</code></td>
                                 </tr>
                                 <tr>
                                     <td><code>woosh:after-import</code></td>
                                     <td>Immediately after cleaned HTML is inserted and marked dirty.</td>
                                     <td>No &middot; <code>waitUntil</code></td>
-                                    <td><code>file</code>, <code>html</code>, <code>target</code>, <code>wooshUi</code>, <code>waitUntil</code></td>
+                                    <td><code>file</code>, <code>html</code>, <code>target</code>, <code>waitUntil</code></td>
                                 </tr>
                                 <tr>
                                     <td><code>woosh:before-create-page</code></td>
                                     <td>When confirming the <strong>New Page</strong> modal, before cloning HTML.</td>
                                     <td>Yes (<code>preventDefault</code>) &middot; <code>waitUntil</code></td>
-                                    <td><code>targetPath</code>, <code>title</code>, <code>locationType</code> (<code>"sister"|"peer"|"child"</code>), <code>relUpHref</code>, <code>wooshUi</code>, <code>waitUntil</code></td>
+                                    <td><code>targetPath</code>, <code>title</code>, <code>relUpMode</code> / <code>locationType</code> (<code>"sibling"|"peer"|"child"|"none"</code>), <code>relUpHref</code>, <code>relUpTitle</code>, <code>waitUntil</code></td>
                                 </tr>
                                 <tr>
                                     <td><code>woosh:after-create-page</code></td>
                                     <td>After the cloned draft page is written or downloaded.</td>
                                     <td>No &middot; <code>waitUntil</code></td>
-                                    <td><code>targetPath</code>, <code>title</code>, <code>locationType</code>, <code>relUpHref</code>, <code>savedDirectly</code>, <code>html</code>, <code>wooshUi</code>, <code>waitUntil</code></td>
+                                    <td><code>targetPath</code>, <code>title</code>, <code>relUpMode</code> / <code>locationType</code>, <code>relUpHref</code>, <code>relUpTitle</code>, <code>savedDirectly</code>, <code>targets</code>, <code>html</code>, <code>waitUntil</code></td>
                                 </tr>
                                 <tr>
                                     <td><code>woosh:before-delete</code></td>
-                                    <td>After confirming page deletion, before writing the <code>-todelete</code> marker copy.</td>
+                                    <td>After confirming page deletion in <code>&lt;woosh-page-actions&gt;</code>, before staging the deletion tombstone in OPFS.</td>
                                     <td>Yes (<code>preventDefault</code>) &middot; <code>waitUntil</code></td>
-                                    <td><code>path</code>, <code>targetPath</code>, <code>currentName</code>, <code>newName</code>, <code>wooshUi</code>, <code>waitUntil</code></td>
+                                    <td><code>path</code>, <code>targetPath</code>, <code>currentName</code>, <code>waitUntil</code></td>
                                 </tr>
                                 <tr>
                                     <td><code>woosh:after-delete</code></td>
-                                    <td>After the deletion marker file is saved (awaited by dependent hooks such as PageMesh index cleanup).</td>
+                                    <td>After the OPFS deletion tombstone is staged (awaited by dependent hooks such as PageMesh index cleanup).</td>
                                     <td>No &middot; <code>waitUntil</code></td>
-                                    <td><code>path</code>, <code>targetPath</code>, <code>currentName</code>, <code>newName</code>, <code>savedDirectly</code>, <code>wooshUi</code>, <code>waitUntil</code></td>
+                                    <td><code>path</code>, <code>targetPath</code>, <code>currentName</code>, <code>stagedTombstone</code>, <code>renderOriginal</code>, <code>waitUntil</code></td>
                                 </tr>
                             </tbody>
                         </table>
@@ -368,6 +415,36 @@
                                 </tr>
                             </thead>
                             <tbody>
+                                <tr>
+                                    <td><code>woosh:edit-role-change</code>, <code>woosh:orig-change</code>, <code>woosh:plugins-changed</code></td>
+                                    <td><code>WooshBaseEngine.js</code> / <code>&lt;woosh-plugin-manager&gt;</code></td>
+                                    <td>Synchronizes active capability role (<code>social|editor|admin</code>), <code>Orig</code> flag, and enabled plugin switches across CMS panels.</td>
+                                </tr>
+                                <tr>
+                                    <td><code>woosh:open-plugin-manager</code>, <code>woosh:open-sri-generator</code></td>
+                                    <td><code>WooshEngine.js</code> (toolbar)</td>
+                                    <td>Opens or toggles <code>&lt;woosh-plugin-manager&gt;</code> or <code>&lt;woosh-sri-generator&gt;</code> (<code>{ toggle, uri?, specifier? }</code>).</td>
+                                </tr>
+                                <tr>
+                                    <td><code>woosh:open-ai-panel</code>, <code>woosh:ai-panel-open</code>, <code>woosh:ai-panel-close</code></td>
+                                    <td><code>WooshEngine.js</code> / <code>&lt;woosh-ai-panel&gt;</code></td>
+                                    <td>Toggles and reports open/close state of the docked AI authoring drawer.</td>
+                                </tr>
+                                <tr>
+                                    <td><code>woosh:open-asset-uploader</code>, <code>woosh:asset-uploaded</code></td>
+                                    <td><code>WooshEngine.js</code> / <code>&lt;block-editor&gt;</code> / <code>&lt;woosh-asset-uploader&gt;</code></td>
+                                    <td>Opens asset uploader (with <code>defaultDir</code>/callback) and reports uploaded relative asset URIs.</td>
+                                </tr>
+                                <tr>
+                                    <td><code>woosh:open-publish</code>, <code>woosh:query-publish-targets</code>, <code>woosh:publish-batch-target</code></td>
+                                    <td><code>WooshEngine.js</code> / <code>&lt;woosh-cf-publisher&gt;</code> / <code>&lt;woosh-git-persister&gt;</code></td>
+                                    <td>Opens the pre-publish checklist, discovers active publishing targets, and commits selected staged batches.</td>
+                                </tr>
+                                <tr>
+                                    <td><code>woosh:open-snapshot-modal</code>, <code>woosh:undo-state-changed</code></td>
+                                    <td><code>WooshEngine.js</code> / <code>&lt;block-editor&gt;</code></td>
+                                    <td>Opens the snapshot modal on <code>&lt;woosh-page-actions&gt;</code> and keeps toolbar Undo/Redo disabled states in sync.</td>
+                                </tr>
                                 <tr>
                                     <td><code>woosh:open-form-editor</code></td>
                                     <td>Dispatched to <code>document</code> (handled by <code>FormEditor.js</code>)</td>
@@ -394,6 +471,21 @@
                                     <td>Fired on dark/light switch (or custom name via <code>theme-change-event</code> attr): <code>{ theme }</code>.</td>
                                 </tr>
                                 <tr>
+                                    <td><code>i18n:localechange</code></td>
+                                    <td><code>&lt;i18n-provider&gt;</code> (<code>I18nProvider.js</code>)</td>
+                                    <td>Fired on element &amp; <code>window</code> when locale changes: <code>{ locale, dir, isRtl }</code>.</td>
+                                </tr>
+                                <tr>
+                                    <td><code>double-tap</code>, <code>share</code></td>
+                                    <td><code>&lt;double-clickable&gt;</code> / <code>&lt;social-share-buttons&gt;</code></td>
+                                    <td>Double-tap gesture (<code>{ target }</code>) and social link click tracking (<code>{ platform, url }</code>).</td>
+                                </tr>
+                                <tr>
+                                    <td><code>fb-token-change</code>, <code>fb-post-success</code>, <code>fb-post-error</code></td>
+                                    <td><code>&lt;fb-autopost&gt;</code> (<code>FbAutoPost.js</code>)</td>
+                                    <td>Facebook Page token storage/import updates and Graph API comment publish results or errors.</td>
+                                </tr>
+                                <tr>
                                     <td><code>woosh:delete-file</code></td>
                                     <td>Dispatched to <code>document</code> (handled by <code>WooshEngine.js</code>)</td>
                                     <td>Requests deletion of sidecar files (such as PageMesh <code>_pm.json</code> indexes) across active storage targets: <code>{ path, candidatePaths, kind, source, reason, handled, results, waitUntil }</code>.</td>
@@ -409,11 +501,11 @@
 
                     <h3>Example 1: Race-Safe Companion Script Invoked by <code>register.js</code></h3>
                     <p>
-                        When an external Web Component takes time to render asynchronously (or already has its own completion event such as <code>diagram:rendered</code>), register a companion hook in a module under <code>/_WOOSH_/plugins/woosh/</code> (imported automatically by <code>/_WOOSH_/plugins/register.js</code>). Woosh arms the completion-event barrier <em>before</em> triggering the component and reads <code>data-woosh-orig</code> cleanly:
+                        When an external Web Component takes time to render asynchronously (or already has its own completion event such as <code>diagram:rendered</code>), register a companion hook in a module folder under <code>/_WOOSH_/plugins/woosh/&lt;slug&gt;/</code> (registered in <code>/_WOOSH_/engine/pluginManager.js</code> and loaded by <code>/_WOOSH_/plugins/register.js</code>). Woosh arms the completion-event barrier <em>before</em> triggering the component and reads <code>data-woosh-orig</code> cleanly:
                     </p>
-                    <pre><code>// Inside /_WOOSH_/plugins/woosh/DiagramCompanion.js (imported by /_WOOSH_/plugins/register.js)
-import { registerLifecycleHook } from "../../lib/lifecycleRegistry.js";
-import "../site/external-diagram-widget.js"; // External Web Component module
+                    <pre><code>// Inside /_WOOSH_/plugins/woosh/diagram-companion/DiagramCompanion.js
+import { registerLifecycleHook } from "../../../lib/lifecycleRegistry.js";
+import "../../vanilla/external-diagram-widget/ExternalDiagramWidget.js"; // External Web Component module
 
 registerLifecycleHook({
   id: "diagram-static-render-barrier",
@@ -532,7 +624,12 @@ async function triggerWooshSave() {
   await document.querySelector("woosh-ui")?.savePage();
 }</code></pre>
 
-                    <h2 id="skipping-unused-components">7. Skipping Unused Components</h2>
+                    <h2 id="cross-domain-cms-hosting">7. Cross-Domain CMS Hosting &amp; External Add-Ons with SRI</h2>
+                    <p>
+                        You can host <code>/_WOOSH_/</code> (both the engine and the optional <code>CMS/</code> authoring UI) on a separate domain while your website stays pure static HTML with no special server headers. Use the toolbar&rsquo;s <strong>SRI</strong> button (<code>&lt;woosh-sri-generator&gt;</code>) to compute SHA-384 digests over CORS or paste manual hashes and copy native <code>&lt;script type="importmap"&gt;</code> (<code>"integrity"</code>) and <code>&lt;script type="module" integrity crossorigin="anonymous"&gt;</code> tags. When <code>woosh.js</code> loads from an external origin, Edit Mode automatically resolves <code>CMS/cms.js</code>, CMS plugins, icons, and stylesheets from that same external CMS origin. See <a href="/_WOOSH_/site/docs/packaging.html#cross-domain-sri-hosting">Packaging Guide: Cross-Domain CMS &amp; Engine Hosting</a> for full examples.
+                    </p>
+
+                    <h2 id="skipping-unused-components">8. Skipping Unused Components</h2>
                     <p>
                         See <a href="/_WOOSH_/site/docs/components.html#skipping-components">Components Reference: Skipping Components Your Site Does Not Need</a> for pruning imports in <code>/_WOOSH_/plugins/register.js</code>.
                     </p>

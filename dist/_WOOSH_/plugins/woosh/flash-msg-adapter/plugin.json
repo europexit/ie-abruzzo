@@ -1,0 +1,13 @@
+{
+  "id": "woosh-flash-msg-adapter",
+  "name": "Flash Message Adapter",
+  "tier": "woosh",
+  "tagName": null,
+  "entry": "plugins/woosh/flash-msg-adapter/FlashMsgAdapter.js",
+  "readme": "plugins/woosh/flash-msg-adapter/README.md",
+  "test": "plugins/woosh/flash-msg-adapter/FlashMsgAdapter.test.js",
+  "description": "Bridges WOOSH Base Engine `woosh:flash` events to vanilla `<flash-msg>` components.",
+  "dependencies": ["vanilla-flash-msg"],
+  "events": ["woosh:flash", "flash-msg"],
+  "toggleable": true
+}

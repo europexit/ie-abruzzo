@@ -13,11 +13,11 @@
  * @license AGPL-3.0-only
  */
 
-import { I18nEngine } from "../../plugins/site/I18nProvider.js";
+import { I18nEngine } from "../../plugins/vanilla/i18n-provider/I18nProvider.js";
 import { createNSStore } from "../../lib/nsstore.js";
-import { getSystemRootPrefix } from "../../lib/siteConfigStore.js";
+import { resolveConfiguredSystemFolder } from "../../lib/siteConfigStore.js";
 
-const CMS_CONFIG_HREF = `${getSystemRootPrefix(null, import.meta.url)}/CMS/config.html`;
+const CMS_CONFIG_HREF = `/${resolveConfiguredSystemFolder(null, import.meta.url)}/CMS/config.html`;
 
 export const CMS_LOCALE_STORAGE_KEY = "woosh.cmsLocale";
 export const CMS_LOCALE_CHANGE_EVENT = "woosh:cms-locale-change";
@@ -43,6 +43,9 @@ const EN_MESSAGES = {
   "toolbar.snap.title": "Save Snapshot/Version",
   "toolbar.save.label": "Persist",
   "toolbar.save.title": "Persist Page & Dependent Files (Ctrl+S)",
+  "toolbar.draft.label": "Draft",
+  "toolbar.draft.title":
+    "Draft page: excluded from sitemaps & indexers. Click to open Publish and promote.",
   "toolbar.publish.label": "Publish",
   "toolbar.publish.title": "Review Pending Edits & Publish",
   "toolbar.publish.draftTitle": "Draft page: promote draft or batch publish",
@@ -54,6 +57,12 @@ const EN_MESSAGES = {
   "toolbar.delete.title": "Delete this page",
   "toolbar.config.label": "Config",
   "toolbar.config.title": "Open Site Configuration",
+  "toolbar.ai.label": "AI",
+  "toolbar.ai.title": "AI Page Assistant (Gemini & Anthropic)",
+  "toolbar.plugins.label": "Plugins",
+  "toolbar.plugins.title": "Open Plugin Manager & Catalog",
+  "toolbar.sri.label": "SRI",
+  "toolbar.sri.title": "SRI Integrity & External URI Generator",
   "toolbar.toggle.hide": "Hide",
   "toolbar.toggle.show": "Show",
   "toolbar.toggle.hideTitle": "Click to hide toolbar · Hold to move",
@@ -63,6 +72,12 @@ const EN_MESSAGES = {
   "toolbar.uploadDisabled":
     "Upload disabled: connect File System API directory, enable Git Worker, or configure Cloudflare Worker API (OPFS is disabled)",
   "toolbar.uploadTitle": "Upload Asset to {dir} ({targets})",
+  "toolbar.install.label": "Install App",
+  "toolbar.install.title": "Install WOOSH CMS Editor as an offline PWA",
+  "toolbar.offline": "Offline",
+  "toolbar.staged.title": "Inspect staged OPFS diffs or discard local edits",
+  "toolbar.staged.heading": "Staged OPFS Modifications",
+  "toolbar.staged.empty": "No local OPFS modifications staged.",
 
   "flash.noBlockEditor":
     '⚠️ No <block-editor> tag found on this page. Content editing requires a <block-editor id="woosh-editable-content"> container.',
@@ -90,6 +105,10 @@ const EN_MESSAGES = {
   "flash.draftLocal":
     "🚀 Draft promoted! Parent index, sitemaps, and feeds persisted and queued.",
   "flash.draftFailed": "Draft promotion failed: {error}",
+  "flash.draftPublishPluginDisabled":
+    "⚠️ Enable the Publish plugin in Plugins to open the Publish modal, or promote/edit woosh-status in Meta/Head.",
+  "flash.localConfigMissing":
+    "⚠️ Local site configuration page not found at {path} on this domain. Add CMS config HTML pages locally to edit global settings on this site.",
   "flash.localStore": "local store",
 
   // ── Social Post Composer (BlockEditor) ──────────────────────────────────────
@@ -148,6 +167,11 @@ const EN_MESSAGES = {
   "pageActions.clone.relupChild": "Current page (child)",
   "pageActions.clone.relupNone": "None (set manually later)",
   "pageActions.clone.confirm": "Create Draft Page",
+  "pageActions.clone.confirmPublished": "Create & Publish Page",
+  "pageActions.clone.modeHintDraft":
+    "Workflow: new page will be saved as a draft (excluded from sitemaps & indexers until promoted).",
+  "pageActions.clone.modeHintPublished":
+    "Workflow: Save as Published is enabled — new page will be marked published and indexed immediately.",
   "pageActions.clone.targetHint": "Target file: {path}",
   "pageActions.clone.relupWillSet": 'Will set: <link rel="up" href="{href}"{titleAttr}>',
   "pageActions.clone.relupWarnNone":
@@ -162,6 +186,10 @@ const EN_MESSAGES = {
   "pageActions.clone.createdLoadable": "🚀 Draft page created: {path}{reminder}",
   "pageActions.clone.createdStaged":
     "📥 Draft page saved ({targets}) & staged for Publish: {path}{reminder}",
+  "pageActions.clone.createdPublishedLoadable":
+    "🚀 Published page created & indexed: {path}{reminder}",
+  "pageActions.clone.createdPublishedStaged":
+    "📥 Published page saved ({targets}) & indexed for publishing: {path}{reminder}",
   "pageActions.clone.failed": "Failed to create page: {error}",
   "pageActions.snap.title": "Save Version Snapshot",
   "pageActions.snap.label": "Snapshot Label",
@@ -170,11 +198,11 @@ const EN_MESSAGES = {
   "pageActions.snap.confirm": "Save Snapshot",
   "pageActions.snap.noEditor": "No <block-editor> found to snapshot.",
   "pageActions.snap.saved": '📸 Snapshot saved: "{label}"',
-  "pageActions.delete.title": "Mark Page for Deletion",
+  "pageActions.delete.title": "Stage Page Deletion in OPFS",
   "pageActions.delete.prompt":
-    'Are you sure you want to mark "{name}" for deletion? This creates a -todelete marker file without destroying source history.',
-  "pageActions.delete.confirm": "Mark for Deletion",
-  "pageActions.delete.marked": '✅ Page marked for deletion as "{name}".',
+    'Stage deletion for "{name}"? It will return 404 in your local OPFS preview until you discard or publish the change.',
+  "pageActions.delete.confirm": "Stage Deletion",
+  "pageActions.delete.marked": '✅ Deletion staged in OPFS for "{name}" (404 preview active).',
   "pageActions.delete.failed": "Deletion failed: {error}",
   "pageActions.socialImport.title": "Replace Content with Import",
   "pageActions.socialImport.bodyHtml":
@@ -272,16 +300,36 @@ const EN_MESSAGES = {
   "publish.stageCurrent": "Stage Current Page",
   "publish.clearList": "Clear List",
   "publish.noTargetsNotice":
-    "No remote publish targets are currently enabled. Enable CF Worker or Git Repo from Configuration below to publish pending edits remotely.",
+    "No publish targets are currently active. Connect a Master Directory (FS API) or enable CF Worker / Git Repo below to publish staged OPFS edits.",
+  "publish.targetFs": "Local Folder (FS API)",
+  "publish.targetFsMissing": "Local Folder (FS API — connect in Local Folder Publish panel)",
   "publish.targetCf": "CF Worker",
   "publish.targetGit": "Git Repo (1 atomic commit)",
   "publish.gitMsgLabel": "Git Commit Message (optional)",
   "publish.gitMsgPlaceholder": "WOOSH CMS batch publish",
   "publish.publishSelectedDefault": "Publish Selected",
+  "publish.publishSelectedMulti": "Publish Selected ({count}) to {targets}",
   "publish.publishSelectedCfGit": "Publish Selected ({count}) to CF & Git",
   "publish.commitSelectedGit": "Commit Selected ({count}) to Git Repo",
   "publish.publishSelectedCf": "Publish Selected ({count}) to CF Worker",
   "publish.publishingFiles": "Publishing {count} file(s)...",
+  "publish.diffBtn": "Diff",
+  "publish.hideDiffBtn": "Hide Diff",
+  "publish.discardBtn": "Discard",
+  "publish.discardAllBtn": "Discard All",
+  "publish.discardAllTitle": "Discard All Staged Edits?",
+  "publish.discardAllDesc":
+    "Discard every staged OPFS edit, uploaded asset, and deletion tombstone so preview reverts cleanly to the live server?",
+  "publish.discardSuccess": 'Discarded staged OPFS override for "{path}".',
+  "publish.discardAllSuccess": "All staged OPFS modifications discarded.",
+  "publish.status.added": "added",
+  "publish.status.modified": "modified",
+  "publish.status.uploaded": "uploaded",
+  "publish.status.deleted": "deleted",
+  "publish.binaryDiffNote": "Binary asset ({contentType}, {size} bytes) staged in OPFS.",
+  "publish.deletedDiffNote": "Page staged for deletion (OPFS preview returns 404 until published or discarded).",
+  "publish.noTextChanges": "No line-level text difference detected against baseline.",
+  "publish.fsPrefs": "Local Folder Prefs",
   "publish.overrideSummary": "Single File Override & Asset Upload (CF Worker)",
   "publish.currentPagePathLabel": "Current Page Target Path",
   "publish.publishSingleBtn": "Publish Current Page Only",
@@ -294,7 +342,7 @@ const EN_MESSAGES = {
   "publish.clearConfirmTitle": "Clear Pending Checklist?",
   "publish.clearConfirmDesc": "Clear all tracked pending edits from the publication checklist?",
   "publish.emptyPending":
-    "No pending edits recorded yet. Click Persist to record edited pages & dependent artifacts, or click Stage Current Page.",
+    "No pending edits recorded yet. Click Persist to stage edited pages & dependent artifacts in OPFS, or click Stage Current Page.",
   "publish.summaryCfMissing": "CF Worker: (enabled — endpoint missing)",
   "publish.summaryCfUrl": "CF Worker: {endpoint}",
   "publish.summaryKeyMissing":
@@ -303,15 +351,15 @@ const EN_MESSAGES = {
     "Shared Auth Key ID: {keyId} (Encrypted & locked — unlock prompt on publish)",
   "publish.summaryKeyReady": "Shared Auth Key ID: {keyId} (ECDSA P-256 ready)",
   "publish.summaryNoRemote":
-    "Remote Publish Targets: None enabled (CF Worker and Git Repo are disabled).",
+    "Publish Targets: No FS API folder connected and both CF Worker & Git Repo are disabled.",
   "publish.summaryLocalTargets": "Local Persist Targets: {targets}",
   "publish.summaryNone": "None enabled",
-  "publish.removeFromPendingTitle": "Remove {path} from pending list",
+  "publish.removeFromPendingTitle": "Discard staged OPFS edit for {path}",
   "publish.stagedOk": 'Staged "{path}" in pending checklist.',
   "publish.stageFailed": "Stage failed: {error}",
   "publish.cleared": "Pending checklist cleared.",
   "publish.errSelectFile": "Select at least one pending file to publish.",
-  "publish.errSelectTarget": "Select at least one publish target (CF Worker or Git Repo).",
+  "publish.errSelectTarget": "Select at least one publish target (Local Folder, CF Worker, or Git Repo).",
   "publish.unlockToPublish": "Unlock Publisher Keypair to Publish",
   "publish.unlockToPersist": "Unlock Keypair for Persist Publish",
   "publish.unlockFailed": "Unlock failed: {error}",
@@ -429,6 +477,20 @@ const EN_MESSAGES = {
   "config.lang.saved": "CMS interface language set to {lang}.",
   "config.lang.nameEn": "English",
   "config.lang.nameIt": "Italiano",
+
+  // ── Site Configuration Default Save Status (config.html) ────────────────────
+  "config.publishMode.heading": "Default Save Status (Skip Draft Workflow)",
+  "config.publishMode.toggleLabelHtml":
+    "Save new pages and Persist edits directly as <code>published</code> instead of <code>draft</code>",
+  "config.publishMode.ariaLabel": "Save as published instead of draft",
+  "config.publishMode.statusDraft":
+    "Draft workflow is ON — newly created pages start as drafts (excluded from sitemaps & indexers) until promoted in Publish.",
+  "config.publishMode.statusPublished":
+    "Save as Published is ON — new pages and Persist edits mark pages published and update sitemaps & indexers right away.",
+  "config.publishMode.savedDraft":
+    "Draft workflow restored — new pages will be saved as drafts until promoted.",
+  "config.publishMode.savedPublished":
+    "Save as Published enabled — new pages and Persist edits will save as published and update sitemaps immediately.",
 };
 
 const IT_MESSAGES = {
@@ -450,6 +512,9 @@ const IT_MESSAGES = {
   "toolbar.snap.title": "Salva istantanea/versione",
   "toolbar.save.label": "Salva",
   "toolbar.save.title": "Salva pagina e file collegati (Ctrl+S)",
+  "toolbar.draft.label": "Bozza",
+  "toolbar.draft.title":
+    "Pagina bozza: esclusa da mappa e indici. Clicca per aprire Pubblica e promuoverla.",
   "toolbar.publish.label": "Pubblica",
   "toolbar.publish.title": "Rivedi modifiche in sospeso e pubblica",
   "toolbar.publish.draftTitle": "Pagina bozza: promuovi la bozza o pubblica in blocco",
@@ -461,6 +526,12 @@ const IT_MESSAGES = {
   "toolbar.delete.title": "Elimina questa pagina",
   "toolbar.config.label": "Config",
   "toolbar.config.title": "Apri configurazione sito",
+  "toolbar.ai.label": "AI",
+  "toolbar.ai.title": "Assistente AI pagina (Gemini e Anthropic)",
+  "toolbar.plugins.label": "Plugin",
+  "toolbar.plugins.title": "Apri Gestore Plugin e Catalogo",
+  "toolbar.sri.label": "SRI",
+  "toolbar.sri.title": "Generatore SRI e URI esterni",
   "toolbar.toggle.hide": "Nascondi",
   "toolbar.toggle.show": "Mostra",
   "toolbar.toggle.hideTitle": "Clicca per nascondere la barra · Tieni premuto per spostare",
@@ -470,6 +541,12 @@ const IT_MESSAGES = {
   "toolbar.uploadDisabled":
     "Caricamento disabilitato: collega una cartella File System API, abilita Git Worker o configura Cloudflare Worker API (OPFS è disabilitato)",
   "toolbar.uploadTitle": "Carica risorsa in {dir} ({targets})",
+  "toolbar.install.label": "Installa App",
+  "toolbar.install.title": "Installa l'editor WOOSH CMS come PWA offline",
+  "toolbar.offline": "Offline",
+  "toolbar.staged.title": "Visualizza diff OPFS o annulla modifiche locali",
+  "toolbar.staged.heading": "Modifiche OPFS in sospeso",
+  "toolbar.staged.empty": "Nessuna modifica locale OPFS in sospeso.",
   "flash.noBlockEditor":
     '⚠️ Nessun tag <block-editor> trovato in questa pagina. La modifica richiede un contenitore <block-editor id="woosh-editable-content">.',
   "flash.multipleBlockEditors":
@@ -496,6 +573,10 @@ const IT_MESSAGES = {
   "flash.draftLocal":
     "🚀 Bozza promossa! Indice genitore, mappa del sito e feed salvati e messi in coda.",
   "flash.draftFailed": "Promozione bozza non riuscita: {error}",
+  "flash.draftPublishPluginDisabled":
+    "⚠️ Abilita il plugin Pubblica in Plugin per aprire la finestra Pubblica, oppure modifica woosh-status in Meta/Head.",
+  "flash.localConfigMissing":
+    "⚠️ Pagina di configurazione locale non trovata in {path} su questo dominio. Aggiungi localmente le pagine HTML di configurazione CMS per modificare le impostazioni del sito.",
   "flash.localStore": "archivio locale",
 
   // ── Social Post Composer (BlockEditor) ──────────────────────────────────────
@@ -556,6 +637,11 @@ const IT_MESSAGES = {
   "pageActions.clone.relupChild": "Pagina corrente (sottopagina)",
   "pageActions.clone.relupNone": "Nessuno (imposta manualmente in seguito)",
   "pageActions.clone.confirm": "Crea pagina bozza",
+  "pageActions.clone.confirmPublished": "Crea pagina pubblicata",
+  "pageActions.clone.modeHintDraft":
+    "Flusso: la nuova pagina verrà salvata come bozza (esclusa da mappa e indici finché non viene promossa).",
+  "pageActions.clone.modeHintPublished":
+    "Flusso: Salva come pubblicata attivo — la nuova pagina sarà pubblicata e indicizzata subito.",
   "pageActions.clone.targetHint": "File di destinazione: {path}",
   "pageActions.clone.relupWillSet": 'Imposterà: <link rel="up" href="{href}"{titleAttr}>',
   "pageActions.clone.relupWarnNone":
@@ -571,6 +657,10 @@ const IT_MESSAGES = {
   "pageActions.clone.createdLoadable": "🚀 Pagina bozza creata: {path}{reminder}",
   "pageActions.clone.createdStaged":
     "📥 Pagina bozza salvata ({targets}) e preparata per la pubblicazione: {path}{reminder}",
+  "pageActions.clone.createdPublishedLoadable":
+    "🚀 Pagina pubblicata creata e indicizzata: {path}{reminder}",
+  "pageActions.clone.createdPublishedStaged":
+    "📥 Pagina pubblicata salvata ({targets}) e indicizzata per la pubblicazione: {path}{reminder}",
   "pageActions.clone.failed": "Creazione pagina non riuscita: {error}",
   "pageActions.snap.title": "Salva istantanea versione",
   "pageActions.snap.label": "Etichetta istantanea",
@@ -579,11 +669,11 @@ const IT_MESSAGES = {
   "pageActions.snap.confirm": "Salva istantanea",
   "pageActions.snap.noEditor": "Nessun <block-editor> trovato per salvare l'istantanea.",
   "pageActions.snap.saved": '📸 Istantanea salvata: "{label}"',
-  "pageActions.delete.title": "Segna pagina per l'eliminazione",
+  "pageActions.delete.title": "Prepara eliminazione pagina in OPFS",
   "pageActions.delete.prompt":
-    'Vuoi davvero segnare "{name}" per l\'eliminazione? Verrà creato un file segnaposto -todelete senza distruggere la cronologia sorgente.',
-  "pageActions.delete.confirm": "Segna per eliminazione",
-  "pageActions.delete.marked": '✅ Pagina segnata per l\'eliminazione come "{name}".',
+    'Vuoi preparare l\'eliminazione di "{name}"? Nell\'anteprima OPFS locale restituirà 404 finché non pubblichi o annulli la modifica.',
+  "pageActions.delete.confirm": "Prepara eliminazione",
+  "pageActions.delete.marked": '✅ Eliminazione preparata in OPFS per "{name}" (anteprima 404 attiva).',
   "pageActions.delete.failed": "Eliminazione non riuscita: {error}",
   "pageActions.socialImport.title": "Sostituisci contenuto con importazione",
   "pageActions.socialImport.bodyHtml":
@@ -681,16 +771,36 @@ const IT_MESSAGES = {
   "publish.stageCurrent": "Prepara pagina corrente",
   "publish.clearList": "Svuota elenco",
   "publish.noTargetsNotice":
-    "Nessuna destinazione di pubblicazione remota è attiva. Abilita CF Worker o Repository Git dalle preferenze qui sotto per pubblicare da remoto.",
+    "Nessuna destinazione di pubblicazione attiva. Collega una cartella locale (FS API) o abilita CF Worker / Repository Git qui sotto per pubblicare le modifiche OPFS.",
+  "publish.targetFs": "Cartella locale (FS API)",
+  "publish.targetFsMissing": "Cartella locale (FS API — collega nel pannello Cartella locale)",
   "publish.targetCf": "CF Worker",
   "publish.targetGit": "Repository Git (1 commit atomico)",
   "publish.gitMsgLabel": "Messaggio commit Git (opzionale)",
   "publish.gitMsgPlaceholder": "Pubblicazione batch WOOSH CMS",
   "publish.publishSelectedDefault": "Pubblica selezionati",
+  "publish.publishSelectedMulti": "Pubblica selezionati ({count}) su {targets}",
   "publish.publishSelectedCfGit": "Pubblica selezionati ({count}) su CF e Git",
   "publish.commitSelectedGit": "Esegui commit ({count}) su Repository Git",
   "publish.publishSelectedCf": "Pubblica selezionati ({count}) su CF Worker",
   "publish.publishingFiles": "Pubblicazione di {count} file...",
+  "publish.diffBtn": "Diff",
+  "publish.hideDiffBtn": "Nascondi Diff",
+  "publish.discardBtn": "Scarta",
+  "publish.discardAllBtn": "Scarta tutto",
+  "publish.discardAllTitle": "Scartare tutte le modifiche OPFS?",
+  "publish.discardAllDesc":
+    "Vuoi scartare tutte le modifiche, le risorse caricate e le eliminazioni in OPFS tornando ai file dal vivo?",
+  "publish.discardSuccess": 'Modifica OPFS scartata per "{path}".',
+  "publish.discardAllSuccess": "Tutte le modifiche OPFS in sospeso sono state scartate.",
+  "publish.status.added": "aggiunto",
+  "publish.status.modified": "modificato",
+  "publish.status.uploaded": "caricato",
+  "publish.status.deleted": "eliminato",
+  "publish.binaryDiffNote": "Risorsa binaria ({contentType}, {size} byte) salvata in OPFS.",
+  "publish.deletedDiffNote": "Pagina preparata per l'eliminazione (anteprima OPFS 404 finché non pubblichi o scarti).",
+  "publish.noTextChanges": "Nessuna differenza di riga rilevata rispetto al file originale.",
+  "publish.fsPrefs": "Pref. Cartella locale",
   "publish.overrideSummary": "Sovrascrittura file singolo e caricamento risorse (CF Worker)",
   "publish.currentPagePathLabel": "Percorso pagina corrente",
   "publish.publishSingleBtn": "Pubblica solo pagina corrente",
@@ -704,7 +814,7 @@ const IT_MESSAGES = {
   "publish.clearConfirmDesc":
     "Rimuovere tutte le modifiche tracciate dall'elenco di pubblicazione?",
   "publish.emptyPending":
-    "Nessuna modifica in sospeso registrata. Clicca Salva per registrare le pagine modificate e i file collegati, oppure Prepara pagina corrente.",
+    "Nessuna modifica in sospeso registrata. Clicca Salva per preparare le modifiche in OPFS, oppure Prepara pagina corrente.",
   "publish.summaryCfMissing": "CF Worker: (abilitato — endpoint mancante)",
   "publish.summaryCfUrl": "CF Worker: {endpoint}",
   "publish.summaryKeyMissing":
@@ -713,16 +823,16 @@ const IT_MESSAGES = {
     "ID chiave condivisa: {keyId} (cifrata e bloccata — sblocco richiesto alla pubblicazione)",
   "publish.summaryKeyReady": "ID chiave condivisa: {keyId} (ECDSA P-256 pronta)",
   "publish.summaryNoRemote":
-    "Destinazioni remote: nessuna attiva (CF Worker e Repository Git disabilitati).",
+    "Destinazioni: nessuna cartella FS API collegata e CF Worker / Git disabilitati.",
   "publish.summaryLocalTargets": "Destinazioni di salvataggio locale: {targets}",
   "publish.summaryNone": "Nessuna attiva",
-  "publish.removeFromPendingTitle": "Rimuovi {path} dall'elenco in sospeso",
+  "publish.removeFromPendingTitle": "Scarta modifica OPFS per {path}",
   "publish.stagedOk": '"{path}" aggiunto all\'elenco di pubblicazione.',
   "publish.stageFailed": "Preparazione non riuscita: {error}",
   "publish.cleared": "Elenco di pubblicazione svuotato.",
   "publish.errSelectFile": "Seleziona almeno un file in sospeso da pubblicare.",
   "publish.errSelectTarget":
-    "Seleziona almeno una destinazione di pubblicazione (CF Worker o Repository Git).",
+    "Seleziona almeno una destinazione di pubblicazione (Cartella locale, CF Worker o Repository Git).",
   "publish.unlockToPublish": "Sblocca chiave di pubblicazione per pubblicare",
   "publish.unlockToPersist": "Sblocca chiave per pubblicare al salvataggio",
   "publish.unlockFailed": "Sblocco non riuscito: {error}",
@@ -840,6 +950,20 @@ const IT_MESSAGES = {
   "config.lang.saved": "Lingua interfaccia CMS impostata su {lang}.",
   "config.lang.nameEn": "Inglese",
   "config.lang.nameIt": "Italiano",
+
+  // ── Site Configuration Default Save Status (config.html) ────────────────────
+  "config.publishMode.heading": "Stato predefinito al salvataggio (Salta flusso bozze)",
+  "config.publishMode.toggleLabelHtml":
+    "Salva nuove pagine e modifiche direttamente come <code>published</code> invece di <code>draft</code>",
+  "config.publishMode.ariaLabel": "Salva come pubblicata invece che bozza",
+  "config.publishMode.statusDraft":
+    "Flusso bozze ATTIVO — le nuove pagine iniziano come bozze (escluse da mappa e indici) finché non vengono promosse in Pubblica.",
+  "config.publishMode.statusPublished":
+    "Salva come pubblicata ATTIVO — nuove pagine e salvataggi impostano la pagina come pubblicata e aggiornano subito mappa e indici.",
+  "config.publishMode.savedDraft":
+    "Flusso bozze ripristinato — le nuove pagine verranno salvate come bozze finché non promosse.",
+  "config.publishMode.savedPublished":
+    "Salva come pubblicata attivo — nuove pagine e salvataggi verranno pubblicati e indicizzati subito.",
 };
 
 export const CMS_LOCALE_DICTIONARIES = Object.freeze({

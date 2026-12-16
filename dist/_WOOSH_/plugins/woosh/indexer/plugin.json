@@ -1,0 +1,13 @@
+{
+  "id": "woosh-indexer",
+  "name": "Directory Indexer",
+  "tier": "woosh",
+  "tagName": "dynamic-indexer",
+  "entry": "plugins/woosh/indexer/Indexer.js",
+  "readme": "plugins/woosh/indexer/README.md",
+  "test": "plugins/woosh/indexer/Indexer.test.js",
+  "description": "Renders sortable, filterable directory cards from sitemap data and preserves Orig tags.",
+  "dependencies": [],
+  "events": ["woosh:sitemap-generated", "woosh:orig-change", "woosh:before-save"],
+  "toggleable": true
+}
