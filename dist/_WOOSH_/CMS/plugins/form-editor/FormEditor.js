@@ -26,6 +26,7 @@ import { createNSStore } from "../../../lib/nsstore.js";
 import { escapeHtml } from "../../../lib/utils.js";
 import { onWooshEvent, registerWooshPlugin, WOOSH_EVENTS } from "../../../engine/WooshBaseEngine.js";
 import { attachCmsThemeSync } from "../../lib/cmsTheme.js";
+import { mountInTopDock, requestTopPanelOpen, closeTopPanel } from "../../lib/topPanelDock.js";
 
 const formUndoStore = createNSStore({ storage: typeof localStorage !== "undefined" ? localStorage : null, namespace: "woosh-form-undo" });
 
@@ -49,7 +50,7 @@ export class FormEditor extends BaseHTMLElement {
     if (!editor) {
       editor = document.createElement("form-editor");
       editor.setAttribute("data-woosh-artifact", "true");
-      document.body.appendChild(editor);
+      mountInTopDock(editor);
     }
     editor.open(targetForm);
     return editor;
@@ -253,6 +254,15 @@ export class FormEditor extends BaseHTMLElement {
     this.setAttribute("editable", "");
     this._suppressAttrObserver = false;
 
+    if (this.getAttribute("data-woosh-artifact") === "true") {
+      mountInTopDock(this);
+      requestTopPanelOpen({
+        id: "form-editor",
+        onClose: (opts) => this.close({ ...(opts || {}), _fromDock: true }),
+        onFinalizeHide: () => this._finalizeHide(),
+      });
+    }
+
     this.injectGlobalStyles();
     this._bindDocumentListeners();
 
@@ -266,10 +276,18 @@ export class FormEditor extends BaseHTMLElement {
     document.dispatchEvent(new CustomEvent("woosh-form-editor-open", { detail: { editor: this } }));
   }
 
+  _finalizeHide() {
+    this._suppressAttrObserver = true;
+    this.removeAttribute("open");
+    this.removeAttribute("editable");
+    this._suppressAttrObserver = false;
+  }
+
   /**
    * Closes the FormEditor panel and cleans up transient selection/highlighting.
    */
-  close() {
+  close(opts = {}) {
+    const { immediate = false, skipScrollRestore = false, _fromDock = false } = opts || {};
     if (!this._isOpen && !this.hasAttribute("open")) return;
 
     this.closeModal();
@@ -279,17 +297,22 @@ export class FormEditor extends BaseHTMLElement {
     this._isOpen = false;
     this._editable = false;
 
-    this._suppressAttrObserver = true;
-    this.removeAttribute("open");
-    this.removeAttribute("editable");
-    this._suppressAttrObserver = false;
-
     document.querySelectorAll(`[${TARGET_ATTR}]`).forEach((el) => {
       el.removeAttribute(TARGET_ATTR);
     });
 
     this.removeGlobalStyles();
     this._unbindDocumentListeners();
+
+    if (this.getAttribute("data-woosh-artifact") === "true" && !_fromDock) {
+      closeTopPanel("form-editor", {
+        immediate,
+        restoreScroll: skipScrollRestore ? false : true,
+        onFinalizeHide: () => this._finalizeHide(),
+      });
+    } else {
+      this._finalizeHide();
+    }
 
     this.dispatchEvent(new CustomEvent("woosh-form-editor-close", { bubbles: true, composed: true }));
     document.dispatchEvent(new CustomEvent("woosh-form-editor-close", { detail: { editor: this } }));
@@ -430,6 +453,10 @@ export class FormEditor extends BaseHTMLElement {
   }
 
   disconnectedCallback() {
+    if (this.getAttribute("data-woosh-artifact") === "true" && this._isOpen) {
+      this._isOpen = false;
+      closeTopPanel("form-editor", { immediate: true, restoreScroll: false });
+    }
     this._themeUnsub?.();
     this._themeUnsub = null;
     document.removeEventListener("woosh:open-form-editor", this._onOpenEvent);
@@ -675,13 +702,25 @@ export class FormEditor extends BaseHTMLElement {
         }
 
         :host([data-woosh-artifact="true"]) {
-          position: fixed;
-          right: 20px;
-          bottom: 84px;
-          width: min(620px, calc(100vw - 32px));
-          max-height: 72vh;
+          position: relative;
+          z-index: auto;
+          width: 100%;
+          max-height: none;
           margin: 0;
-          z-index: 9000;
+          padding: 14px 16px;
+          background: rgba(27, 122, 67, 0.06);
+        }
+
+        :host([data-woosh-artifact="true"][data-woosh-theme="dark"]) {
+          background: var(--fe-bg-main);
+        }
+
+        :host([data-woosh-artifact="true"]) .fe-panel {
+          max-width: 840px;
+          width: 100%;
+          margin: 0 auto;
+          max-height: 74vh;
+          box-shadow: 0 8px 24px rgba(11, 20, 16, 0.12);
         }
 
         *, *::before, *::after {
@@ -778,6 +817,7 @@ export class FormEditor extends BaseHTMLElement {
         .fe-body {
           padding: 0.65rem 0.75rem;
           overflow-y: auto;
+          overscroll-behavior: contain;
           display: flex;
           flex-direction: column;
           gap: 0.6rem;
@@ -987,36 +1027,31 @@ export class FormEditor extends BaseHTMLElement {
           font-size: 0.76rem;
         }
 
-        /* Field Attributes Modal */
+        /* Inline Field Attributes Drawer */
         .modal-overlay {
-          position: fixed;
-          inset: 0;
-          background: var(--fe-backdrop);
-          backdrop-filter: blur(4px);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          z-index: 10500;
-          visibility: hidden;
-          opacity: 0;
-          transition: all 0.2s ease;
+          display: none;
+          border-bottom: 1px solid var(--fe-border);
+          background: var(--fe-bg-main);
+          padding: 0.75rem;
+          max-height: 52vh;
+          overflow-y: auto;
+          overscroll-behavior: contain;
         }
         .modal-overlay.open {
-          visibility: visible;
-          opacity: 1;
+          display: block;
+        }
+        .modal-overlay[hidden] {
+          display: none !important;
         }
 
         .modal-card {
           background: var(--fe-bg-alt);
           border: 1px solid var(--fe-border);
-          padding: 1rem 1.15rem;
-          border-radius: 10px;
-          width: 92%;
-          max-width: 520px;
-          box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.3);
+          padding: 0.85rem 1rem;
+          border-radius: 8px;
+          width: 100%;
+          box-shadow: 0 4px 12px rgba(11, 20, 16, 0.08);
           color: var(--fe-text-main);
-          max-height: 90vh;
-          overflow-y: auto;
         }
 
         .modal-card h3 {
@@ -1119,6 +1154,104 @@ export class FormEditor extends BaseHTMLElement {
           </div>
         </header>
 
+        <!-- Inline Field Attributes Drawer -->
+        <div class="modal-overlay" id="attr-modal" hidden>
+          <div class="modal-card">
+            <h3 id="modal-title">Configure Form Field</h3>
+            <div id="modal-body">
+              <div class="field-group">
+                <label for="edit-field-label">Label Text:</label>
+                <input type="text" id="edit-field-label">
+              </div>
+              <div class="field-group">
+                <label for="edit-field-name">Field Name (e.g. team[nome]):</label>
+                <input type="text" id="edit-field-name">
+              </div>
+              <div class="field-group">
+                <label for="edit-field-id">Field ID:</label>
+                <input type="text" id="edit-field-id">
+              </div>
+              <div class="field-group">
+                <label for="edit-field-type">Field Type:</label>
+                <select id="edit-field-type">
+                  <option value="text">Text Input</option>
+                  <option value="number">Number Input</option>
+                  <option value="email">Email Input</option>
+                  <option value="tel">Telephone Input</option>
+                  <option value="url">URL Input</option>
+                  <option value="password">Password Input</option>
+                  <option value="textarea">Multiline Textarea</option>
+                  <option value="select">Dropdown Select</option>
+                  <option value="checkbox">Checkbox</option>
+                  <option value="date">Shorthand Date (dd/mm/yy)</option>
+                  <option value="submit">Submit Button</option>
+                  <option value="button">Action / Delete Button</option>
+                </select>
+              </div>
+              <div class="field-group" id="options-group" style="display: none;">
+                <label for="edit-field-options">Select Options (one per line, format: value|Label):</label>
+                <textarea id="edit-field-options" rows="4" placeholder="val1|First Option&#10;val2|Second Option"></textarea>
+              </div>
+              <div class="field-group">
+                <label for="edit-field-placeholder">Placeholder:</label>
+                <input type="text" id="edit-field-placeholder">
+              </div>
+              <div class="field-group field-group-checkbox">
+                <input type="checkbox" id="edit-field-required">
+                <label for="edit-field-required">Required Field</label>
+              </div>
+              <div class="field-group field-group-checkbox">
+                <input type="checkbox" id="edit-field-alwaysrw">
+                <label for="edit-field-alwaysrw">Always Writable (.alwaysRW - remains interactive in readonly mode)</label>
+              </div>
+
+              <details class="validation-details" id="edit-validation-details">
+                <summary>HTML5 Validation (Pattern, Min/Max, Lengths)</summary>
+                <div class="validation-body">
+                  <div class="field-group">
+                    <label for="edit-field-pattern">Pattern (RegEx):</label>
+                    <input type="text" id="edit-field-pattern" placeholder="e.g. [A-Za-z0-9_-]{3,20}">
+                    <div class="field-hint">Native pattern regex syntax. Input manually.</div>
+                  </div>
+                  <div class="field-group">
+                    <label for="edit-field-title">Validation Title / Error Hint:</label>
+                    <input type="text" id="edit-field-title" placeholder="e.g. 3-20 letters, digits or dashes">
+                    <div class="field-hint">Tooltip/message presented to user when input does not match pattern.</div>
+                  </div>
+                  <div class="validation-grid">
+                    <div class="field-group">
+                      <label for="edit-field-minlength">Min Length:</label>
+                      <input type="number" id="edit-field-minlength" placeholder="e.g. 3" min="0">
+                    </div>
+                    <div class="field-group">
+                      <label for="edit-field-maxlength">Max Length:</label>
+                      <input type="number" id="edit-field-maxlength" placeholder="e.g. 50" min="0">
+                    </div>
+                  </div>
+                  <div class="validation-grid">
+                    <div class="field-group">
+                      <label for="edit-field-min">Min Value:</label>
+                      <input type="text" id="edit-field-min" placeholder="e.g. 0 or 2025-01-01">
+                    </div>
+                    <div class="field-group">
+                      <label for="edit-field-max">Max Value:</label>
+                      <input type="text" id="edit-field-max" placeholder="e.g. 100 or 2026-12-31">
+                    </div>
+                  </div>
+                  <div class="field-group">
+                    <label for="edit-field-step">Step:</label>
+                    <input type="text" id="edit-field-step" placeholder="e.g. 1, 0.01, or any">
+                  </div>
+                </div>
+              </details>
+            </div>
+            <div class="modal-actions">
+              <button type="button" id="modal-cancel">Cancel</button>
+              <button type="button" id="modal-save" class="btn-primary">Apply Changes</button>
+            </div>
+          </div>
+        </div>
+
         <div class="fe-body" id="fe-body"></div>
       </section>
 
@@ -1139,104 +1272,6 @@ export class FormEditor extends BaseHTMLElement {
         <div class="toolbar-group">
           <button type="button" id="btn-undo" title="Undo">↺</button>
           <button type="button" id="btn-redo" title="Redo">↻</button>
-        </div>
-      </div>
-
-      <!-- Field Attributes Modal -->
-      <div class="modal-overlay" id="attr-modal">
-        <div class="modal-card">
-          <h3 id="modal-title">Configure Form Field</h3>
-          <div id="modal-body">
-            <div class="field-group">
-              <label for="edit-field-label">Label Text:</label>
-              <input type="text" id="edit-field-label">
-            </div>
-            <div class="field-group">
-              <label for="edit-field-name">Field Name (e.g. team[nome]):</label>
-              <input type="text" id="edit-field-name">
-            </div>
-            <div class="field-group">
-              <label for="edit-field-id">Field ID:</label>
-              <input type="text" id="edit-field-id">
-            </div>
-            <div class="field-group">
-              <label for="edit-field-type">Field Type:</label>
-              <select id="edit-field-type">
-                <option value="text">Text Input</option>
-                <option value="number">Number Input</option>
-                <option value="email">Email Input</option>
-                <option value="tel">Telephone Input</option>
-                <option value="url">URL Input</option>
-                <option value="password">Password Input</option>
-                <option value="textarea">Multiline Textarea</option>
-                <option value="select">Dropdown Select</option>
-                <option value="checkbox">Checkbox</option>
-                <option value="date">Shorthand Date (dd/mm/yy)</option>
-                <option value="submit">Submit Button</option>
-                <option value="button">Action / Delete Button</option>
-              </select>
-            </div>
-            <div class="field-group" id="options-group" style="display: none;">
-              <label for="edit-field-options">Select Options (one per line, format: value|Label):</label>
-              <textarea id="edit-field-options" rows="4" placeholder="val1|First Option&#10;val2|Second Option"></textarea>
-            </div>
-            <div class="field-group">
-              <label for="edit-field-placeholder">Placeholder:</label>
-              <input type="text" id="edit-field-placeholder">
-            </div>
-            <div class="field-group field-group-checkbox">
-              <input type="checkbox" id="edit-field-required">
-              <label for="edit-field-required">Required Field</label>
-            </div>
-            <div class="field-group field-group-checkbox">
-              <input type="checkbox" id="edit-field-alwaysrw">
-              <label for="edit-field-alwaysrw">Always Writable (.alwaysRW - remains interactive in readonly mode)</label>
-            </div>
-
-            <details class="validation-details" id="edit-validation-details">
-              <summary>HTML5 Validation (Pattern, Min/Max, Lengths)</summary>
-              <div class="validation-body">
-                <div class="field-group">
-                  <label for="edit-field-pattern">Pattern (RegEx):</label>
-                  <input type="text" id="edit-field-pattern" placeholder="e.g. [A-Za-z0-9_-]{3,20}">
-                  <div class="field-hint">Native pattern regex syntax. Input manually.</div>
-                </div>
-                <div class="field-group">
-                  <label for="edit-field-title">Validation Title / Error Hint:</label>
-                  <input type="text" id="edit-field-title" placeholder="e.g. 3-20 letters, digits or dashes">
-                  <div class="field-hint">Tooltip/message presented to user when input does not match pattern.</div>
-                </div>
-                <div class="validation-grid">
-                  <div class="field-group">
-                    <label for="edit-field-minlength">Min Length:</label>
-                    <input type="number" id="edit-field-minlength" placeholder="e.g. 3" min="0">
-                  </div>
-                  <div class="field-group">
-                    <label for="edit-field-maxlength">Max Length:</label>
-                    <input type="number" id="edit-field-maxlength" placeholder="e.g. 50" min="0">
-                  </div>
-                </div>
-                <div class="validation-grid">
-                  <div class="field-group">
-                    <label for="edit-field-min">Min Value:</label>
-                    <input type="text" id="edit-field-min" placeholder="e.g. 0 or 2025-01-01">
-                  </div>
-                  <div class="field-group">
-                    <label for="edit-field-max">Max Value:</label>
-                    <input type="text" id="edit-field-max" placeholder="e.g. 100 or 2026-12-31">
-                  </div>
-                </div>
-                <div class="field-group">
-                  <label for="edit-field-step">Step:</label>
-                  <input type="text" id="edit-field-step" placeholder="e.g. 1, 0.01, or any">
-                </div>
-              </div>
-            </details>
-          </div>
-          <div class="modal-actions">
-            <button type="button" id="modal-cancel">Cancel</button>
-            <button type="button" id="modal-save" class="btn-primary">Apply Changes</button>
-          </div>
         </div>
       </div>
     `;
@@ -1724,7 +1759,11 @@ export class FormEditor extends BaseHTMLElement {
     this.detailsValidation.open = false;
     this.detailsValidation.style.display = "block";
 
-    this.modal.classList.add("open");
+    if (this.modal) {
+      this.modal.removeAttribute("hidden");
+      this.modal.classList.add("open");
+      this.modal.scrollTop = 0;
+    }
   }
 
   openEditModal(row) {
@@ -1797,12 +1836,17 @@ export class FormEditor extends BaseHTMLElement {
     const isAction = this.inpType.value === "submit" || this.inpType.value === "button";
     this.detailsValidation.style.display = isAction ? "none" : "block";
     this.optionsGroup.style.display = this.inpType.value === "select" ? "block" : "none";
-    this.modal.classList.add("open");
+    if (this.modal) {
+      this.modal.removeAttribute("hidden");
+      this.modal.classList.add("open");
+      this.modal.scrollTop = 0;
+    }
   }
 
   closeModal() {
     if (this.modal) {
       this.modal.classList.remove("open");
+      this.modal.setAttribute("hidden", "");
     }
   }
 

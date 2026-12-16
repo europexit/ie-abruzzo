@@ -83,6 +83,12 @@ import {
   isAdminMode,
 } from "../../../engine/WooshBaseEngine.js";
 import { attachCmsThemeSync, syncCmsThemeNow } from "../../lib/cmsTheme.js";
+import {
+  requestTopPanelOpen,
+  closeTopPanel,
+  isTopPanelOpen,
+  TOP_PANEL_CHANGE_EVENT,
+} from "../../lib/topPanelDock.js";
 
 const studioPrefsStore = createNSStore({ storage: typeof localStorage !== "undefined" ? localStorage : null, namespace: "woosh" });
 
@@ -283,17 +289,16 @@ export class SourceStudio extends BaseHTMLElement {
           color: var(--warning);
         }
 
-        /* ── Source Studio Overlay Modal ── */
+        /* ── Source Studio Top-Docked Panel ── */
         #wss-overlay {
-          position: fixed;
-          inset: 0;
-          background: rgba(11, 20, 16, 0.82);
-          backdrop-filter: blur(10px) saturate(160%);
-          z-index: 10025;
+          position: relative;
+          z-index: auto;
+          width: 100%;
+          background: var(--surface-soft);
           display: none;
-          align-items: center;
+          align-items: flex-start;
           justify-content: center;
-          padding: 14px;
+          padding: 12px 16px;
         }
         #wss-overlay.visible {
           display: flex;
@@ -303,11 +308,11 @@ export class SourceStudio extends BaseHTMLElement {
           color: var(--text-main);
           border: 1px solid var(--border);
           border-radius: 12px;
-          width: min(1240px, 97vw);
-          height: min(88vh, 840px);
+          width: min(1240px, 100%);
+          height: clamp(460px, 74vh, 780px);
           display: flex;
           flex-direction: column;
-          box-shadow: 0 28px 70px rgba(0, 0, 0, 0.45);
+          box-shadow: 0 8px 24px rgba(11, 20, 16, 0.12);
           overflow: hidden;
           font-family: var(--font-ui);
         }
@@ -413,6 +418,7 @@ export class SourceStudio extends BaseHTMLElement {
         .wss-resource-list {
           flex: 1 1 auto;
           overflow-y: auto;
+          overscroll-behavior: contain;
           padding: 6px;
           display: flex;
           flex-direction: column;
@@ -677,6 +683,7 @@ export class SourceStudio extends BaseHTMLElement {
           tab-size: 2;
           white-space: pre;
           overflow: auto;
+          overscroll-behavior: contain;
         }
         #wss-code-textarea.wrap {
           white-space: pre-wrap;
@@ -849,9 +856,6 @@ export class SourceStudio extends BaseHTMLElement {
 
     id("wss-close-btn")?.addEventListener("click", () => this.close());
     id("wss-cancel-btn")?.addEventListener("click", () => this.close());
-    id("wss-overlay")?.addEventListener("click", (e) => {
-      if (e.target === id("wss-overlay")) this.close();
-    });
 
     id("wss-toggle-triggers-btn")?.addEventListener("click", () => {
       this._triggersVisible = !this._triggersVisible;
@@ -1056,6 +1060,9 @@ export class SourceStudio extends BaseHTMLElement {
       onWooshEvent(WOOSH_EVENTS.EDIT_ROLE_CHANGE, () => {
         this._syncAdminVisibility();
       }),
+      onWooshEvent(TOP_PANEL_CHANGE_EVENT, () => {
+        this._syncAdminVisibility();
+      }),
       onWooshEvent(WOOSH_EVENTS.FRAGMENT_UPDATED, () => {
         if (isAdminMode() && this._triggersVisible) {
           requestAnimationFrame(() => this._renderInlineTriggers());
@@ -1096,7 +1103,7 @@ export class SourceStudio extends BaseHTMLElement {
     this._updateTriggersBtnLabel();
     if (!layer) return;
 
-    if (admin && this._triggersVisible && !this._isOpen) {
+    if (admin && this._triggersVisible && !this._isOpen && !isTopPanelOpen()) {
       layer.removeAttribute("hidden");
       this._renderInlineTriggers();
     } else {
@@ -1119,6 +1126,14 @@ export class SourceStudio extends BaseHTMLElement {
     this._isOpen = true;
     overlay.removeAttribute("hidden");
     overlay.classList.add("visible");
+    requestTopPanelOpen({
+      id: "source-studio",
+      onClose: (opts) => this.close({ ...(opts || {}), _fromDock: true }),
+      onFinalizeHide: () => {
+        overlay.setAttribute("hidden", "");
+        overlay.classList.remove("visible");
+      },
+    });
     this._syncAdminVisibility();
 
     await this._discoverResources();
@@ -1182,11 +1197,23 @@ export class SourceStudio extends BaseHTMLElement {
     }
   }
 
-  close() {
+  close(opts = {}) {
     const overlay = this._id("wss-overlay");
+    const { immediate = false, skipScrollRestore = false, _fromDock = false } = opts || {};
     this._isOpen = false;
-    overlay?.classList.remove("visible");
-    overlay?.setAttribute("hidden", "");
+    const finalizeHide = () => {
+      overlay?.classList.remove("visible");
+      overlay?.setAttribute("hidden", "");
+    };
+    if (!_fromDock) {
+      closeTopPanel("source-studio", {
+        immediate,
+        restoreScroll: !skipScrollRestore,
+        onFinalizeHide: finalizeHide,
+      });
+    } else {
+      finalizeHide();
+    }
     this._syncAdminVisibility();
   }
 

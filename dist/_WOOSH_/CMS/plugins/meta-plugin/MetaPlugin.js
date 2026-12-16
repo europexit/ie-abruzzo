@@ -50,6 +50,7 @@ import {
   isAdminMode,
 } from "../../../engine/WooshBaseEngine.js";
 import { attachCmsThemeSync, syncCmsThemeNow } from "../../lib/cmsTheme.js";
+import { requestTopPanelOpen, closeTopPanel } from "../../lib/topPanelDock.js";
 
 /**
  * Role-aware Page Metadata / Head Editor & Online Conflict modal Web Component.
@@ -134,6 +135,7 @@ export class MetaPlugin extends BaseHTMLElement {
         .wsm-editor-scroll {
           max-height: 68vh;
           overflow-y: auto;
+          overscroll-behavior: contain;
           padding-right: 4px;
         }
         .wsm-grid-2 {
@@ -178,6 +180,7 @@ export class MetaPlugin extends BaseHTMLElement {
           gap: 5px;
           max-height: 160px;
           overflow-y: auto;
+          overscroll-behavior: contain;
         }
         .wsm-autofill-item {
           display: flex;
@@ -851,6 +854,7 @@ export class MetaPlugin extends BaseHTMLElement {
     });
 
     this._metaManager = new OverlayManager(metaOverlay, {
+      dockId: "meta-editor",
       closeOnBackdrop: false,
       onOpen: async () => {
         this._siteConfig = await loadSiteConfig();
@@ -910,15 +914,28 @@ export class MetaPlugin extends BaseHTMLElement {
     });
 
     this._conflictOverlay = id("woosh-conflict-overlay");
-    const closeConflict = () => {
-      this._conflictOverlay?.setAttribute("hidden", "");
-      this._conflictOverlay?.classList.remove("visible");
+    this._conflictOpen = false;
+    const closeConflict = (opts = {}) => {
+      if (!this._conflictOpen) return;
+      this._conflictOpen = false;
+      const { immediate = false, skipScrollRestore = false, _fromDock = false } = opts || {};
+      const finalizeHide = () => {
+        this._conflictOverlay?.setAttribute("hidden", "");
+        this._conflictOverlay?.classList.remove("visible");
+      };
+      if (!_fromDock) {
+        closeTopPanel("conflict-warning", {
+          immediate,
+          restoreScroll: !skipScrollRestore,
+          onFinalizeHide: finalizeHide,
+        });
+      } else {
+        finalizeHide();
+      }
     };
-    id("woosh-conflict-close-btn")?.addEventListener("click", closeConflict);
-    id("woosh-conflict-dismiss-btn")?.addEventListener("click", closeConflict);
-    this._conflictOverlay?.addEventListener("click", (e) => {
-      if (e.target === this._conflictOverlay) closeConflict();
-    });
+    this._closeConflict = closeConflict;
+    id("woosh-conflict-close-btn")?.addEventListener("click", () => closeConflict());
+    id("woosh-conflict-dismiss-btn")?.addEventListener("click", () => closeConflict());
 
     this._unsubs.push(
       onWooshEvent(WOOSH_EVENTS.OPEN_META_EDITOR, () => {
@@ -965,8 +982,21 @@ export class MetaPlugin extends BaseHTMLElement {
       reviewBtn.href = conflictInfo.baseUrl || conflictInfo.onlineUrl;
     }
 
-    overlay.removeAttribute("hidden");
-    overlay.classList.add("visible");
+    const openConflictPanel = () => {
+      this._conflictOpen = true;
+      overlay.removeAttribute("hidden");
+      overlay.classList.add("visible");
+      requestTopPanelOpen({
+        id: "conflict-warning",
+        onClose: (opts) => this._closeConflict?.({ ...(opts || {}), _fromDock: true }),
+        onFinalizeHide: () => {
+          overlay.setAttribute("hidden", "");
+          overlay.classList.remove("visible");
+        },
+      });
+    };
+
+    openConflictPanel();
 
     emitWooshEvent(WOOSH_EVENTS.FLASH, {
       message: "⚠️ Notice: The site changed online since last edit! Please check for clashes.",
@@ -974,8 +1004,7 @@ export class MetaPlugin extends BaseHTMLElement {
       action: {
         label: "View Details",
         callback: () => {
-          overlay.removeAttribute("hidden");
-          overlay.classList.add("visible");
+          openConflictPanel();
         },
       },
     });

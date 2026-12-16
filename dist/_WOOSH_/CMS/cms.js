@@ -18,6 +18,7 @@ import "./engine/PluginManagerPanel.js";
 import { resolveEnabledCatalogPlugins, getPluginById, isPluginEnabled } from "../engine/pluginManager.js";
 import { onWooshEvent, WOOSH_EVENTS } from "../engine/WooshBaseEngine.js";
 import { initEditorPwa } from "./lib/pwaManager.js";
+import { getTopPanelDock, mountInTopDock } from "./lib/topPanelDock.js";
 
 const loadedCmsModules = new Set();
 
@@ -26,7 +27,11 @@ function ensureElement(tagName) {
   if (!document.querySelector(tagName)) {
     const el = document.createElement(tagName);
     el.setAttribute("data-woosh-artifact", "true");
-    document.body.appendChild(el);
+    if (tagName === "woosh-ui") {
+      document.body.appendChild(el);
+    } else {
+      mountInTopDock(el);
+    }
   }
 }
 
@@ -50,8 +55,8 @@ async function syncEnabledCmsPlugins() {
 let pluginsListenerBound = false;
 
 /**
- * Ensures the CMS Engine host (`<woosh-ui>`), Plugin Manager (`<woosh-plugin-manager>`),
- * and enabled CMS plugin hosts are loaded and mounted into `document.body`.
+ * Ensures the CMS Top Dock (`<woosh-top-dock>`), Engine host (`<woosh-ui>`),
+ * Plugin Manager (`<woosh-plugin-manager>`), and enabled CMS plugin hosts are loaded and mounted.
  *
  * @returns {Promise<{ mounted: boolean }>}
  */
@@ -61,6 +66,7 @@ export async function initWooshCms() {
   }
 
   initEditorPwa().catch(() => {});
+  getTopPanelDock();
 
   ensureElement("woosh-ui");
   ensureElement("woosh-plugin-manager");

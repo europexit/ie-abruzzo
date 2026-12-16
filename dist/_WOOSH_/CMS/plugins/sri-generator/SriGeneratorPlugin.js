@@ -29,6 +29,7 @@ import {
 import { PLUGIN_CATALOG } from "../../../engine/pluginManager.js";
 import { getSystemRootPrefix } from "../../../lib/siteConfigStore.js";
 import { attachCmsThemeSync, syncCmsThemeNow } from "../../lib/cmsTheme.js";
+import { requestTopPanelOpen, closeTopPanel } from "../../lib/topPanelDock.js";
 
 const BaseHTMLElement = typeof HTMLElement !== "undefined" ? HTMLElement : class {};
 
@@ -160,11 +161,24 @@ export class SriGeneratorPlugin extends BaseHTMLElement {
     this._ensureDefaultEntry();
     this._open = true;
     const overlay = this._id("wsg-overlay");
-    if (overlay) overlay.classList.add("visible");
+    if (overlay) {
+      overlay.removeAttribute("hidden");
+      overlay.classList.add("visible");
+    }
     this.setAttribute("data-open", "true");
     syncCmsThemeNow(this);
     this._renderEntries();
     this._renderOutput();
+    if (overlay) {
+      requestTopPanelOpen({
+        id: "sri-generator",
+        onClose: (opts) => this.close({ ...(opts || {}), _fromDock: true }),
+        onFinalizeHide: () => {
+          overlay.setAttribute("hidden", "");
+          overlay.classList.remove("visible");
+        },
+      });
+    }
   }
 
   openWithUri(uri, specifier = "") {
@@ -183,11 +197,26 @@ export class SriGeneratorPlugin extends BaseHTMLElement {
     this.open();
   }
 
-  close() {
+  close(opts = {}) {
     this._open = false;
+    const { immediate = false, skipScrollRestore = false, _fromDock = false } = opts || {};
     const overlay = this._id("wsg-overlay");
-    if (overlay) overlay.classList.remove("visible");
     this.removeAttribute("data-open");
+    const finalizeHide = () => {
+      if (overlay) {
+        overlay.setAttribute("hidden", "");
+        overlay.classList.remove("visible");
+      }
+    };
+    if (!_fromDock) {
+      closeTopPanel("sri-generator", {
+        immediate,
+        restoreScroll: !skipScrollRestore,
+        onFinalizeHide: finalizeHide,
+      });
+    } else {
+      finalizeHide();
+    }
   }
 
   renderShell() {
@@ -209,15 +238,14 @@ export class SriGeneratorPlugin extends BaseHTMLElement {
           font-size: 13px;
           line-height: 1.45;
           color: var(--text-main);
-          position: fixed;
-          inset: 0;
-          background: rgba(11, 20, 16, 0.78);
-          backdrop-filter: blur(10px) saturate(160%);
-          z-index: 10035;
+          position: relative;
+          z-index: auto;
+          width: 100%;
+          background: var(--surface-soft);
           display: none;
-          align-items: center;
+          align-items: flex-start;
           justify-content: center;
-          padding: 14px;
+          padding: 14px 16px;
           -webkit-font-smoothing: antialiased;
         }
 
@@ -229,9 +257,9 @@ export class SriGeneratorPlugin extends BaseHTMLElement {
           background: var(--background-alt);
           border: 1px solid var(--border);
           border-radius: 12px;
-          box-shadow: 0 24px 56px rgba(0, 0, 0, 0.36);
-          width: min(920px, 100%);
-          max-height: 90dvh;
+          box-shadow: 0 8px 24px rgba(11, 20, 16, 0.12);
+          width: min(940px, 100%);
+          max-height: 78vh;
           display: flex;
           flex-direction: column;
           overflow: hidden;
@@ -266,6 +294,7 @@ export class SriGeneratorPlugin extends BaseHTMLElement {
           flex: 1 1 auto;
           min-height: 0;
           overflow-y: auto;
+          overscroll-behavior: contain;
           padding: 14px 16px;
           display: flex;
           flex-direction: column;
@@ -438,6 +467,7 @@ export class SriGeneratorPlugin extends BaseHTMLElement {
           overflow-x: auto;
           max-height: 220px;
           overflow-y: auto;
+          overscroll-behavior: contain;
           tab-size: 2;
         }
 
@@ -482,7 +512,7 @@ export class SriGeneratorPlugin extends BaseHTMLElement {
         }
       </style>
 
-      <div id="wsg-overlay" role="dialog" aria-modal="true" aria-labelledby="wsg-title">
+      <div id="wsg-overlay" role="dialog" aria-modal="true" aria-labelledby="wsg-title" hidden>
         <div class="wsg-modal">
           <div class="wsg-header">
             <div class="wsg-header-title">
@@ -580,10 +610,6 @@ export class SriGeneratorPlugin extends BaseHTMLElement {
   }
 
   _bindShellListeners() {
-    const overlay = this._id("wsg-overlay");
-    overlay?.addEventListener("click", (e) => {
-      if (e.target === overlay) this.close();
-    });
     this._id("wsg-close-btn")?.addEventListener("click", () => this.close());
     this._id("wsg-done-btn")?.addEventListener("click", () => this.close());
 

@@ -104,6 +104,7 @@ import {
   getPwaState,
   promptEditorInstall,
 } from "../lib/pwaManager.js";
+import { TOP_PANEL_CHANGE_EVENT } from "../lib/topPanelDock.js";
 
 const wooshStore = createNSStore({
   storage: typeof localStorage !== "undefined" ? localStorage : null,
@@ -169,6 +170,10 @@ export class WooshEngine extends BaseHTMLElement {
     if (this._uploadVisibilityHandler) {
       document.removeEventListener("visibilitychange", this._uploadVisibilityHandler);
       this._uploadVisibilityHandler = null;
+    }
+    if (this._popoverOutsideHandler) {
+      document.removeEventListener("pointerdown", this._popoverOutsideHandler);
+      this._popoverOutsideHandler = null;
     }
     this._unsubs.forEach((fn) => fn());
     this._unsubs = [];
@@ -801,6 +806,18 @@ export class WooshEngine extends BaseHTMLElement {
       this.showFlash(cmt("publish.discardAllSuccess"));
     });
 
+    if (this._popoverOutsideHandler) {
+      document.removeEventListener("pointerdown", this._popoverOutsideHandler);
+    }
+    this._popoverOutsideHandler = (e) => {
+      const pop = this.$ui.stagedPopover;
+      if (!pop || pop.hasAttribute("hidden")) return;
+      const path = typeof e.composedPath === "function" ? e.composedPath() : [];
+      if (path.includes(pop) || path.includes(this.$ui.stagedBtn)) return;
+      pop.setAttribute("hidden", "");
+    };
+    document.addEventListener("pointerdown", this._popoverOutsideHandler);
+
     // ── Editor PWA Install & Offline Status ──
     this.$ui.installBtn?.addEventListener("click", () => {
       promptEditorInstall().catch(() => {});
@@ -962,6 +979,29 @@ export class WooshEngine extends BaseHTMLElement {
       onWooshEvent("woosh-form-editor-close", () => formsBtn?.classList.remove("active")),
       onWooshEvent("woosh:ai-panel-open", () => aiBtn?.classList.add("active")),
       onWooshEvent("woosh:ai-panel-close", () => aiBtn?.classList.remove("active")),
+      onWooshEvent(TOP_PANEL_CHANGE_EVENT, (e) => {
+        const d = e?.detail || {};
+        if (d.isOpen) {
+          this.$ui.stagedPopover?.setAttribute("hidden", "");
+        }
+        const dockBtnMap = {
+          "meta-editor": metaBtn,
+          "source-studio": this.$ui.sourceBtn,
+          "sitemap-editor": sitemapBtn,
+          "base-url-editor": baseUrlBtn,
+          "form-editor": formsBtn,
+          "ai-panel": aiBtn,
+          "page-creator": cloneBtn,
+          "cf-publisher": publishBtn,
+          "asset-uploader": uploadBtn,
+          "plugin-manager": this.$ui.pluginsBtn,
+          "sri-generator": this.$ui.sriBtn,
+        };
+        Object.entries(dockBtnMap).forEach(([panelId, btn]) => {
+          if (!btn) return;
+          btn.classList.toggle("active", Boolean(d.isOpen && d.id === panelId));
+        });
+      }),
       onWooshEvent(WOOSH_EVENTS.PENDING_UPDATED, () => {
         this._updatePendingBadge();
         if (this.$ui.stagedPopover && !this.$ui.stagedPopover.hasAttribute("hidden")) {

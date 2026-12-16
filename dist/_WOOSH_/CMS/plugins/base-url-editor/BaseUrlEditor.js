@@ -15,6 +15,7 @@ import { loadSiteConfig } from "../../../lib/siteConfigStore.js";
 import { escapeHtml } from "../../../lib/utils.js";
 import { onWooshEvent, registerWooshPlugin, WOOSH_EVENTS } from "../../../engine/WooshBaseEngine.js";
 import { attachCmsThemeSync, syncCmsThemeNow } from "../../lib/cmsTheme.js";
+import { mountInTopDock, requestTopPanelOpen, closeTopPanel } from "../../lib/topPanelDock.js";
 
 /**
  * Normalizes a URL string to ensure valid base URL syntax (trailing slash for directories/origins).
@@ -118,6 +119,12 @@ export class BaseUrlEditor extends BaseHTMLElement {
     this._statusType = "info"; // "info" | "success" | "error"
     this._statusTimeout = null;
     this._themeUnsub = null;
+    this._onKeyDown = (e) => {
+      if (e.key === "Escape" && this._mode === "floating" && !this._isCollapsed) {
+        e.preventDefault();
+        this.close();
+      }
+    };
 
     // Check URL parameter for testing page with base URL
     this._checkUrlParamTest();
@@ -152,13 +159,20 @@ export class BaseUrlEditor extends BaseHTMLElement {
     this.render();
     this.setupListeners();
     this._unsubClose = onWooshEvent("woosh:close-overlays", () => {
-      if (this._mode === "floating" && typeof this.close === "function") {
+      if (this._mode === "floating" && !this._isCollapsed) {
         this.close();
       }
     });
   }
 
   disconnectedCallback() {
+    if (this._mode === "floating" && !this._isCollapsed) {
+      this._isCollapsed = true;
+      closeTopPanel("base-url-editor", { immediate: true, restoreScroll: false });
+    }
+    if (typeof window !== "undefined") {
+      window.removeEventListener("keydown", this._onKeyDown);
+    }
     this._themeUnsub?.();
     this._themeUnsub = null;
     this._unsubClose?.();
@@ -329,22 +343,54 @@ export class BaseUrlEditor extends BaseHTMLElement {
   /**
    * Public API: Toggle visibility or expand/collapse
    */
-  toggle() {
-    this._isCollapsed = !this._isCollapsed;
+  _finalizeHide() {
+    this._isCollapsed = true;
     this.render();
     this.setupListeners();
+  }
+
+  toggle() {
+    if (this._isCollapsed) {
+      this.show();
+    } else {
+      this.hide();
+    }
   }
 
   show() {
     this._isCollapsed = false;
     this.render();
     this.setupListeners();
+    if (this._mode === "floating") {
+      if (typeof window !== "undefined") {
+        window.addEventListener("keydown", this._onKeyDown);
+      }
+      requestTopPanelOpen({
+        id: "base-url-editor",
+        onClose: (opts) => this.close({ ...(opts || {}), _fromDock: true }),
+        onFinalizeHide: () => this._finalizeHide(),
+      });
+    }
   }
 
-  hide() {
-    this._isCollapsed = true;
-    this.render();
-    this.setupListeners();
+  hide(opts = {}) {
+    const { immediate = false, skipScrollRestore = false, _fromDock = false } = opts || {};
+    if (typeof window !== "undefined") {
+      window.removeEventListener("keydown", this._onKeyDown);
+    }
+    if (this._mode === "floating" && !_fromDock) {
+      closeTopPanel("base-url-editor", {
+        immediate,
+        restoreScroll: skipScrollRestore ? false : true,
+        onFinalizeHide: () => this._finalizeHide(),
+      });
+    } else {
+      this._finalizeHide();
+    }
+  }
+
+  close(opts = {}) {
+    this.hide(opts);
   }
 
   render() {
@@ -474,30 +520,31 @@ export class BaseUrlEditor extends BaseHTMLElement {
           color: inherit;
         }
 
-        /* Fullscreen Overlay Backdrop (matches #woosh-meta-overlay) */
+        /* Top-Docked Flow Panel Wrapper */
         .woosh-overlay {
-          position: fixed;
-          inset: 0;
-          background: rgba(11, 20, 16, 0.78);
-          backdrop-filter: blur(12px) saturate(180%);
-          z-index: 9995;
+          position: relative;
+          z-index: auto;
+          width: 100%;
+          background: rgba(27, 122, 67, 0.06);
           display: flex;
           flex-direction: column;
-          padding: 16px;
-          overflow-y: auto;
+          padding: 14px 16px;
+        }
+
+        :host([data-woosh-theme="dark"]) .woosh-overlay {
+          background: var(--background-main);
         }
 
         /* Modal Dialog (matches #woosh-meta-modal) */
         .woosh-modal {
           background: var(--background-alt);
           border: 1px solid var(--border);
-          border-radius: 14px;
+          border-radius: 12px;
           padding: 16px 20px;
-          max-width: 700px;
-          width: 92%;
-          margin: auto;
-          box-shadow: 0 24px 52px rgba(0, 0, 0, 0.4);
-          animation: woosh-modal-slide 280ms cubic-bezier(0.16, 1, 0.3, 1);
+          max-width: 760px;
+          width: 100%;
+          margin: 0 auto;
+          box-shadow: 0 8px 24px rgba(11, 20, 16, 0.12);
           color: var(--text-main);
           display: flex;
           flex-direction: column;
@@ -512,17 +559,6 @@ export class BaseUrlEditor extends BaseHTMLElement {
           padding: 14px 16px;
           box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
           color: var(--text-main);
-        }
-
-        @keyframes woosh-modal-slide {
-          from {
-            transform: translateY(16px);
-            opacity: 0;
-          }
-          to {
-            transform: translateY(0);
-            opacity: 1;
-          }
         }
 
         /* Header (matches Meta modal header) */
@@ -546,6 +582,7 @@ export class BaseUrlEditor extends BaseHTMLElement {
         .scrollable-body {
           max-height: 64vh;
           overflow-y: auto;
+          overscroll-behavior: contain;
           padding-right: 6px;
         }
 
@@ -809,7 +846,7 @@ export class BaseUrlEditor extends BaseHTMLElement {
         .test-url-row input[type="url"] {
           flex: 1 1 200px;
           min-width: 0;
-          background: var(--background-card);
+          background: var(--background-alt);
           border: 1px solid var(--border);
           border-radius: 5px;
           padding: 4px 8px;
@@ -826,6 +863,7 @@ export class BaseUrlEditor extends BaseHTMLElement {
           display: none;
           max-height: 170px;
           overflow-y: auto;
+          overscroll-behavior: contain;
           background: var(--background-main);
           border: 1px solid var(--border);
           border-radius: 7px;
@@ -1241,7 +1279,7 @@ if (typeof document !== "undefined") {
       editor = document.createElement("base-url-editor");
       editor.setAttribute("mode", "floating");
       editor.setAttribute("data-woosh-artifact", "true");
-      document.body.appendChild(editor);
+      mountInTopDock(editor);
     }
     if (typeof editor.show === "function") editor.show();
     else if (typeof editor.toggle === "function") editor.toggle();

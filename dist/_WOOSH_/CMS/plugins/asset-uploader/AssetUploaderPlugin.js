@@ -64,6 +64,7 @@ import {
 } from "../../lib/cmsI18n.js";
 import { getSystemRootPrefix } from "../../../lib/siteConfigStore.js";
 import { attachCmsThemeSync, syncCmsThemeNow } from "../../lib/cmsTheme.js";
+import { requestTopPanelOpen, closeTopPanel } from "../../lib/topPanelDock.js";
 
 const SYS_ROOT = getSystemRootPrefix(null, import.meta.url);
 
@@ -147,43 +148,30 @@ export class AssetUploaderPlugin extends BaseHTMLElement {
         @import '${cssUrl}';
 
         #woosh-asset-overlay {
-          position: fixed;
-          inset: 0;
-          background: rgba(11, 20, 16, 0.78);
-          backdrop-filter: blur(12px) saturate(180%);
-          z-index: 10015;
+          position: relative;
+          z-index: auto;
+          width: 100%;
+          background: var(--surface-soft);
           display: none;
-          padding: 16px;
-          overflow-y: auto;
+          padding: 14px 16px;
           font-family: var(--font-ui);
         }
 
         #woosh-asset-overlay.visible {
           display: flex;
+          justify-content: center;
         }
 
         #woosh-asset-modal {
           background: var(--background-alt);
           border: 1px solid var(--border);
-          border-radius: 14px;
+          border-radius: 12px;
           padding: 16px 20px;
-          max-width: 640px;
-          width: 94%;
-          margin: auto;
+          max-width: 680px;
+          width: 100%;
+          margin: 0 auto;
           color: var(--text-main);
-          box-shadow: 0 24px 56px rgba(0, 0, 0, 0.35);
-          animation: wau-modal-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
-        }
-
-        @keyframes wau-modal-in {
-          from {
-            opacity: 0;
-            transform: translateY(10px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
+          box-shadow: 0 8px 24px rgba(11, 20, 16, 0.12);
         }
 
         .wau-header {
@@ -657,18 +645,6 @@ export class AssetUploaderPlugin extends BaseHTMLElement {
     dirInput?.addEventListener("input", () => this._refreshFormState());
     nameInput?.addEventListener("input", () => this._refreshFormState());
 
-    if (overlay) {
-      overlay.addEventListener("mousedown", (e) => {
-        this._backdropDownTarget = e.target;
-      });
-      overlay.addEventListener("mouseup", (e) => {
-        if (this._backdropDownTarget === overlay && e.target === overlay && this._phase !== "uploading") {
-          this.close();
-        }
-        this._backdropDownTarget = null;
-      });
-    }
-
     const onFocusOrStorage = () => {
       if (this._isOpen && this._phase === "form") {
         this._refreshAvailability();
@@ -750,6 +726,14 @@ export class AssetUploaderPlugin extends BaseHTMLElement {
       overlay.removeAttribute("hidden");
       overlay.classList.add("visible");
       this._isOpen = true;
+      requestTopPanelOpen({
+        id: "asset-uploader",
+        onClose: (opts) => this.close({ ...(opts || {}), _fromDock: true }),
+        onFinalizeHide: () => {
+          overlay.setAttribute("hidden", "");
+          overlay.classList.remove("visible");
+        },
+      });
     }
 
     await this._refreshAvailability(true);
@@ -757,13 +741,25 @@ export class AssetUploaderPlugin extends BaseHTMLElement {
     requestAnimationFrame(() => fileInput?.focus());
   }
 
-  close() {
+  close(opts = {}) {
     const overlay = this._id("woosh-asset-overlay");
-    if (overlay) {
-      overlay.setAttribute("hidden", "");
-      overlay.classList.remove("visible");
-    }
+    const { immediate = false, skipScrollRestore = false, _fromDock = false } = opts || {};
     this._isOpen = false;
+    const finalizeHide = () => {
+      if (overlay) {
+        overlay.setAttribute("hidden", "");
+        overlay.classList.remove("visible");
+      }
+    };
+    if (!_fromDock) {
+      closeTopPanel("asset-uploader", {
+        immediate,
+        restoreScroll: !skipScrollRestore,
+        onFinalizeHide: finalizeHide,
+      });
+    } else {
+      finalizeHide();
+    }
   }
 
   _resetForAnotherUpload() {

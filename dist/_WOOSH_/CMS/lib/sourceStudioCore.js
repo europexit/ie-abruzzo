@@ -311,8 +311,13 @@ export function extractCleanBodyFromHtml(htmlString) {
 export function stripTransientCmsMarkersFromHtml(htmlString) {
   let out = String(htmlString || "");
   out = out.replace(/<!--\s*woosh-fragment-(?:start|end):[^>]*-->/gi, "");
+  out = out.replace(/<woosh-top-dock\b[^>]*>[\s\S]*?<\/woosh-top-dock>/gi, "");
   out = out.replace(
-    /<(woosh-ui|woosh-meta-plugin|woosh-head-editor|woosh-page-actions|woosh-cf-publisher|woosh-git-persister|woosh-source-studio)\b[^>]*>[\s\S]*?<\/\1>/gi,
+    /<(woosh-ui|woosh-plugin-manager|woosh-sri-generator|woosh-meta-plugin|woosh-head-editor|woosh-page-actions|woosh-cf-publisher|woosh-git-persister|woosh-source-studio|woosh-asset-uploader|woosh-ai-panel)\b[^>]*>[\s\S]*?<\/\1>/gi,
+    ""
+  );
+  out = out.replace(
+    /<(sitemap-editor|base-url-editor|form-editor)\b[^>]*data-woosh-artifact(?:=["'][^"']*["'])?[^>]*>[\s\S]*?<\/\1>/gi,
     ""
   );
   return out;

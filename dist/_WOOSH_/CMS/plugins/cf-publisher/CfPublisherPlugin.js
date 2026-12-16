@@ -66,6 +66,7 @@ import {
   getCachedSiteConfig,
   detectEditingOriginContext,
 } from "../../../lib/siteConfigStore.js";
+import { requestTopPanelOpen, closeTopPanel } from "../../lib/topPanelDock.js";
 
 const SYS_ROOT = getSystemRootPrefix(null, import.meta.url);
 
@@ -141,7 +142,7 @@ export class CfPublisherPlugin extends BaseHTMLElement {
             <h2 style="margin: 0;"><svg-icon src="${SYS_ROOT}/ionicons/svg/cloud-upload.svg" class="icon"></svg-icon> <span data-cms-i18n="publish.title">Publish &amp; Sync Site</span></h2>
             <button type="button" class="woosh-btn woosh-overlay-cancel" id="woosh-cfw-close-btn" data-cms-i18n-title="common.close" data-cms-i18n-aria-label="common.close" title="Close" aria-label="Close" style="min-height: 26px; min-width: 26px; padding: 2px 7px; font-size: 12px; border-radius: 6px;">✕</button>
           </div>
-          <div style="max-height: 70vh; overflow-y: auto; padding-right: 4px;">
+          <div style="max-height: 70vh; overflow-y: auto; overscroll-behavior: contain; padding-right: 4px;">
             <div id="woosh-cfw-draft-banner" class="woosh-cfw-draft-banner" hidden>
               <span data-cms-i18n-html="publish.draftBannerHtml">📝 <strong>Draft Page:</strong> Promote this draft to published (updates parent index &amp; sitemaps) before pushing live.</span>
               <button type="button" class="woosh-btn woosh-publish-btn" id="woosh-cfw-promote-draft-btn" style="min-height: 26px; padding: 3px 10px; font-size: 0.78rem;">
@@ -160,6 +161,14 @@ export class CfPublisherPlugin extends BaseHTMLElement {
                   <button type="button" class="woosh-btn" id="woosh-cfw-select-none" data-cms-i18n="publish.selectNone" style="min-height: 24px; padding: 2px 8px; font-size: 0.74rem;">Select None</button>
                   <button type="button" class="woosh-btn" id="woosh-cfw-stage-current" data-cms-i18n="publish.stageCurrent" style="min-height: 24px; padding: 2px 8px; font-size: 0.74rem;">Stage Current Page</button>
                   <button type="button" class="woosh-btn woosh-delete-btn" id="woosh-cfw-clear-pending" data-cms-i18n="publish.discardAllBtn" style="min-height: 24px; padding: 2px 8px; font-size: 0.74rem;">Discard All</button>
+                </div>
+              </div>
+              <div id="woosh-clear-pending-overlay" class="woosh-cfw-draft-banner" hidden style="flex-direction:column;align-items:stretch;gap:8px;border-color:var(--danger);background:rgba(185,28,28,0.08);margin-bottom:8px;">
+                <div style="font-weight:700;color:var(--danger);" data-cms-i18n="publish.discardAllTitle">Discard All Staged Edits?</div>
+                <div style="font-size:0.8rem;line-height:1.4;color:var(--text-main);" data-cms-i18n="publish.discardAllDesc">Discard every staged OPFS edit, uploaded asset, and deletion tombstone so preview reverts cleanly to the live server?</div>
+                <div style="display:flex;gap:8px;justify-content:flex-end;">
+                  <button type="button" class="woosh-btn" id="woosh-clear-cancel" data-cms-i18n="common.cancel">Cancel</button>
+                  <button type="button" class="woosh-btn woosh-delete-btn" id="woosh-clear-confirm" data-cms-i18n="publish.discardAllBtn">Discard All</button>
                 </div>
               </div>
               <div id="woosh-cfw-pending-list" class="woosh-cfw-checklist"></div>
@@ -240,18 +249,6 @@ export class CfPublisherPlugin extends BaseHTMLElement {
             </div>
 
             <div id="woosh-cfw-versions-list" style="font-size: 0.78rem;"></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- DISCARD ALL STAGED EDITS CONFIRMATION MODAL -->
-      <div id="woosh-clear-pending-overlay" hidden style="position:fixed;inset:0;background:rgba(11,20,16,0.72);display:none;align-items:center;justify-content:center;z-index:10060;padding:12px;">
-        <div style="background:var(--background-alt);color:var(--text-main);border:1px solid var(--border);border-radius:12px;padding:16px 18px;width:min(420px,92vw);box-shadow:var(--shadow);">
-          <h3 style="margin:0 0 8px 0;font-size:1rem;color:var(--text-h);" data-cms-i18n="publish.discardAllTitle">Discard All Staged Edits?</h3>
-          <p style="margin:0 0 12px 0;font-size:0.84rem;line-height:1.45;" data-cms-i18n="publish.discardAllDesc">Discard every staged OPFS edit, uploaded asset, and deletion tombstone so preview reverts cleanly to the live server?</p>
-          <div style="display:flex;gap:8px;justify-content:flex-end;">
-            <button type="button" class="woosh-btn" id="woosh-clear-cancel" data-cms-i18n="common.cancel">Cancel</button>
-            <button type="button" class="woosh-btn woosh-delete-btn" id="woosh-clear-confirm" data-cms-i18n="publish.discardAllBtn">Discard All</button>
           </div>
         </div>
       </div>
@@ -570,9 +567,25 @@ export class CfPublisherPlugin extends BaseHTMLElement {
       box.textContent = text;
     };
 
-    const closeModal = () => {
+    const finalizeHide = () => {
       cfOverlay?.setAttribute("hidden", "");
       cfOverlay?.classList.remove("visible");
+      if (clearOverlay) {
+        clearOverlay.setAttribute("hidden", "");
+      }
+    };
+
+    const closeModal = (opts = {}) => {
+      const { immediate = false, skipScrollRestore = false, _fromDock = false } = opts || {};
+      if (!_fromDock) {
+        closeTopPanel("cf-publisher", {
+          immediate,
+          restoreScroll: skipScrollRestore ? false : true,
+          onFinalizeHide: finalizeHide,
+        });
+      } else {
+        finalizeHide();
+      }
     };
 
     const openModal = async () => {
@@ -585,6 +598,15 @@ export class CfPublisherPlugin extends BaseHTMLElement {
       if (pagePathEl) pagePathEl.value = normalizeSiteRelativePath(location.pathname);
       if (resultEl) resultEl.style.display = "none";
       if (versionsEl) versionsEl.textContent = "";
+      if (clearOverlay) clearOverlay.setAttribute("hidden", "");
+
+      cfOverlay.removeAttribute("hidden");
+      cfOverlay.classList.add("visible");
+      requestTopPanelOpen({
+        id: "cf-publisher",
+        onClose: (opts) => closeModal({ ...(opts || {}), _fromDock: true }),
+        onFinalizeHide: finalizeHide,
+      });
 
       const isDraft = await this._isCurrentDraft();
       if (draftBanner) {
@@ -594,14 +616,9 @@ export class CfPublisherPlugin extends BaseHTMLElement {
 
       await renderSummary();
       await renderPendingChecklist();
-      cfOverlay.removeAttribute("hidden");
-      cfOverlay.classList.add("visible");
     };
 
-    id("woosh-cfw-close-btn")?.addEventListener("click", closeModal);
-    cfOverlay?.addEventListener("click", (e) => {
-      if (e.target === cfOverlay) closeModal();
-    });
+    id("woosh-cfw-close-btn")?.addEventListener("click", () => closeModal());
 
     id("woosh-cfw-promote-draft-btn")?.addEventListener("click", async () => {
       let promoPromise = null;
@@ -648,14 +665,16 @@ export class CfPublisherPlugin extends BaseHTMLElement {
 
     const closeClearConfirm = () => {
       if (clearOverlay) {
-        clearOverlay.style.display = "none";
         clearOverlay.setAttribute("hidden", "");
       }
     };
     id("woosh-cfw-clear-pending")?.addEventListener("click", () => {
       if (clearOverlay) {
-        clearOverlay.removeAttribute("hidden");
-        clearOverlay.style.display = "flex";
+        if (clearOverlay.hasAttribute("hidden")) {
+          clearOverlay.removeAttribute("hidden");
+        } else {
+          clearOverlay.setAttribute("hidden", "");
+        }
       }
     });
     id("woosh-clear-cancel")?.addEventListener("click", closeClearConfirm);

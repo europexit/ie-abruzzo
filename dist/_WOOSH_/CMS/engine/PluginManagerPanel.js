@@ -31,6 +31,7 @@ import {
 } from "../../engine/WooshBaseEngine.js";
 import { getSystemRootPrefix } from "../../lib/siteConfigStore.js";
 import { attachCmsThemeSync, syncCmsThemeNow } from "../lib/cmsTheme.js";
+import { requestTopPanelOpen, closeTopPanel } from "../lib/topPanelDock.js";
 
 const BaseHTMLElement = typeof HTMLElement !== "undefined" ? HTMLElement : class {};
 
@@ -279,15 +280,14 @@ export class PluginManagerPanel extends BaseHTMLElement {
           font-size: 13px;
           line-height: 1.45;
           color: var(--text-main);
-          position: fixed;
-          inset: 0;
-          background: rgba(11, 20, 16, 0.78);
-          backdrop-filter: blur(10px) saturate(160%);
-          z-index: 10030;
+          position: relative;
+          z-index: auto;
+          width: 100%;
+          background: var(--surface-soft);
           display: none;
-          align-items: center;
+          align-items: flex-start;
           justify-content: center;
-          padding: 14px;
+          padding: 14px 16px;
           -webkit-font-smoothing: antialiased;
         }
 
@@ -299,10 +299,10 @@ export class PluginManagerPanel extends BaseHTMLElement {
           background: var(--background-alt);
           border: 1px solid var(--border);
           border-radius: 12px;
-          box-shadow: 0 24px 56px rgba(0, 0, 0, 0.36);
-          width: min(1040px, 100%);
-          height: min(760px, 90dvh);
-          max-height: 90dvh;
+          box-shadow: 0 8px 24px rgba(11, 20, 16, 0.12);
+          width: min(1060px, 100%);
+          height: clamp(460px, 74vh, 720px);
+          max-height: 78vh;
           display: flex;
           flex-direction: column;
           overflow: hidden;
@@ -445,6 +445,7 @@ export class PluginManagerPanel extends BaseHTMLElement {
         .wpm-list-pane {
           border-right: 1px solid var(--border);
           overflow-y: auto;
+          overscroll-behavior: contain;
           background: var(--background-alt);
         }
 
@@ -561,6 +562,7 @@ export class PluginManagerPanel extends BaseHTMLElement {
         /* Detail Inspector Pane */
         .wpm-detail-pane {
           overflow-y: auto;
+          overscroll-behavior: contain;
           padding: 14px 16px;
           display: flex;
           flex-direction: column;
@@ -731,14 +733,13 @@ export class PluginManagerPanel extends BaseHTMLElement {
 
         @media (max-width: 780px) {
           #woosh-plugin-manager-overlay {
-            padding: 0;
+            padding: 8px;
           }
           .wpm-modal {
             width: 100%;
-            height: 100dvh;
-            max-height: 100dvh;
-            border-radius: 0;
-            border: none;
+            height: min(82vh, 680px);
+            max-height: 82vh;
+            border-radius: 10px;
           }
           .wpm-workspace {
             grid-template-columns: 1fr;
@@ -825,10 +826,6 @@ export class PluginManagerPanel extends BaseHTMLElement {
       this._renderList();
     });
 
-    overlay?.addEventListener("click", (e) => {
-      if (e.target === overlay) this.close();
-    });
-
     if (typeof window !== "undefined") {
       window.addEventListener("storage", this._onStorage);
     }
@@ -870,17 +867,37 @@ export class PluginManagerPanel extends BaseHTMLElement {
     this._renderTierTabs();
     this._renderList();
     this._renderDetail();
+    requestTopPanelOpen({
+      id: "plugin-manager",
+      onClose: (opts) => this.close({ ...(opts || {}), _fromDock: true }),
+      onFinalizeHide: () => {
+        overlay.setAttribute("hidden", "");
+        overlay.classList.remove("visible");
+      },
+    });
     queueMicrotask(() => this._id("wpm-search-input")?.focus());
   }
 
-  close() {
+  close(opts = {}) {
     const overlay = this._id("woosh-plugin-manager-overlay");
     if (!overlay) return;
+    const { immediate = false, skipScrollRestore = false, _fromDock = false } = opts || {};
     this._isOpen = false;
-    overlay.setAttribute("hidden", "");
-    overlay.classList.remove("visible");
     if (typeof window !== "undefined") {
       window.removeEventListener("keydown", this._onKeyDown);
+    }
+    const finalizeHide = () => {
+      overlay.setAttribute("hidden", "");
+      overlay.classList.remove("visible");
+    };
+    if (!_fromDock) {
+      closeTopPanel("plugin-manager", {
+        immediate,
+        restoreScroll: !skipScrollRestore,
+        onFinalizeHide: finalizeHide,
+      });
+    } else {
+      finalizeHide();
     }
   }
 

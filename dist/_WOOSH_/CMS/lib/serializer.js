@@ -89,7 +89,7 @@ export function cleanCmsArtifacts(root) {
   // 1. Remove the WOOSH UI component, CMS plugin hosts, and all data-woosh-artifact elements
   root.removeAttribute("data-woosh-orig");
   findAll(
-    "woosh-ui, woosh-plugin-manager, woosh-sri-generator, woosh-meta-plugin, woosh-head-editor, woosh-source-studio, woosh-page-actions, woosh-cf-publisher, woosh-git-persister, woosh-asset-uploader, woosh-ai-panel, sitemap-editor, base-url-editor"
+    "woosh-top-dock, woosh-ui, woosh-plugin-manager, woosh-sri-generator, woosh-meta-plugin, woosh-head-editor, woosh-source-studio, woosh-page-actions, woosh-cf-publisher, woosh-git-persister, woosh-asset-uploader, woosh-ai-panel, sitemap-editor, base-url-editor"
   ).forEach((el) => el.remove());
   findAll("[data-woosh-artifact]").forEach((el) => el.remove());
   findAll("[data-woosh-theme]").forEach((el) => el.removeAttribute("data-woosh-theme"));

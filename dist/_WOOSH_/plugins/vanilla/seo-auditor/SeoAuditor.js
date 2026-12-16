@@ -880,7 +880,7 @@ export class SeoAuditor extends BaseHTMLElement {
           position: fixed;
           bottom: 20px;
           right: 20px;
-          z-index: 99990;
+          z-index: 9990;
         }
 
         .seo-trigger-btn {
@@ -925,7 +925,8 @@ export class SeoAuditor extends BaseHTMLElement {
           display: flex;
           align-items: center;
           justify-content: center;
-          z-index: 99999;
+          z-index: 10040;
+          overscroll-behavior: contain;
           padding: 16px;
         }
 
@@ -1021,6 +1022,7 @@ export class SeoAuditor extends BaseHTMLElement {
         .seo-body {
           padding: 16px 18px;
           overflow-y: auto;
+          overscroll-behavior: contain;
           display: flex;
           flex-direction: column;
           gap: 16px;

@@ -70,6 +70,7 @@ import {
 } from "../../../lib/utils.js";
 import { cmt, onCmsLocaleChange, applyCmsTranslationsToRoot } from "../../lib/cmsI18n.js";
 import { attachCmsThemeSync, syncCmsThemeNow } from "../../lib/cmsTheme.js";
+import { requestTopPanelOpen, closeTopPanel } from "../../lib/topPanelDock.js";
 
 /**
  * Decoupled Page Actions Web Component (Create, Import, Download, Delete, Snapshots).
@@ -206,6 +207,29 @@ export class PageActionsPlugin extends BaseHTMLElement {
           font-size: 0.85rem;
           line-height: 1.45;
         }
+        .woosh-pa-overlay {
+          position: relative;
+          z-index: auto;
+          width: 100%;
+          background: var(--surface-soft, #eaf3ed);
+          display: none;
+          align-items: flex-start;
+          justify-content: center;
+          padding: 14px 16px;
+        }
+        .woosh-pa-overlay.visible {
+          display: flex;
+        }
+        .woosh-pa-card {
+          background: var(--background-alt);
+          color: var(--text-main);
+          border: 1px solid var(--border);
+          border-radius: 12px;
+          padding: 16px 18px;
+          width: min(500px, 100%);
+          margin: 0 auto;
+          box-shadow: 0 8px 24px rgba(11, 20, 16, 0.12);
+        }
         [hidden] {
           display: none !important;
         }
@@ -244,8 +268,8 @@ export class PageActionsPlugin extends BaseHTMLElement {
       </div>
 
       <!-- SNAPSHOT LABEL MODAL -->
-      <div id="woosh-snap-overlay" class="woosh-modal-backdrop" hidden style="position:fixed;inset:0;background:rgba(11,20,16,0.72);display:none;align-items:center;justify-content:center;z-index:10050;padding:12px;">
-        <div id="woosh-snap-modal" style="background:var(--background-alt);color:var(--text-main);border:1px solid var(--border);border-radius:12px;padding:16px 18px;width:min(440px,94vw);box-shadow:var(--shadow);">
+      <div id="woosh-snap-overlay" class="woosh-pa-overlay" hidden>
+        <div id="woosh-snap-modal" class="woosh-pa-card">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
             <h2 style="margin:0;font-size:1.02rem;color:var(--text-h);"><svg-icon src="${SYS_ROOT}/ionicons/svg/camera.svg" class="icon"></svg-icon> <span data-cms-i18n="pageActions.snap.title">Save Version Snapshot</span></h2>
             <button type="button" class="woosh-btn" id="woosh-snap-close-btn" aria-label="Close" data-cms-i18n-aria-label="common.close" style="min-height:26px;min-width:26px;padding:2px 7px;font-size:12px;border-radius:6px;">✕</button>
@@ -262,8 +286,8 @@ export class PageActionsPlugin extends BaseHTMLElement {
       </div>
 
       <!-- DELETE PAGE CONFIRMATION MODAL -->
-      <div id="woosh-delete-overlay" hidden style="position:fixed;inset:0;background:rgba(11,20,16,0.72);display:none;align-items:center;justify-content:center;z-index:10050;padding:12px;">
-        <div id="woosh-delete-modal" style="background:var(--background-alt);color:var(--text-main);border:1px solid var(--border);border-radius:12px;padding:16px 18px;width:min(460px,94vw);box-shadow:var(--shadow);">
+      <div id="woosh-delete-overlay" class="woosh-pa-overlay" hidden>
+        <div id="woosh-delete-modal" class="woosh-pa-card">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
             <h2 style="margin:0;font-size:1.02rem;color:var(--danger);"><svg-icon src="${SYS_ROOT}/ionicons/svg/trash.svg" class="icon"></svg-icon> <span data-cms-i18n="pageActions.delete.title">Mark Page for Deletion</span></h2>
             <button type="button" class="woosh-btn" id="woosh-delete-close-btn" aria-label="Close" data-cms-i18n-aria-label="common.close" style="min-height:26px;min-width:26px;padding:2px 7px;font-size:12px;border-radius:6px;">✕</button>
@@ -277,8 +301,8 @@ export class PageActionsPlugin extends BaseHTMLElement {
       </div>
 
       <!-- SOCIAL IMPORT WARNING CONFIRMATION MODAL -->
-      <div id="woosh-social-import-overlay" hidden style="position:fixed;inset:0;background:rgba(11,20,16,0.72);display:none;align-items:center;justify-content:center;z-index:10050;padding:12px;">
-        <div id="woosh-social-import-modal" role="dialog" aria-modal="true" aria-labelledby="woosh-social-import-title" style="background:var(--background-alt);color:var(--text-main);border:1px solid var(--border);border-radius:12px;padding:16px 18px;width:min(480px,94vw);box-shadow:var(--shadow);">
+      <div id="woosh-social-import-overlay" class="woosh-pa-overlay" hidden>
+        <div id="woosh-social-import-modal" class="woosh-pa-card" role="dialog" aria-labelledby="woosh-social-import-title">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
             <h2 id="woosh-social-import-title" style="margin:0;font-size:1.02rem;color:var(--warning);display:flex;align-items:center;gap:7px;"><svg-icon src="${SYS_ROOT}/ionicons/svg/warning.svg" class="icon"></svg-icon> <span data-cms-i18n="pageActions.socialImport.title">Replace Content with Import</span></h2>
             <button type="button" class="woosh-btn" id="woosh-social-import-close-btn" aria-label="Close" data-cms-i18n-aria-label="common.close" style="min-height:26px;min-width:26px;padding:2px 7px;font-size:12px;border-radius:6px;">✕</button>
@@ -416,6 +440,7 @@ export class PageActionsPlugin extends BaseHTMLElement {
     cloneRelUp?.addEventListener("keydown", submitOnEnter);
 
     this._cloneManager = new OverlayManager(cloneOverlay, {
+      dockId: "page-creator",
       closeOnBackdrop: false,
       onOpen: () => {
         if (cloneFilename) {
@@ -455,12 +480,24 @@ export class PageActionsPlugin extends BaseHTMLElement {
     // ── Snapshot Modal ──
     const snapOverlay = id("woosh-snap-overlay");
     const snapInput = id("woosh-snap-label");
-    const closeSnap = () => {
+    const finalizeHideSnap = () => {
       if (snapOverlay) {
-        snapOverlay.style.display = "none";
+        snapOverlay.classList.remove("visible");
         snapOverlay.setAttribute("hidden", "");
       }
       this._pendingSnapTarget = null;
+    };
+    const closeSnap = (opts = {}) => {
+      const { immediate = false, skipScrollRestore = false, _fromDock = false } = opts || {};
+      if (!_fromDock) {
+        closeTopPanel("snap-modal", {
+          immediate,
+          restoreScroll: skipScrollRestore ? false : true,
+          onFinalizeHide: finalizeHideSnap,
+        });
+      } else {
+        finalizeHideSnap();
+      }
     };
     const openSnap = (target) => {
       this._pendingSnapTarget = target || this._getEditableContent();
@@ -474,15 +511,17 @@ export class PageActionsPlugin extends BaseHTMLElement {
       if (snapInput) snapInput.value = `${cmt("pageActions.snap.defaultPrefix")} ${new Date().toLocaleString()}`;
       if (snapOverlay) {
         snapOverlay.removeAttribute("hidden");
-        snapOverlay.style.display = "flex";
+        snapOverlay.classList.add("visible");
+        requestTopPanelOpen({
+          id: "snap-modal",
+          onClose: (opts) => closeSnap({ ...(opts || {}), _fromDock: true }),
+          onFinalizeHide: finalizeHideSnap,
+        });
         requestAnimationFrame(() => snapInput?.select());
       }
     };
-    id("woosh-snap-close-btn")?.addEventListener("click", closeSnap);
-    id("woosh-snap-cancel")?.addEventListener("click", closeSnap);
-    snapOverlay?.addEventListener("click", (e) => {
-      if (e.target === snapOverlay) closeSnap();
-    });
+    id("woosh-snap-close-btn")?.addEventListener("click", () => closeSnap());
+    id("woosh-snap-cancel")?.addEventListener("click", () => closeSnap());
     id("woosh-snap-confirm")?.addEventListener("click", () => {
       const label =
         snapInput?.value?.trim() || `${cmt("pageActions.snap.defaultPrefix")} ${new Date().toLocaleString()}`;
@@ -496,12 +535,24 @@ export class PageActionsPlugin extends BaseHTMLElement {
     // ── Delete Confirmation Modal ──
     const deleteOverlay = id("woosh-delete-overlay");
     const deletePrompt = id("woosh-delete-prompt");
-    const closeDelete = () => {
+    const finalizeHideDelete = () => {
       if (deleteOverlay) {
-        deleteOverlay.style.display = "none";
+        deleteOverlay.classList.remove("visible");
         deleteOverlay.setAttribute("hidden", "");
       }
       this._pendingDeleteDetail = null;
+    };
+    const closeDelete = (opts = {}) => {
+      const { immediate = false, skipScrollRestore = false, _fromDock = false } = opts || {};
+      if (!_fromDock) {
+        closeTopPanel("delete-confirm", {
+          immediate,
+          restoreScroll: skipScrollRestore ? false : true,
+          onFinalizeHide: finalizeHideDelete,
+        });
+      } else {
+        finalizeHideDelete();
+      }
     };
     const openDeleteConfirm = (detail) => {
       const currentName = detail?.suggestedFilename || this._getSuggestedFilename();
@@ -511,14 +562,16 @@ export class PageActionsPlugin extends BaseHTMLElement {
       }
       if (deleteOverlay) {
         deleteOverlay.removeAttribute("hidden");
-        deleteOverlay.style.display = "flex";
+        deleteOverlay.classList.add("visible");
+        requestTopPanelOpen({
+          id: "delete-confirm",
+          onClose: (opts) => closeDelete({ ...(opts || {}), _fromDock: true }),
+          onFinalizeHide: finalizeHideDelete,
+        });
       }
     };
-    id("woosh-delete-close-btn")?.addEventListener("click", closeDelete);
-    id("woosh-delete-cancel")?.addEventListener("click", closeDelete);
-    deleteOverlay?.addEventListener("click", (e) => {
-      if (e.target === deleteOverlay) closeDelete();
-    });
+    id("woosh-delete-close-btn")?.addEventListener("click", () => closeDelete());
+    id("woosh-delete-cancel")?.addEventListener("click", () => closeDelete());
     id("woosh-delete-confirm")?.addEventListener("click", async () => {
       const ctx = this._pendingDeleteDetail;
       closeDelete();
@@ -527,26 +580,40 @@ export class PageActionsPlugin extends BaseHTMLElement {
 
     // ── Social Import Warning Modal ──
     const socialImportOverlay = id("woosh-social-import-overlay");
-    const closeSocialImport = () => {
+    const finalizeHideSocialImport = () => {
       if (socialImportOverlay) {
-        socialImportOverlay.style.display = "none";
+        socialImportOverlay.classList.remove("visible");
         socialImportOverlay.setAttribute("hidden", "");
+      }
+    };
+    const closeSocialImport = (opts = {}) => {
+      const { immediate = false, skipScrollRestore = false, _fromDock = false } = opts || {};
+      if (!_fromDock) {
+        closeTopPanel("social-import-confirm", {
+          immediate,
+          restoreScroll: skipScrollRestore ? false : true,
+          onFinalizeHide: finalizeHideSocialImport,
+        });
+      } else {
+        finalizeHideSocialImport();
       }
     };
     const openSocialImportConfirm = () => {
       if (socialImportOverlay) {
         socialImportOverlay.removeAttribute("hidden");
-        socialImportOverlay.style.display = "flex";
+        socialImportOverlay.classList.add("visible");
+        requestTopPanelOpen({
+          id: "social-import-confirm",
+          onClose: (opts) => closeSocialImport({ ...(opts || {}), _fromDock: true }),
+          onFinalizeHide: finalizeHideSocialImport,
+        });
         requestAnimationFrame(() => id("woosh-social-import-cancel")?.focus());
       }
     };
-    id("woosh-social-import-close-btn")?.addEventListener("click", closeSocialImport);
-    id("woosh-social-import-cancel")?.addEventListener("click", closeSocialImport);
-    socialImportOverlay?.addEventListener("click", (e) => {
-      if (e.target === socialImportOverlay) closeSocialImport();
-    });
+    id("woosh-social-import-close-btn")?.addEventListener("click", () => closeSocialImport());
+    id("woosh-social-import-cancel")?.addEventListener("click", () => closeSocialImport());
     id("woosh-social-import-confirm")?.addEventListener("click", () => {
-      closeSocialImport();
+      closeSocialImport({ immediate: true });
       importInput?.click();
     });
 

@@ -525,6 +525,7 @@ export class HeadEditor extends BaseHTMLElement {
         .he-outline-list {
           flex: 1;
           overflow-y: auto;
+          overscroll-behavior: contain;
           padding: 5px;
           display: flex;
           flex-direction: column;
@@ -612,6 +613,7 @@ export class HeadEditor extends BaseHTMLElement {
           border-radius: 8px;
           padding: 10px;
           overflow-y: auto;
+          overscroll-behavior: contain;
           gap: 8px;
           min-height: 0;
         }
@@ -845,56 +847,49 @@ export class HeadEditor extends BaseHTMLElement {
           font-weight: 600;
         }
 
-        /* Autofill Candidate Drawer / Modal Overlay */
+        /* Inline Autofill Candidate Drawer */
         .he-autofill-backdrop {
-          position: fixed;
-          inset: 0;
-          background: rgba(11, 20, 16, 0.72);
-          backdrop-filter: blur(4px);
-          z-index: 10050;
           display: none;
-          align-items: center;
-          justify-content: center;
-          padding: 20px;
+          margin-top: 2px;
         }
 
         .he-autofill-backdrop.open {
-          display: flex;
+          display: block;
         }
 
         .he-autofill-dialog {
           background: var(--background-alt, #ffffff);
           color: var(--text-main, #23382b);
-          border: 1px solid var(--border, #cde2d3);
-          border-radius: 14px;
-          box-shadow: 0 24px 48px rgba(0, 0, 0, 0.35);
+          border: 1px solid var(--accent, #1b7a43);
+          border-radius: 10px;
+          box-shadow: 0 6px 18px rgba(11, 20, 16, 0.12);
           width: 100%;
-          max-width: 680px;
-          max-height: 80vh;
+          max-height: 290px;
           display: flex;
           flex-direction: column;
           overflow: hidden;
         }
 
         .he-autofill-header {
-          padding: 14px 16px;
+          padding: 8px 12px;
           border-bottom: 1px solid var(--border, #cde2d3);
           display: flex;
           align-items: center;
           justify-content: space-between;
           gap: 10px;
+          background: var(--background-main, #f4f8f5);
         }
 
         .he-autofill-header h3 {
           margin: 0;
-          font-size: 15px;
+          font-size: 13px;
           display: flex;
           align-items: center;
           gap: 8px;
         }
 
         .he-autofill-meta {
-          padding: 10px 16px;
+          padding: 7px 12px;
           background: var(--background-main, #f4f8f5);
           border-bottom: 1px solid var(--border, #cde2d3);
           display: flex;
@@ -902,11 +897,11 @@ export class HeadEditor extends BaseHTMLElement {
           align-items: center;
           justify-content: space-between;
           gap: 8px;
-          font-size: 12px;
+          font-size: 11.5px;
         }
 
         .he-autofill-search-row {
-          padding: 10px 16px;
+          padding: 7px 12px;
           border-bottom: 1px solid var(--border, #cde2d3);
           display: flex;
           gap: 8px;
@@ -916,11 +911,12 @@ export class HeadEditor extends BaseHTMLElement {
         .he-autofill-list {
           flex: 1;
           overflow-y: auto;
-          padding: 12px 16px;
+          overscroll-behavior: contain;
+          padding: 10px 12px;
           display: flex;
           flex-direction: column;
-          gap: 10px;
-          min-height: 180px;
+          gap: 8px;
+          min-height: 120px;
         }
 
         .he-candidate-card {
@@ -1044,6 +1040,29 @@ export class HeadEditor extends BaseHTMLElement {
           </div>
         </div>
 
+        <!-- INLINE AUTOFILL CANDIDATE DRAWER -->
+        <div class="he-autofill-backdrop" id="he-autofill-panel" hidden>
+          <div class="he-autofill-dialog" role="region" aria-labelledby="he-autofill-heading">
+            <div class="he-autofill-header">
+              <h3 id="he-autofill-heading">
+                <svg-icon src="${SYS_ROOT}/ionicons/svg/sparkles.svg" class="icon"></svg-icon>
+                Autofill Similar Metadata Values
+              </h3>
+              <button type="button" class="woosh-btn he-btn-xs" id="he-autofill-close-btn" aria-label="Close autofill picker">✕</button>
+            </div>
+            <div class="he-autofill-meta">
+              <span>Target: <strong id="he-autofill-target-desc">—</strong></span>
+              <button type="button" class="woosh-btn he-btn-xs" id="he-autofill-rescan-btn">
+                <svg-icon src="${SYS_ROOT}/ionicons/svg/refresh.svg" class="icon"></svg-icon> Rescan Site Pages
+              </button>
+            </div>
+            <div class="he-autofill-search-row">
+              <input type="text" id="he-autofill-filter-input" placeholder="Filter scanned suggestions..." aria-label="Filter autofill suggestions">
+            </div>
+            <div class="he-autofill-list" id="he-autofill-list"></div>
+          </div>
+        </div>
+
         <!-- WORKSPACE SPLIT -->
         <div class="he-workspace">
           <!-- LEFT: HEAD OUTLINE -->
@@ -1162,29 +1181,6 @@ export class HeadEditor extends BaseHTMLElement {
         </div>
 
         <div class="he-status-line" id="he-status-line" aria-live="polite"></div>
-
-        <!-- AUTOFILL CANDIDATE PICKER MODAL -->
-        <div class="he-autofill-backdrop" id="he-autofill-panel" hidden>
-          <div class="he-autofill-dialog" role="dialog" aria-modal="true" aria-labelledby="he-autofill-heading">
-            <div class="he-autofill-header">
-              <h3 id="he-autofill-heading">
-                <svg-icon src="${SYS_ROOT}/ionicons/svg/sparkles.svg" class="icon"></svg-icon>
-                Autofill Similar Metadata Values
-              </h3>
-              <button type="button" class="woosh-btn he-btn-xs" id="he-autofill-close-btn" aria-label="Close autofill picker">✕</button>
-            </div>
-            <div class="he-autofill-meta">
-              <span>Target: <strong id="he-autofill-target-desc">—</strong></span>
-              <button type="button" class="woosh-btn he-btn-xs" id="he-autofill-rescan-btn">
-                <svg-icon src="${SYS_ROOT}/ionicons/svg/refresh.svg" class="icon"></svg-icon> Rescan Site Pages
-              </button>
-            </div>
-            <div class="he-autofill-search-row">
-              <input type="text" id="he-autofill-filter-input" placeholder="Filter scanned suggestions..." aria-label="Filter autofill suggestions">
-            </div>
-            <div class="he-autofill-list" id="he-autofill-list"></div>
-          </div>
-        </div>
       </div>
     `;
     syncCmsThemeNow(this);
@@ -1398,9 +1394,6 @@ export class HeadEditor extends BaseHTMLElement {
     // Autofill panel controls
     const afPanel = id("he-autofill-panel");
     id("he-autofill-close-btn")?.addEventListener("click", () => this.closeAutofillPanel());
-    afPanel?.addEventListener("click", (e) => {
-      if (e.target === afPanel) this.closeAutofillPanel();
-    });
     id("he-autofill-filter-input")?.addEventListener("input", (e) => {
       this._autofillSearch = e.target.value || "";
       this._renderAutofillCandidates();

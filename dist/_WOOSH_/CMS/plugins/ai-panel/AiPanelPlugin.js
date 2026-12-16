@@ -31,6 +31,7 @@ import {
   getEditRole,
 } from "../../../engine/WooshBaseEngine.js";
 import { attachCmsThemeSync, syncCmsThemeNow } from "../../lib/cmsTheme.js";
+import { requestTopPanelOpen, closeTopPanel } from "../../lib/topPanelDock.js";
 import {
   AI_CONFIG_CHANGED_EVENT,
   GEMINI_MODEL_PRESETS,
@@ -110,6 +111,10 @@ export class AiPanelPlugin extends BaseHTMLElement {
   }
 
   disconnectedCallback() {
+    if (this._isOpen) {
+      this._isOpen = false;
+      closeTopPanel("ai-panel", { immediate: true, restoreScroll: false });
+    }
     this._abortController?.abort();
     this._abortController = null;
     this._unsubs.forEach((fn) => fn());
@@ -140,6 +145,21 @@ export class AiPanelPlugin extends BaseHTMLElement {
       <style>
         @import '${cssUrl}';
 
+        .wai-dock-wrap {
+          position: relative;
+          z-index: auto;
+          width: 100%;
+          background: var(--surface-soft);
+          padding: 14px 16px;
+          box-sizing: border-box;
+          display: flex;
+          justify-content: center;
+        }
+
+        .wai-dock-wrap[hidden] {
+          display: none !important;
+        }
+
         #woosh-ai-drawer {
           all: initial;
           box-sizing: border-box;
@@ -147,18 +167,17 @@ export class AiPanelPlugin extends BaseHTMLElement {
           font-size: 13px;
           line-height: 1.42;
           color: var(--text-main);
-          position: fixed;
-          top: 12px;
-          right: 12px;
-          bottom: 62px;
-          width: min(440px, calc(100vw - 24px));
-          z-index: 10025;
+          position: relative;
+          z-index: auto;
+          width: min(860px, 100%);
+          max-height: 76vh;
+          margin: 0 auto;
           display: flex;
           flex-direction: column;
           background: var(--background-alt);
           border: 1px solid var(--border);
           border-radius: 12px;
-          box-shadow: var(--shadow);
+          box-shadow: 0 8px 24px rgba(11, 20, 16, 0.12);
           overflow: hidden;
           -webkit-font-smoothing: antialiased;
         }
@@ -168,12 +187,11 @@ export class AiPanelPlugin extends BaseHTMLElement {
         }
 
         @media (max-width: 600px) {
+          .wai-dock-wrap {
+            padding: 8px;
+          }
           #woosh-ai-drawer {
-            top: 8px;
-            right: 8px;
-            left: 8px;
-            bottom: 88px;
-            width: auto;
+            max-height: 80vh;
           }
         }
 
@@ -452,6 +470,7 @@ export class AiPanelPlugin extends BaseHTMLElement {
           flex: 1 1 auto;
           min-height: 140px;
           overflow-y: auto;
+          overscroll-behavior: contain;
           padding: 12px;
           display: flex;
           flex-direction: column;
@@ -629,6 +648,7 @@ export class AiPanelPlugin extends BaseHTMLElement {
         }
       </style>
 
+      <div id="woosh-ai-overlay" class="wai-dock-wrap" hidden>
       <aside id="woosh-ai-drawer" role="dialog" aria-label="AI Page Assistant" hidden>
         <div class="wai-header">
           <div class="wai-title-wrap">
@@ -736,6 +756,7 @@ export class AiPanelPlugin extends BaseHTMLElement {
           </div>
         </form>
       </aside>
+      </div>
     `;
 
     syncCmsThemeNow(this);
@@ -860,24 +881,50 @@ export class AiPanelPlugin extends BaseHTMLElement {
     );
   }
 
+  _finalizeHide() {
+    const overlay = this._id("woosh-ai-overlay");
+    const drawer = this._id("woosh-ai-drawer");
+    overlay?.setAttribute("hidden", "");
+    drawer?.setAttribute("hidden", "");
+  }
+
   open() {
+    const overlay = this._id("woosh-ai-overlay");
     const drawer = this._id("woosh-ai-drawer");
     if (!drawer) return;
     this._config = loadAiConfig();
     this._skills = loadAiSkills();
     this._isOpen = true;
+    overlay?.removeAttribute("hidden");
     drawer.removeAttribute("hidden");
+    requestTopPanelOpen({
+      id: "ai-panel",
+      onClose: (opts) => this.close({ ...(opts || {}), _fromDock: true }),
+      onFinalizeHide: () => this._finalizeHide(),
+    });
     this._refreshState();
     emitWooshEvent("woosh:ai-panel-open", { aiPanel: this });
     queueMicrotask(() => this._id("wai-prompt-input")?.focus());
   }
 
-  close() {
+  close(opts = {}) {
+    const { immediate = false, skipScrollRestore = false, _fromDock = false } = opts || {};
     const drawer = this._id("woosh-ai-drawer");
     if (!drawer) return;
+    const wasOpen = this._isOpen;
     this._isOpen = false;
-    drawer.setAttribute("hidden", "");
-    emitWooshEvent("woosh:ai-panel-close", { aiPanel: this });
+    if (!_fromDock) {
+      closeTopPanel("ai-panel", {
+        immediate,
+        restoreScroll: skipScrollRestore ? false : true,
+        onFinalizeHide: () => this._finalizeHide(),
+      });
+    } else {
+      this._finalizeHide();
+    }
+    if (wasOpen) {
+      emitWooshEvent("woosh:ai-panel-close", { aiPanel: this });
+    }
   }
 
   toggle() {

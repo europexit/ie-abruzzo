@@ -1210,10 +1210,11 @@ export class BlockEditor extends BaseHTMLElement {
                 display: none;
                 align-items: center;
                 justify-content: center;
-                z-index: 4000;
+                z-index: 10050;
                 isolation: isolate;
                 visibility: hidden;
                 opacity: 0;
+                overscroll-behavior: contain;
                 transition: opacity 0.18s ease;
                 --glow: none;
                 text-shadow: none;
@@ -1239,6 +1240,9 @@ export class BlockEditor extends BaseHTMLElement {
                 border-radius: 1rem;
                 width: 90%;
                 max-width: 480px;
+                max-height: 88vh;
+                overflow-y: auto;
+                overscroll-behavior: contain;
                 box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35);
                 transform: scale(0.95) translateY(14px);
                 transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);

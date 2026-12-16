@@ -33,6 +33,7 @@ import { fetchWithTimeout, fetchWithRetry } from "../../../lib/net.js";
 import { emitWooshEvent, onWooshEvent, registerWooshPlugin, WOOSH_EVENTS } from "../../../engine/WooshBaseEngine.js";
 import { cmt, onCmsLocaleChange, applyCmsTranslationsToRoot } from "../../lib/cmsI18n.js";
 import { attachCmsThemeSync, syncCmsThemeNow } from "../../lib/cmsTheme.js";
+import { mountInTopDock, requestTopPanelOpen, closeTopPanel } from "../../lib/topPanelDock.js";
 
 const BaseHTMLElement = typeof HTMLElement !== "undefined" ? HTMLElement : class {};
 
@@ -86,6 +87,10 @@ export class SitemapEditor extends BaseHTMLElement {
 
   disconnectedCallback() {
     this._unlockPageScroll();
+    if (this._isOpen && this.mode === "modal") {
+      this._isOpen = false;
+      closeTopPanel("sitemap-editor", { immediate: true, restoreScroll: false });
+    }
     this._themeUnsub?.();
     this._themeUnsub = null;
     this._unsubClose?.();
@@ -99,10 +104,8 @@ export class SitemapEditor extends BaseHTMLElement {
 
   attributeChangedCallback(name, oldVal, newVal) {
     if (name === "mode" && oldVal !== newVal) {
-      if (newVal !== "modal") {
-        this._unlockPageScroll();
-      } else if (this._isOpen) {
-        this._lockPageScroll();
+      if (newVal !== "modal" && this._isOpen) {
+        closeTopPanel("sitemap-editor", { immediate: true, restoreScroll: false });
       }
       this.render();
     }
@@ -113,25 +116,19 @@ export class SitemapEditor extends BaseHTMLElement {
   }
 
   _lockPageScroll() {
-    if (this.mode !== "modal" || this._scrollLocked || typeof document === "undefined") return;
-    this._scrollLocked = true;
-    const docEl = document.documentElement;
-    const body = document.body;
-    this._prevHtmlOverflow = docEl ? docEl.style.overflow : "";
-    this._prevBodyOverflow = body ? body.style.overflow : "";
-    if (docEl) docEl.style.overflow = "hidden";
-    if (body) body.style.overflow = "hidden";
+    this._scrollLocked = false;
   }
 
   _unlockPageScroll() {
-    if (!this._scrollLocked || typeof document === "undefined") return;
     this._scrollLocked = false;
-    const docEl = document.documentElement;
-    const body = document.body;
-    if (docEl) docEl.style.overflow = this._prevHtmlOverflow || "";
-    if (body) body.style.overflow = this._prevBodyOverflow || "";
-    this._prevHtmlOverflow = "";
-    this._prevBodyOverflow = "";
+  }
+
+  _finalizeHideModal() {
+    const modal = this.shadowRoot?.querySelector(".sitemap-modal-backdrop");
+    if (modal) {
+      modal.classList.remove("visible");
+      modal.setAttribute("hidden", "");
+    }
   }
 
   open() {
@@ -142,28 +139,38 @@ export class SitemapEditor extends BaseHTMLElement {
     this._renderPendingRemoveConfirm();
     const modal = this.shadowRoot.querySelector(".sitemap-modal-backdrop");
     if (modal) {
-      modal.classList.add("visible");
       modal.removeAttribute("hidden");
+      modal.classList.add("visible");
     }
-    this._lockPageScroll();
+    if (this.mode === "modal") {
+      requestTopPanelOpen({
+        id: "sitemap-editor",
+        onClose: (opts) => this.close({ ...(opts || {}), _fromDock: true }),
+        onFinalizeHide: () => this._finalizeHideModal(),
+      });
+    }
     if (typeof window !== "undefined") {
       window.addEventListener("keydown", this._onKeyDown);
     }
     this.loadData();
   }
 
-  close() {
+  close(opts = {}) {
+    const { immediate = false, skipScrollRestore = false, _fromDock = false } = opts || {};
     this._isOpen = false;
     this._pendingRemoveIndex = null;
     this._renderPendingRemoveConfirm();
-    const modal = this.shadowRoot.querySelector(".sitemap-modal-backdrop");
-    if (modal) {
-      modal.classList.remove("visible");
-      modal.setAttribute("hidden", "");
-    }
-    this._unlockPageScroll();
     if (typeof window !== "undefined") {
       window.removeEventListener("keydown", this._onKeyDown);
+    }
+    if (this.mode === "modal" && !_fromDock) {
+      closeTopPanel("sitemap-editor", {
+        immediate,
+        restoreScroll: skipScrollRestore ? false : true,
+        onFinalizeHide: () => this._finalizeHideModal(),
+      });
+    } else {
+      this._finalizeHideModal();
     }
   }
 
@@ -894,30 +901,23 @@ export class SitemapEditor extends BaseHTMLElement {
           outline-offset: 2px;
         }
 
-        /* Modal Overlay Wrapper */
+        /* Top-Docked Flow Panel Wrapper */
         .sitemap-modal-backdrop {
-          position: fixed;
-          top: 0;
-          left: 0;
-          right: 0;
-          bottom: 0;
-          background: var(--se-backdrop);
-          backdrop-filter: blur(4px);
-          z-index: 10010;
-          display: flex;
-          align-items: center;
+          position: relative;
+          z-index: auto;
+          width: 100%;
+          background: var(--se-surface-alt);
+          display: none;
+          align-items: flex-start;
           justify-content: center;
-          padding: 14px;
-          opacity: 0;
-          visibility: hidden;
-          pointer-events: none;
+          padding: 14px 16px;
           overscroll-behavior: contain;
-          transition: opacity 0.18s ease-in-out, visibility 0.18s ease-in-out;
         }
         .sitemap-modal-backdrop.visible {
-          opacity: 1;
-          visibility: visible;
-          pointer-events: auto;
+          display: flex;
+        }
+        .sitemap-modal-backdrop[hidden] {
+          display: none !important;
         }
 
         /* Container Card */
@@ -925,10 +925,10 @@ export class SitemapEditor extends BaseHTMLElement {
           background: var(--se-surface);
           border: 1px solid var(--se-border);
           border-radius: 10px;
-          box-shadow: 0 20px 30px -8px rgba(0, 0, 0, 0.22);
+          box-shadow: 0 8px 24px rgba(11, 20, 16, 0.12);
           width: 100%;
-          max-width: 880px;
-          max-height: 86vh;
+          max-width: 900px;
+          max-height: 76vh;
           display: flex;
           flex-direction: column;
           overflow: hidden;
@@ -1434,16 +1434,14 @@ export class SitemapEditor extends BaseHTMLElement {
             display: inline;
           }
           .sitemap-modal-backdrop {
-            padding: 0;
+            padding: 8px;
           }
           .editor-container {
             max-width: 100%;
-            height: 100vh;
-            height: 100dvh;
-            max-height: 100vh;
-            max-height: 100dvh;
-            border-radius: 0;
-            border: none;
+            max-height: 80vh;
+          }
+          :host([mode="inline"]) .editor-container {
+            max-height: none;
           }
           .header {
             padding: 6px 10px;
@@ -2019,7 +2017,7 @@ if (typeof document !== "undefined") {
       editor = document.createElement("sitemap-editor");
       editor.setAttribute("mode", "modal");
       editor.setAttribute("data-woosh-artifact", "true");
-      document.body.appendChild(editor);
+      mountInTopDock(editor);
     }
     if (typeof editor.open === "function") editor.open();
     else if (typeof editor.show === "function") editor.show();
