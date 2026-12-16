@@ -1,0 +1,13 @@
+{
+  "id": "vanilla-social-share-buttons",
+  "name": "Social Share Buttons",
+  "tier": "vanilla",
+  "tagName": "social-share-buttons",
+  "entry": "plugins/vanilla/social-share-buttons/SocialShareButtons.js",
+  "readme": "plugins/vanilla/social-share-buttons/README.md",
+  "test": "plugins/vanilla/social-share-buttons/SocialShareButtons.test.js",
+  "description": "Native Web Share API and social platform sharing bar for built pages.",
+  "dependencies": [],
+  "events": [],
+  "toggleable": true
+}

@@ -1,0 +1,17 @@
+{
+  "id": "vanilla-fb-autopost",
+  "name": "Facebook Auto-Post",
+  "tier": "vanilla",
+  "tagName": "fb-autopost",
+  "entry": "plugins/vanilla/fb-autopost/FbAutoPost.js",
+  "readme": "plugins/vanilla/fb-autopost/README.md",
+  "test": "plugins/vanilla/fb-autopost/FbAutoPost.test.js",
+  "description": "Manages user-imported Facebook Page Access Tokens in sessionStorage or localStorage and publishes comments via Graph API v25.0.",
+  "dependencies": [],
+  "events": [
+    "fb-token-change",
+    "fb-post-success",
+    "fb-post-error"
+  ],
+  "toggleable": true
+}

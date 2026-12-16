@@ -1,0 +1,13 @@
+{
+  "id": "woosh-peer-page-indexer",
+  "name": "Peer Page Indexer",
+  "tier": "woosh",
+  "tagName": "peer-page-indexer",
+  "entry": "plugins/woosh/peer-page-indexer/PeerPageIndexer.js",
+  "readme": "plugins/woosh/peer-page-indexer/README.md",
+  "test": "plugins/woosh/peer-page-indexer/PeerPageIndexer.test.js",
+  "description": "Lists sibling peer pages in the current section directory from sitemap metadata.",
+  "dependencies": [],
+  "events": ["woosh:sitemap-generated", "woosh:orig-change", "woosh:before-save"],
+  "toggleable": true
+}

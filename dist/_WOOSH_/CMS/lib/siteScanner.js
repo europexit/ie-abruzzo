@@ -13,7 +13,6 @@ import { isRuntimeHeadArtifact } from "./syncMetadata.js";
 import {
   getSitemapSequence,
   parseSitemapEntries,
-  resolveSitemapXmlFilePath,
 } from "../../lib/sitemap-generator.js";
 import {
   loadSiteConfig,
@@ -31,7 +30,7 @@ import {
   getSitemapPathCandidates,
 } from "./sourceStudioCore.js";
 
-const siteCacheStore = createNSStore({ storage: localStorage, namespace: "woosh-site-cache" });
+const siteCacheStore = createNSStore({ storage: typeof localStorage !== "undefined" ? localStorage : null, namespace: "woosh-site-cache" });
 const _headSnapshotSessionCache = new Map();
 
 const SNAPSHOT_HEAD_TAGS = new Set(["title", "meta", "link", "base"]);
@@ -428,7 +427,7 @@ export async function gatherSiteHeadSnapshots({ forceRescan = false, maxFetch = 
 
   if (typeof document !== "undefined") {
     const linkEls = document.querySelectorAll(
-      'nav a, header a, footer a, .woosh-dynamic-indexer-list a, jsonld-breadcrumblist a, auto-breadcrumbs a, block-editor a[href$=".html"], link[rel="up"], link[rel="prev"], link[rel="next"], link[rel="alternate"]'
+      'nav a, header a, footer a, .woosh-dynamic-indexer-list a, jsonld-breadcrumblist a, block-editor a[href$=".html"], link[rel="up"], link[rel="prev"], link[rel="next"], link[rel="alternate"]'
     );
     linkEls.forEach((el) => {
       const norm = normalizeInternalPagePath(el.getAttribute("href"), pathOpts);
@@ -563,9 +562,8 @@ export async function listEditableSiteFiles({
   const siteConfig = await loadSiteConfig().catch(() => null);
   const sysFolder = resolveConfiguredSystemFolder(siteConfig);
   const sitemapUrl = resolveConfiguredSitemapUrlPath(siteConfig);
-  const sitemapXmlUrl = "/" + resolveSitemapXmlFilePath(siteConfig);
-  const atomRaw = String(siteConfig?.atom?.path || "feed.xml").trim().replace(/^\/+/, "");
-  const atomUrl = "/" + (atomRaw || "feed.xml");
+  const sitemapXmlUrl = "/sitemap.xml";
+  const atomUrl = "/feed.xml";
 
   const baselinePaths = [
     "/index.html",

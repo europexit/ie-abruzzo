@@ -9,14 +9,14 @@ Separate stateless Git publisher supporting **GitHub**, **GitLab**, **Codeberg /
 
 ## Deploy on Cloudflare Workers
 
-```bash
-cd _WOOSH_/CMS/git-worker
-npx wrangler secret put AUTHORIZED_KEYS
-npx wrangler secret put GIT_TOKEN
-npx wrangler deploy
-```
+Copy `_WOOSH_/CMS/git-worker/` into an external deploy directory, rename `wrangler.toml.txt` to `wrangler.toml`, set `ALLOWED_ORIGINS` to your WOOSH origin(s) (e.g. `https://example.com`), then migrate and deploy with `cf`:
 
-Set `ALLOWED_ORIGINS` in `wrangler.toml` to your WOOSH origin(s), e.g. `https://example.com`.
+```bash
+npx cf migrate
+npx cf workers secrets update AUTHORIZED_KEYS --worker woosh-git-worker
+npx cf workers secrets update GIT_TOKEN --worker woosh-git-worker
+npx cf deploy
+```
 
 ## Run as Portable Self-Hosted Node.js VPS Backup
 

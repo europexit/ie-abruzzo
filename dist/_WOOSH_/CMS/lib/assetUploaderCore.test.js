@@ -129,8 +129,8 @@ test("evaluateAssetWarnings warns on non-standard extensions, >5 MiB images, and
   );
 });
 
-test("computeAssetPersistenceState enables only FS API (with dir handle), Git, and CF API while keeping OPFS disabled", () => {
-  // Default unconfigured state (useFsApi defaults true, but no dirHandle)
+test("computeAssetPersistenceState enables OPFS staging by default alongside optional FS API, Git, and CF API", () => {
+  // Explicitly disabled OPFS + no dirHandle/remotes -> zero active targets
   const emptyState = computeAssetPersistenceState({
     persistPrefs: { useFsApi: true, useOpfs: false, useSwCache: false, useDownload: false },
     dirHandle: null,
@@ -140,50 +140,70 @@ test("computeAssetPersistenceState enables only FS API (with dir handle), Git, a
   });
   assert.equal(emptyState.hasAnyActive, false);
   assert.deepEqual(emptyState.activeIds, []);
+  assert.equal(emptyState.targets.opfs.enabled, false);
   assert.equal(emptyState.targets.opfs.available, false);
-  assert.equal(emptyState.targets.opfs.disabled, true);
 
-  // OPFS, SW Cache, and Download enabled alone MUST NOT activate uploads
-  const opfsOnlyState = computeAssetPersistenceState({
-    persistPrefs: { useFsApi: false, useOpfs: true, useSwCache: true, useDownload: true },
+  // Omitted persistence & worker prefs -> OPFS staging only, zero publishing targets enabled
+  const omittedDefaults = computeAssetPersistenceState({
+    dirHandle: { name: "ignored-until-fs-enabled" },
+    opfsSupported: true,
+  });
+  assert.equal(omittedDefaults.hasAnyActive, true);
+  assert.deepEqual(omittedDefaults.activeIds, ["opfs"]);
+  assert.equal(omittedDefaults.targets.fsapi.enabled, false);
+  assert.equal(omittedDefaults.targets.git.enabled, false);
+  assert.equal(omittedDefaults.targets.cf.enabled, false);
+
+  // Default OPFS staging enabled -> activates opfs for instant preview
+  const opfsDefaultState = computeAssetPersistenceState({
+    persistPrefs: { useFsApi: false, useOpfs: true },
     dirHandle: null,
     gitPrefs: { enabled: false, endpoint: "https://git.example.com" },
     cfPrefs: { endpoint: "https://cf.example.com" },
     cfKeypairInfo: null,
+    opfsSupported: true,
   });
-  assert.equal(opfsOnlyState.hasAnyActive, false);
-  assert.equal(opfsOnlyState.targets.opfs.available, false);
+  assert.equal(opfsDefaultState.hasAnyActive, true);
+  assert.deepEqual(opfsDefaultState.activeIds, ["opfs"]);
+  assert.equal(opfsDefaultState.targets.opfs.available, true);
 
-  // FS API connected directory enables upload
+  // OPFS unsupported + useOpfs true -> OPFS unavailable
+  const opfsUnavailableState = computeAssetPersistenceState({
+    persistPrefs: { useFsApi: false, useOpfs: true },
+    opfsSupported: false,
+  });
+  assert.equal(opfsUnavailableState.hasAnyActive, false);
+  assert.equal(opfsUnavailableState.targets.opfs.available, false);
+
+  // FS API connected directory + OPFS enabled
   const fsState = computeAssetPersistenceState({
-    persistPrefs: { useFsApi: true },
+    persistPrefs: { useFsApi: true, useOpfs: true },
     dirHandle: { name: "my-site" },
   });
   assert.equal(fsState.hasAnyActive, true);
-  assert.deepEqual(fsState.activeIds, ["fsapi"]);
+  assert.deepEqual(fsState.activeIds, ["opfs", "fsapi"]);
 
-  // Disabling useFsApi overrides stored dir handle
+  // Disabling useFsApi and useOpfs overrides stored dir handle
   const fsDisabledState = computeAssetPersistenceState({
-    persistPrefs: { useFsApi: false },
+    persistPrefs: { useFsApi: false, useOpfs: false },
     dirHandle: { name: "my-site" },
   });
   assert.equal(fsDisabledState.hasAnyActive, false);
 
-  // Git Worker + CF Worker both active
+  // Git Worker + CF Worker + OPFS all active
   const remoteState = computeAssetPersistenceState({
-    persistPrefs: { useFsApi: true },
+    persistPrefs: { useFsApi: true, useOpfs: true },
     dirHandle: null,
     gitPrefs: { enabled: true, endpoint: "/_woosh_git_sandbox", provider: "github", repo: "acme/site", branch: "main" },
     cfPrefs: { endpoint: "/_woosh_cf_sandbox" },
     cfKeypairInfo: { configured: true, unlocked: false },
   });
   assert.equal(remoteState.hasAnyActive, true);
-  assert.deepEqual(remoteState.activeIds, ["git", "cf"]);
-  assert.equal(remoteState.targets.opfs.available, false);
+  assert.deepEqual(remoteState.activeIds, ["opfs", "git", "cf"]);
 
   // Explicit cfPrefs.enabled = false overrides saved endpoint & keypair
   const cfDisabledState = computeAssetPersistenceState({
-    persistPrefs: { useFsApi: false },
+    persistPrefs: { useFsApi: false, useOpfs: false },
     dirHandle: { name: "ignored" },
     gitPrefs: { enabled: false, endpoint: "https://git.example.com" },
     cfPrefs: { enabled: false, endpoint: "https://cf.example.com" },
@@ -195,21 +215,21 @@ test("computeAssetPersistenceState enables only FS API (with dir handle), Git, a
   assert.equal(cfDisabledState.targets.cf.detail, "Disabled in CF Worker Configuration");
 });
 
-test("getEnabledAssetTargets omits disabled persistence backends and excluded OPFS", () => {
-  const onlyGitAndFs = computeAssetPersistenceState({
-    persistPrefs: { useFsApi: true },
+test("getEnabledAssetTargets omits disabled persistence backends and orders opfs first when enabled", () => {
+  const opfsGitAndFs = computeAssetPersistenceState({
+    persistPrefs: { useFsApi: true, useOpfs: true },
     dirHandle: null,
     gitPrefs: { enabled: true, endpoint: "/_woosh_git_sandbox", provider: "github", repo: "acme/site", branch: "main" },
     cfPrefs: { enabled: false, endpoint: "https://cf.example.com" },
     cfKeypairInfo: { configured: true, unlocked: true },
   });
   assert.deepEqual(
-    getEnabledAssetTargets(onlyGitAndFs).map((t) => t.id),
-    ["fsapi", "git"]
+    getEnabledAssetTargets(opfsGitAndFs).map((t) => t.id),
+    ["opfs", "fsapi", "git"]
   );
 
   const noneEnabled = computeAssetPersistenceState({
-    persistPrefs: { useFsApi: false, useOpfs: true },
+    persistPrefs: { useFsApi: false, useOpfs: false },
     dirHandle: { name: "ignored" },
     gitPrefs: { enabled: false, endpoint: "https://git.example.com" },
     cfPrefs: { enabled: false, endpoint: "https://cf.example.com" },
@@ -218,7 +238,7 @@ test("getEnabledAssetTargets omits disabled persistence backends and excluded OP
   assert.deepEqual(getEnabledAssetTargets(noneEnabled), []);
 
   const allEnabled = computeAssetPersistenceState({
-    persistPrefs: { useFsApi: true },
+    persistPrefs: { useFsApi: true, useOpfs: true },
     dirHandle: { name: "site" },
     gitPrefs: { enabled: true, endpoint: "/_woosh_git_sandbox" },
     cfPrefs: { enabled: true, endpoint: "/_woosh_cf_sandbox" },
@@ -226,7 +246,7 @@ test("getEnabledAssetTargets omits disabled persistence backends and excluded OP
   });
   assert.deepEqual(
     getEnabledAssetTargets(allEnabled).map((t) => t.id),
-    ["fsapi", "git", "cf"]
+    ["opfs", "fsapi", "git", "cf"]
   );
 });
 

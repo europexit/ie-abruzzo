@@ -1,0 +1,13 @@
+{
+  "id": "cms-block-editor",
+  "name": "Block Editor",
+  "tier": "cms",
+  "tagName": "block-editor",
+  "entry": "CMS/plugins/block-editor/BlockEditor.js",
+  "readme": "CMS/plugins/block-editor/README.md",
+  "test": "CMS/plugins/block-editor/BlockEditor.test.js",
+  "description": "WYSIWYG rich-text, social-post, and code block authoring regions on the page.",
+  "dependencies": ["cms-woosh-engine"],
+  "events": ["woosh:before-save", "woosh:content-dirty", "woosh:edit-mode-change"],
+  "toggleable": true
+}

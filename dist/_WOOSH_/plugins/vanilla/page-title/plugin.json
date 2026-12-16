@@ -1,0 +1,13 @@
+{
+  "id": "vanilla-page-title",
+  "name": "Page Title",
+  "tier": "vanilla",
+  "tagName": "auto-page-title",
+  "entry": "plugins/vanilla/page-title/PageTitle.js",
+  "readme": "plugins/vanilla/page-title/README.md",
+  "test": "plugins/vanilla/page-title/PageTitle.test.js",
+  "description": "Synchronizes document <title> into inline custom element headings.",
+  "dependencies": [],
+  "events": [],
+  "toggleable": true
+}

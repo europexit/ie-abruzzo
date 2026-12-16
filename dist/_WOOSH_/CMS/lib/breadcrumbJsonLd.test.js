@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import {
   extractBreadcrumbListFromJsonLd,
   readBreadcrumbItemsFromDocument,
-} from "../../plugins/site/JsonLdBreadcrumbs.js";
+} from "../../plugins/vanilla/jsonld-breadcrumbs/JsonLdBreadcrumbs.js";
 import {
   normalizeBreadcrumbItems,
   extractBreadcrumbItems,

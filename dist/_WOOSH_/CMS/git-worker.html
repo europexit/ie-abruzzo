@@ -236,7 +236,7 @@
 
                             <div class="woosh-form-group">
                                 <label>1. Download or Copy Git Worker Files (<code><span data-sys-root>/_WOOSH_</span>/CMS/git-worker/</code>)</label>
-                                <p class="woosh-help-text" style="margin-bottom: 0.75rem;">Download each file preserving subdirectories (<code>src/</code> and <code>src/providers/</code>), or copy file links directly.</p>
+                                <p class="woosh-help-text" style="margin-bottom: 0.75rem;">Download each file into an external deploy directory preserving subdirectories (<code>src/</code> and <code>src/providers/</code>), and rename <code>wrangler.toml.txt</code> to <code>wrangler.toml</code> before running <code>npx cf migrate</code>.</p>
                                 <div class="cfw-file-list" id="gitw-file-list"></div>
                             </div>
 
@@ -245,7 +245,7 @@
                                     <h4>2. Upload Authorized Public Keys (<code>AUTHORIZED_KEYS</code>)</h4>
                                     <p class="woosh-help-text">Paste the public key JSON map authorized to commit via this Worker.</p>
                                     <div class="cfw-cmd-box">
-                                        <pre id="cmd-git-secret-keys">npx wrangler secret put AUTHORIZED_KEYS --config _WOOSH_/CMS/git-worker/wrangler.toml</pre>
+                                        <pre id="cmd-git-secret-keys">npx cf workers secrets update AUTHORIZED_KEYS --worker woosh-git-worker</pre>
                                         <button type="button" class="config-btn secondary config-btn--sm cfw-copy-cmd" data-cmd-target="cmd-git-secret-keys">Copy</button>
                                     </div>
                                 </div>
@@ -254,16 +254,16 @@
                                     <h4>3. Upload Upstream Repository Write Token (<code>GIT_TOKEN</code>)</h4>
                                     <p class="woosh-help-text">Provide a scoped personal/project access token or deploy key for GitHub, GitLab, Codeberg, or Plain Git HTTP.</p>
                                     <div class="cfw-cmd-box">
-                                        <pre id="cmd-git-secret-token">npx wrangler secret put GIT_TOKEN --config _WOOSH_/CMS/git-worker/wrangler.toml</pre>
+                                        <pre id="cmd-git-secret-token">npx cf workers secrets update GIT_TOKEN --worker woosh-git-worker</pre>
                                         <button type="button" class="config-btn secondary config-btn--sm cfw-copy-cmd" data-cmd-target="cmd-git-secret-token">Copy</button>
                                     </div>
                                 </div>
 
                                 <div class="cfw-cmd-step">
                                     <h4>4. Deploy Dedicated Git Worker or Launch Portable Node VPS Backup</h4>
-                                    <p class="woosh-help-text">Set <code>ALLOWED_ORIGINS</code> in <code>wrangler.toml</code> to your editing origin before deploying, or run identically on any VPS.</p>
+                                    <p class="woosh-help-text">In your deploy directory, rename <code>wrangler.toml.txt</code> to <code>wrangler.toml</code>, set <code>ALLOWED_ORIGINS</code> to your editing origin, migrate to <code>cloudflare.config.ts</code>, and deploy—or run identically on any VPS.</p>
                                     <div class="cfw-cmd-box">
-                                        <pre id="cmd-git-deploy">npx wrangler deploy --config _WOOSH_/CMS/git-worker/wrangler.toml
+                                        <pre id="cmd-git-deploy">npx cf migrate &amp;&amp; npx cf deploy
 # Or run self-hosted Node.js VPS backup:
 PORT=8081 GIT_TOKEN="your_repo_token" AUTHORIZED_KEYS='{"&lt;keyId&gt;":{...}}' ALLOWED_ORIGINS="https://example.com" node _WOOSH_/CMS/git-worker/vps-server.js</pre>
                                         <button type="button" class="config-btn secondary config-btn--sm cfw-copy-cmd" data-cmd-target="cmd-git-deploy">Copy</button>
@@ -273,7 +273,7 @@ PORT=8081 GIT_TOKEN="your_repo_token" AUTHORIZED_KEYS='{"&lt;keyId&gt;":{...}}' 
                         </div>
 
                         <div class="config-back-link">
-                            <a href="./config.html">&larr; Back to Site Configuration</a> &middot; <a href="./cf-worker.html">CF Worker Configuration</a> &middot; <a href="/">Go to Built Site</a>
+                            <a href="./config.html">&larr; Back to Site Configuration</a> &middot; <a href="./advanced-config.html">Advanced Configuration</a> &middot; <a href="./fs-publish.html">Local Folder Publishing</a> &middot; <a href="./cf-worker.html">CF Worker Configuration</a> &middot; <a href="/">Go to Built Site</a>
                         </div>
                     </div>
                 </article>
@@ -543,14 +543,14 @@ PORT=8081 GIT_TOKEN="your_repo_token" AUTHORIZED_KEYS='{"&lt;keyId&gt;":{...}}' 
             document.querySelectorAll("[data-sys-folder]").forEach((el) => { el.textContent = SYS_FOLDER; });
             document.querySelectorAll("[data-sys-root]").forEach((el) => { el.textContent = SYS_ROOT; });
             const cmdGitKeys = document.getElementById("cmd-git-secret-keys");
-            if (cmdGitKeys) cmdGitKeys.textContent = `npx wrangler secret put AUTHORIZED_KEYS --config ${SYS_FOLDER}/CMS/git-worker/wrangler.toml`;
+            if (cmdGitKeys) cmdGitKeys.textContent = `npx cf workers secrets update AUTHORIZED_KEYS --worker woosh-git-worker`;
             const cmdGitToken = document.getElementById("cmd-git-secret-token");
-            if (cmdGitToken) cmdGitToken.textContent = `npx wrangler secret put GIT_TOKEN --config ${SYS_FOLDER}/CMS/git-worker/wrangler.toml`;
+            if (cmdGitToken) cmdGitToken.textContent = `npx cf workers secrets update GIT_TOKEN --worker woosh-git-worker`;
             const cmdGitDeploy = document.getElementById("cmd-git-deploy");
-            if (cmdGitDeploy) cmdGitDeploy.textContent = `npx wrangler deploy --config ${SYS_FOLDER}/CMS/git-worker/wrangler.toml\n# Or run self-hosted Node.js VPS backup:\nPORT=8081 GIT_TOKEN="your_repo_token" AUTHORIZED_KEYS='{"<keyId>":{...}}' ALLOWED_ORIGINS="https://example.com" node ${SYS_FOLDER}/CMS/git-worker/vps-server.js`;
+            if (cmdGitDeploy) cmdGitDeploy.textContent = `npx cf migrate && npx cf deploy\n# Or run self-hosted Node.js VPS backup:\nPORT=8081 GIT_TOKEN="your_repo_token" AUTHORIZED_KEYS='{"<keyId>":{...}}' ALLOWED_ORIGINS="https://example.com" node ${SYS_FOLDER}/CMS/git-worker/vps-server.js`;
 
             const GIT_WORKER_FILES = [
-                { path: `${SYS_ROOT}/CMS/git-worker/wrangler.toml`, desc: "Cloudflare Workers config & secret documentation" },
+                { path: `${SYS_ROOT}/CMS/git-worker/wrangler.toml.txt`, desc: "Cloudflare Workers config template (rename to wrangler.toml outside site root & run npx cf migrate)" },
                 { path: `${SYS_ROOT}/CMS/git-worker/src/index.js`, desc: "Cloudflare Worker fetch entrypoint" },
                 { path: `${SYS_ROOT}/CMS/git-worker/src/router.js`, desc: "Signed /_woosh_git_test and atomic /_woosh_git_commit HTTP router" },
                 { path: `${SYS_ROOT}/CMS/git-worker/src/core.js`, desc: "ECDSA P-256 verification, path/branch validation & SSRF protection" },

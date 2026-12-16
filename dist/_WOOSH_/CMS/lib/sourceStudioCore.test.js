@@ -7,7 +7,7 @@ import {
   isAdminMode,
   isSocialMode,
   setEditRole,
-} from "../../lib/engine.js";
+} from "../../engine/WooshBaseEngine.js";
 
 import {
   isTextEditablePath,
@@ -386,27 +386,26 @@ test("resolveRootSitePath & getSitemapPathCandidates anchor /sitemap.html to ser
   assert.equal(resolveRootSitePath("../escape.html", "/_WOOSH_/sitemap.html"), "/_WOOSH_/sitemap.html");
   assert.equal(resolveRootSitePath("https://evil.example/sitemap.html"), "/sitemap.html");
 
-  // Default config checks website-root /sitemap.html first, then /_WOOSH_/sitemap.html
+  // Default config checks website-root /sitemap.html only
   assert.deepEqual(getSitemapPathCandidates(null), [
     "/sitemap.html",
-    "/_WOOSH_/sitemap.html",
   ]);
-  // Explicit legacy config checks configured path first, then root fallback
+  // Explicit custom config checks configured path first, then root fallback
   assert.deepEqual(
     getSitemapPathCandidates({ systemFolder: "_WOOSH_", sitemap: { path: "_WOOSH_/sitemap.html" } }),
     ["/_WOOSH_/sitemap.html", "/sitemap.html"]
   );
 
-  // Explicit root config keeps /sitemap.html first without duplicating
+  // Explicit root config keeps /sitemap.html without duplicating
   assert.deepEqual(
     getSitemapPathCandidates({ systemFolder: "_WOOSH_", sitemap: { path: "/sitemap.html" } }),
-    ["/sitemap.html", "/_WOOSH_/sitemap.html"]
+    ["/sitemap.html"]
   );
 
-  // Custom configured path + custom system folder checks custom -> root -> configured sys folder
+  // Custom configured path checks custom -> root without system-folder fallback
   assert.deepEqual(
     getSitemapPathCandidates({ systemFolder: "_SYS_", sitemap: { path: "nav/map.html" } }),
-    ["/nav/map.html", "/sitemap.html", "/_SYS_/sitemap.html"]
+    ["/nav/map.html", "/sitemap.html"]
   );
 
   // Same-origin full URLs in resolveSameSiteLink normalize cleanly while external origins fail

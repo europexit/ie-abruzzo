@@ -1,0 +1,13 @@
+{
+  "id": "cms-meta-plugin",
+  "name": "Page Meta & SEO",
+  "tier": "cms",
+  "tagName": "woosh-meta-plugin",
+  "entry": "CMS/plugins/meta-plugin/MetaPlugin.js",
+  "readme": "CMS/plugins/meta-plugin/README.md",
+  "test": "CMS/plugins/meta-plugin/MetaPlugin.test.js",
+  "description": "Modal orchestrator pairing `<head-editor>` with `<seo-auditor>` and OpenGraph controls.",
+  "dependencies": ["cms-head-editor"],
+  "events": ["woosh:open-meta-editor", "woosh:close-overlays"],
+  "toggleable": true
+}

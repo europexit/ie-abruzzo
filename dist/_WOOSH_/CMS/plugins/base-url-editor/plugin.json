@@ -1,0 +1,13 @@
+{
+  "id": "cms-base-url-editor",
+  "name": "Base URL Editor",
+  "tier": "cms",
+  "tagName": "base-url-editor",
+  "entry": "CMS/plugins/base-url-editor/BaseUrlEditor.js",
+  "readme": "CMS/plugins/base-url-editor/README.md",
+  "test": "CMS/plugins/base-url-editor/BaseUrlEditor.test.js",
+  "description": "Configures page `<base href>` paths and test preview base overrides.",
+  "dependencies": ["cms-woosh-engine"],
+  "events": ["woosh:open-base-editor", "woosh:close-overlays"],
+  "toggleable": true
+}

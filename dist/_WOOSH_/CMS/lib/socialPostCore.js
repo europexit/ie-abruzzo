@@ -12,7 +12,7 @@
  */
 
 import { isImageAsset, extractExtension } from "./assetUploaderCore.js";
-import { resolveBaseUrl } from "../../lib/utils.js";
+import { resolveCanonicalBaseUrl } from "../../lib/utils.js";
 
 /**
  * Escapes HTML special characters for safe text/attribute serialization.
@@ -379,7 +379,7 @@ export function deriveSocialMetaDefaults({
   const resolvedTopImg = String(topImageSrc || "").trim();
   const nextImage = resolvedTopImg || String(currentMeta.image || "").trim();
 
-  const resolvedBase = resolveBaseUrl(siteConfig);
+  const resolvedBase = resolveCanonicalBaseUrl(siteConfig);
   const cleanPath = String(pathname || "/").startsWith("/")
     ? String(pathname || "/")
     : `/${String(pathname || "")}`;

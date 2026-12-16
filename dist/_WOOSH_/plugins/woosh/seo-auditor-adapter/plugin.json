@@ -1,0 +1,13 @@
+{
+  "id": "woosh-seo-auditor-adapter",
+  "name": "SEO Auditor Adapter",
+  "tier": "woosh",
+  "tagName": "woosh-seo-auditor",
+  "entry": "plugins/woosh/seo-auditor-adapter/SeoAuditorAdapter.js",
+  "readme": "plugins/woosh/seo-auditor-adapter/README.md",
+  "test": "plugins/woosh/seo-auditor-adapter/SeoAuditorAdapter.test.js",
+  "description": "Connects `<seo-auditor>` to WOOSH save/meta lifecycle events during authoring.",
+  "dependencies": ["vanilla-seo-auditor"],
+  "events": ["woosh:after-save", "woosh:cms-ready"],
+  "toggleable": true
+}

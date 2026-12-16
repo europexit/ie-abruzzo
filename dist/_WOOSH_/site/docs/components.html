@@ -74,7 +74,7 @@
                     </div>
 
                     <p>
-                        Built-site plugins (<code>plugins/site/</code>, <code>plugins/woosh/</code>) are registered by <code>/_WOOSH_/plugins/register.js</code> via <code>/_WOOSH_/woosh.js</code>. Optional CMS UI plugins in <code>/_WOOSH_/CMS/</code> load only in Edit Mode.
+                        Built-site plugins are split into standalone vanilla components (<code>plugins/vanilla/&lt;slug&gt;/</code>) and WOOSH-aware adapters (<code>plugins/woosh/&lt;slug&gt;/</code>), loaded by <code>/_WOOSH_/plugins/register.js</code> via <code>/_WOOSH_/woosh.js</code>. Optional CMS UI plugins in <code>/_WOOSH_/CMS/plugins/&lt;slug&gt;/</code> load only in Edit Mode and can be toggled in the toolbar&rsquo;s <strong>Plugins</strong> panel.
                     </p>
 
                     <h2>Component Summary</h2>
@@ -89,33 +89,41 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                <tr><td><code>&lt;include-html&gt;</code></td><td><code>IncludeHtml.js</code></td><td>Layout</td><td>Fetches and injects external HTML fragments</td></tr>
-                                <tr><td><code>&lt;auto-page-title&gt;</code></td><td><code>PageTitle.js</code></td><td>Layout</td><td>Renders and syncs <code>&lt;h1&gt;</code> from <code>document.title</code></td></tr>
-                                <tr><td><code>&lt;jsonld-breadcrumblist&gt;</code></td><td><code>JsonLdBreadcrumbs.js</code></td><td>Navigation</td><td>Renders breadcrumbs from Schema.org <code>BreadcrumbList</code> JSON-LD in <code>&lt;head&gt;</code></td></tr>
-                                <tr><td><code>&lt;auto-breadcrumbs&gt;</code></td><td><code>Breadcrumbs.js</code></td><td>Navigation</td><td><strong>Deprecated:</strong> Legacy URL-path breadcrumb generator (use <code>&lt;jsonld-breadcrumblist&gt;</code>)</td></tr>
-                                <tr><td><code>&lt;dynamic-indexer&gt;</code></td><td><code>Indexer.js</code></td><td>Navigation</td><td>Lists sibling pages in the same folder via <code>sitemap.xml</code></td></tr>
-                                <tr><td><code>&lt;peer-page-indexer&gt;</code></td><td><code>PeerPageIndexer.js</code></td><td>Navigation</td><td>Lists peer folders sharing the same <code>rel="up"</code></td></tr>
-                                <tr><td><code>&lt;site-menu&gt;</code></td><td><code>SiteMenu.js</code></td><td>Navigation</td><td>Shadow DOM responsive menu with active link detection</td></tr>
-                                <tr><td><code>&lt;theme-switcher&gt;</code></td><td><code>ThemeSwitcher.js</code></td><td>Theme</td><td>Toggles dark/light <code>data-theme</code> with localStorage persistence</td></tr>
-                                <tr><td><code>&lt;svg-icon&gt;</code></td><td><code>SvgIcon.js</code></td><td>Media</td><td>Fetches and inlines SVG icons for CSS <code>currentColor</code></td></tr>
-                                <tr><td><code>&lt;block-editor&gt;</code></td><td><code>CMS/plugins/BlockEditor.js</code></td><td>CMS</td><td>Inline HTML/Markdown block editor with undo &amp; snapshots</td></tr>
-                                <tr><td><code>&lt;form-editor&gt;</code></td><td><code>CMS/plugins/FormEditor.js</code></td><td>CMS</td><td>Document-wide editor for <code>form[data-woosh-form]</code></td></tr>
-                                <tr><td><code>&lt;woosh-ui&gt;</code></td><td><code>CMS/engine/WooshEngine.js</code></td><td>CMS</td><td>Floating CMS toolbar (lazy-loaded in Edit Mode)</td></tr>
-                                <tr><td><code>&lt;woosh-head-editor&gt;</code></td><td><code>CMS/plugins/HeadEditor.js</code></td><td>CMS (Admin)</td><td>Generic HTML <code>&lt;head&gt;</code>, JSON-LD, and Autofill editor</td></tr>
-                                <tr><td><code>&lt;woosh-source-studio&gt;</code></td><td><code>CMS/plugins/SourceStudio.js</code></td><td>CMS (Admin)</td><td>Raw <code>&lt;body&gt;</code>, CSS, fragment partial, and site file studio</td></tr>
-                                <tr><td><code>&lt;sitemap-editor&gt;</code></td><td><code>CMS/plugins/SitemapEditor.js</code></td><td>CMS</td><td>Modal/inline sitemap sequence, folder, and draft manager</td></tr>
-                                <tr><td><code>&lt;base-url-editor&gt;</code> / <code>&lt;base-url&gt;</code></td><td><code>CMS/plugins/BaseUrlEditor.js</code></td><td>CMS</td><td>Tests and previews <code>&lt;base href="..."&gt;</code> resolution</td></tr>
-                                <tr><td><code>&lt;seo-auditor&gt;</code></td><td><code>site/SeoAuditor.js</code> + <code>woosh/SeoAuditorAdapter.js</code></td><td>SEO / Adapter</td><td>Standalone vanilla SEO auditor + Woosh event-driven adapter plugin</td></tr>
-                                <tr><td><code>&lt;social-share-buttons&gt;</code></td><td><code>SocialShareButtons.js</code></td><td>UI</td><td>Share buttons for major &amp; federated social networks</td></tr>
-                                <tr><td><code>&lt;paypal-button&gt;</code></td><td><code>PayPalButton.js</code></td><td>Payments</td><td>Static PayPal checkout, donation, and subscription button</td></tr>
-                                <tr><td><code>&lt;stripe-button&gt;</code></td><td><code>StripeButton.js</code></td><td>Payments</td><td>Static Stripe Payment Links and Buy Button embed</td></tr>
-                                <tr><td><code>&lt;copyable-field&gt;</code></td><td><code>CopyableField.js</code></td><td>UI</td><td>Read-only text area with clipboard copy button</td></tr>
-                                <tr><td><code>&lt;flash-msg&gt;</code></td><td><code>FlashMsg.js</code></td><td>UI</td><td>Displays and consumes one-time <code>sessionStorage</code> messages</td></tr>
-                                <tr><td><code>&lt;double-clickable&gt;</code></td><td><code>DoubleTap.js</code></td><td>Interaction</td><td>Dispatches normalized <code>double-tap</code> pointer/touch events</td></tr>
-                                <tr><td><code>&lt;slide-show&gt;</code></td><td><code>SlideShow.js</code></td><td>Media</td><td>Figure-based carousel with swipe and 1:1 zoom</td></tr>
-                                <tr><td><code>&lt;i18n-provider&gt;</code></td><td><code>site/I18nProvider.js</code></td><td>i18n</td><td>Zero-dependency DOM &amp; <code>Intl</code> webpage translator</td></tr>
-                                <tr><td><code>&lt;page-mesh-search&gt;</code></td><td><code>PageMeshSearch.js</code></td><td>Search</td><td>Zero-dependency offline-first sitemap-driven local search engine</td></tr>
-                                <tr><td><code>MetaFallbacks</code></td><td><code>MetaFallbacks.js</code></td><td>SEO</td><td>Side-effect module populating empty OG/Twitter/JSON-LD tags</td></tr>
+                                <tr><td><code>&lt;include-html&gt;</code></td><td><code>plugins/woosh/include-html/IncludeHtml.js</code></td><td>Layout (WOOSH)</td><td>Fetches and injects external HTML fragments</td></tr>
+                                <tr><td><code>&lt;auto-page-title&gt;</code></td><td><code>plugins/vanilla/page-title/PageTitle.js</code></td><td>Layout</td><td>Renders and syncs <code>&lt;h1&gt;</code> from <code>document.title</code></td></tr>
+                                <tr><td><code>&lt;jsonld-breadcrumblist&gt;</code></td><td><code>plugins/vanilla/jsonld-breadcrumbs/JsonLdBreadcrumbs.js</code></td><td>Navigation</td><td>Renders breadcrumbs from Schema.org <code>BreadcrumbList</code> JSON-LD in <code>&lt;head&gt;</code></td></tr>
+                                <tr><td><code>&lt;dynamic-indexer&gt;</code></td><td><code>plugins/woosh/indexer/Indexer.js</code></td><td>Navigation (WOOSH)</td><td>Lists sibling pages in the same folder via <code>sitemap.xml</code></td></tr>
+                                <tr><td><code>&lt;peer-page-indexer&gt;</code></td><td><code>plugins/woosh/peer-page-indexer/PeerPageIndexer.js</code></td><td>Navigation (WOOSH)</td><td>Lists peer folders sharing the same <code>rel="up"</code></td></tr>
+                                <tr><td><code>&lt;site-menu&gt;</code></td><td><code>plugins/vanilla/site-menu/SiteMenu.js</code></td><td>Navigation</td><td>Shadow DOM responsive menu with active link detection</td></tr>
+                                <tr><td><code>&lt;theme-switcher&gt;</code></td><td><code>plugins/vanilla/theme-switcher/ThemeSwitcher.js</code></td><td>Theme</td><td>Toggles dark/light <code>data-theme</code> with localStorage persistence</td></tr>
+                                <tr><td><code>&lt;svg-icon&gt;</code></td><td><code>plugins/vanilla/svg-icon/SvgIcon.js</code></td><td>Media</td><td>Fetches and inlines SVG icons for CSS <code>currentColor</code></td></tr>
+                                <tr><td><code>&lt;block-editor&gt;</code></td><td><code>CMS/plugins/block-editor/BlockEditor.js</code></td><td>CMS</td><td>Inline HTML/Markdown/Social post editor with undo &amp; snapshots</td></tr>
+                                <tr><td><code>&lt;form-editor&gt;</code></td><td><code>CMS/plugins/form-editor/FormEditor.js</code></td><td>CMS</td><td>Document-wide editor for <code>form[data-woosh-form]</code></td></tr>
+                                <tr><td><code>&lt;woosh-ui&gt;</code></td><td><code>CMS/engine/WooshEngine.js</code></td><td>CMS Engine</td><td>Floating CMS toolbar (lazy-loaded in Edit Mode)</td></tr>
+                                <tr><td><code>&lt;woosh-plugin-manager&gt;</code></td><td><code>CMS/engine/PluginManagerPanel.js</code></td><td>CMS Engine</td><td>Interactive catalog, docs viewer, and live enable/disable switchboard</td></tr>
+                                <tr><td><code>&lt;woosh-meta-plugin&gt;</code></td><td><code>CMS/plugins/meta-plugin/MetaPlugin.js</code></td><td>CMS</td><td>Role-aware Page Meta &amp; SEO modal + online conflict resolver</td></tr>
+                                <tr><td><code>&lt;woosh-page-actions&gt;</code></td><td><code>CMS/plugins/page-actions/PageActionsPlugin.js</code></td><td>CMS</td><td>New Page creator, HTML importer, downloader, OPFS deletion &amp; snapshots</td></tr>
+                                <tr><td><code>&lt;woosh-asset-uploader&gt;</code></td><td><code>CMS/plugins/asset-uploader/AssetUploaderPlugin.js</code></td><td>CMS</td><td>Binary/media uploader staging to OPFS and active targets</td></tr>
+                                <tr><td><code>&lt;woosh-ai-panel&gt;</code></td><td><code>CMS/plugins/ai-panel/AiPanelPlugin.js</code></td><td>CMS</td><td>Optional BYO-key Gemini / OpenAI-compatible AI page assistant drawer</td></tr>
+                                <tr><td><code>&lt;woosh-cf-publisher&gt;</code></td><td><code>CMS/plugins/cf-publisher/CfPublisherPlugin.js</code></td><td>CMS</td><td>Pre-publish checklist, staged diff viewer &amp; optional Cloudflare Worker publisher</td></tr>
+                                <tr><td><code>&lt;woosh-git-persister&gt;</code></td><td><code>CMS/plugins/git-persister/GitPersisterPlugin.js</code></td><td>CMS</td><td>Headless atomic Git Worker commit adapter (disabled by default)</td></tr>
+                                <tr><td><code>&lt;woosh-sri-generator&gt;</code></td><td><code>CMS/plugins/sri-generator/SriGeneratorPlugin.js</code></td><td>CMS</td><td>SHA-384 Web Crypto SRI checksum &amp; Import Map <code>&quot;integrity&quot;</code> snippet generator</td></tr>
+                                <tr><td><code>&lt;woosh-head-editor&gt;</code></td><td><code>CMS/plugins/head-editor/HeadEditor.js</code></td><td>CMS (Admin)</td><td>Generic HTML <code>&lt;head&gt;</code>, JSON-LD, and Autofill editor</td></tr>
+                                <tr><td><code>&lt;woosh-source-studio&gt;</code></td><td><code>CMS/plugins/source-studio/SourceStudio.js</code></td><td>CMS (Admin)</td><td>Raw <code>&lt;body&gt;</code>, CSS, fragment partial, and site file studio</td></tr>
+                                <tr><td><code>&lt;sitemap-editor&gt;</code></td><td><code>CMS/plugins/sitemap-editor/SitemapEditor.js</code></td><td>CMS</td><td>Modal/inline sitemap sequence, folder, and draft manager</td></tr>
+                                <tr><td><code>&lt;base-url-editor&gt;</code> / <code>&lt;base-url&gt;</code></td><td><code>CMS/plugins/base-url-editor/BaseUrlEditor.js</code></td><td>CMS</td><td>Tests and previews <code>&lt;base href="..."&gt;</code> resolution</td></tr>
+                                <tr><td><code>&lt;seo-auditor&gt;</code></td><td><code>plugins/vanilla/seo-auditor/SeoAuditor.js</code> + <code>plugins/woosh/seo-auditor-adapter/SeoAuditorAdapter.js</code></td><td>SEO / Adapter</td><td>Standalone vanilla SEO auditor + Woosh event-driven adapter plugin</td></tr>
+                                <tr><td><code>&lt;social-share-buttons&gt;</code></td><td><code>plugins/vanilla/social-share-buttons/SocialShareButtons.js</code></td><td>UI</td><td>Share buttons for major &amp; federated social networks</td></tr>
+                                <tr><td><code>&lt;fb-autopost&gt;</code></td><td><code>plugins/vanilla/fb-autopost/FbAutoPost.js</code></td><td>Social / API</td><td>Facebook Page token import (<code>sessionStorage</code> / <code>localStorage</code>) and Graph API v25.0 comment publisher</td></tr>
+                                <tr><td><code>&lt;paypal-button&gt;</code></td><td><code>plugins/vanilla/paypal-button/PayPalButton.js</code></td><td>Payments</td><td>Static PayPal checkout, donation, and subscription button</td></tr>
+                                <tr><td><code>&lt;stripe-button&gt;</code></td><td><code>plugins/vanilla/stripe-button/StripeButton.js</code></td><td>Payments</td><td>Static Stripe Payment Links and Buy Button embed</td></tr>
+                                <tr><td><code>&lt;copyable-field&gt;</code></td><td><code>plugins/vanilla/copyable-field/CopyableField.js</code></td><td>UI</td><td>Read-only text area with clipboard copy button</td></tr>
+                                <tr><td><code>&lt;flash-msg&gt;</code></td><td><code>plugins/vanilla/flash-msg/FlashMsg.js</code> + <code>plugins/woosh/flash-msg-adapter/FlashMsgAdapter.js</code></td><td>UI / Adapter</td><td>Displays one-time <code>sessionStorage</code> messages + bridges <code>woosh:flash</code> events</td></tr>
+                                <tr><td><code>&lt;double-clickable&gt;</code></td><td><code>plugins/vanilla/double-tap/DoubleTap.js</code></td><td>Interaction</td><td>Dispatches normalized <code>double-tap</code> pointer/touch events</td></tr>
+                                <tr><td><code>&lt;slide-show&gt;</code></td><td><code>plugins/vanilla/slide-show/SlideShow.js</code></td><td>Media</td><td>Figure-based carousel with swipe and 1:1 zoom</td></tr>
+                                <tr><td><code>&lt;i18n-provider&gt;</code></td><td><code>plugins/vanilla/i18n-provider/I18nProvider.js</code></td><td>i18n</td><td>Zero-dependency DOM &amp; <code>Intl</code> webpage translator</td></tr>
+                                <tr><td><code>&lt;page-mesh-search&gt;</code></td><td><code>plugins/woosh/page-mesh-search/PageMeshSearch.js</code></td><td>Search (WOOSH)</td><td>Zero-dependency offline-first sitemap-driven local search engine</td></tr>
+                                <tr><td><code>&lt;meta-fallbacks&gt;</code></td><td><code>plugins/woosh/meta-fallbacks/MetaFallbacks.js</code></td><td>SEO (WOOSH)</td><td>Explicit Web Component / helper populating empty OG/Twitter/JSON-LD tags</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -126,8 +134,9 @@
                             To reduce JavaScript payloads on production pages, either comment out unused <code>import</code> lines in <code>/_WOOSH_/plugins/register.js</code> or import only the specific plugin scripts your template uses directly:
                         </p>
                         <ul>
-                            <li><strong>Option A &mdash; Prune <code>/_WOOSH_/plugins/register.js</code>:</strong> Comment out or delete the <code>import "./...js";</code> lines for components your site never uses (and optionally delete <code>/_WOOSH_/CMS/</code> on production hosts).</li>
-                            <li><strong>Option B &mdash; Standalone Imports on Public Pages:</strong> Omit <code>woosh.js</code> on lean public pages that do not need in-browser editing, and import only the exact modules you render (for example, <code>&lt;script type="module" src="/_WOOSH_/plugins/woosh/PageMeshSearch.js"&gt;&lt;/script&gt;</code>).</li>
+                            <li><strong>Option A &mdash; Toggle in Plugin Manager or Prune <code>/_WOOSH_/plugins/register.js</code>:</strong> Toggle individual plugins interactively in the toolbar&rsquo;s <strong>Plugins</strong> panel (persisted in <code>localStorage["woosh.pluginPrefs"]</code>), or statically prune unused entries from <code>/_WOOSH_/engine/pluginManager.js</code> (and optionally delete <code>/_WOOSH_/CMS/</code> on production hosts).</li>
+                            <li><strong>Option B &mdash; Standalone Imports on Public Pages:</strong> Omit <code>woosh.js</code> on lean public pages that do not need in-browser editing, and import only the exact modules you render (for example, <code>&lt;script type="module" src="/_WOOSH_/plugins/woosh/page-mesh-search/PageMeshSearch.js"&gt;&lt;/script&gt;</code>).</li>
+                            <li><strong>Option C &mdash; Cross-Domain Engine &amp; Add-On Plugins with Native Import Map Integrity:</strong> Keep static HTML sites header-free while importing <code>woosh.js</code> (plus optional standalone third-party add-ons) from another domain via native Import Map <code>&quot;integrity&quot;</code> maps and <code>&lt;script type=&quot;module&quot; integrity=&quot;sha384-...&quot; crossorigin=&quot;anonymous&quot;&gt;</code>. When <code>woosh.js</code> loads externally, optional CMS tools also load from that external CMS origin.</li>
                         </ul>
                         <div class="woosh-table-wrap">
                             <table class="woosh-ref-table">
@@ -145,35 +154,50 @@
                                         <td>Keep if using in-browser editing (<code>SvgIcon.js</code> renders toolbar flash icons; <code>BlockEditor.js</code> powers inline edits).</td>
                                     </tr>
                                     <tr>
-                                        <td><code>SitemapEditor.js</code>, <code>BaseUrlEditor.js</code>, <code>FormEditor.js</code></td>
-                                        <td>Toolbar <em>Sitemap</em> / <em>Base</em> / <em>Forms</em> buttons</td>
-                                        <td>Safe to skip if you never click those toolbar buttons or embed those tags.</td>
+                                        <td><code>SitemapEditor.js</code>, <code>BaseUrlEditor.js</code>, <code>FormEditor.js</code>, <code>AiPanelPlugin.js</code>, <code>AssetUploaderPlugin.js</code>, <code>SriGeneratorPlugin.js</code>, <code>CfPublisherPlugin.js</code>, <code>GitPersisterPlugin.js</code></td>
+                                        <td>Optional CMS toolbar panels &amp; adapters</td>
+                                        <td>Toggle interactively in the <strong>Plugins</strong> panel whenever you do not use those CMS workflows.</td>
                                     </tr>
                                     <tr>
                                         <td><code>IncludeHtml.js</code>, <code>PageTitle.js</code>, <code>JsonLdBreadcrumbs.js</code>, <code>ThemeSwitcher.js</code>, <code>MetaFallbacks.js</code></td>
                                         <td>Page layout &amp; metadata shell</td>
-                                        <td>Skip any tag you do not place in your HTML templates (or after exporting static HTML with <code>Orig</code> unchecked).</td>
+                                        <td>Skip any tag you do not place in your HTML templates (or after exporting static HTML with <code>Orig</code> disabled in <code>config.html</code>).</td>
                                     </tr>
                                     <tr>
-                                        <td><code>PageMeshSearch.js</code>, <code>Indexer.js</code>, <code>PeerPageIndexer.js</code>, <code>SiteMenu.js</code>, <code>site/I18nProvider.js</code>, <code>site/SeoAuditor.js</code>, <code>woosh/SeoAuditorAdapter.js</code>, <code>SocialShareButtons.js</code>, <code>PayPalButton.js</code>, <code>StripeButton.js</code>, <code>CopyableField.js</code>, <code>FlashMsg.js</code>, <code>DoubleTap.js</code>, <code>SlideShow.js</code></td>
+                                        <td><code>PageMeshSearch.js</code>, <code>Indexer.js</code>, <code>PeerPageIndexer.js</code>, <code>SiteMenu.js</code>, <code>I18nProvider.js</code>, <code>SeoAuditor.js</code>, <code>SeoAuditorAdapter.js</code>, <code>SocialShareButtons.js</code>, <code>FbAutoPost.js</code>, <code>PayPalButton.js</code>, <code>StripeButton.js</code>, <code>CopyableField.js</code>, <code>FlashMsg.js</code>, <code>FlashMsgAdapter.js</code>, <code>DoubleTap.js</code>, <code>SlideShow.js</code></td>
                                         <td>Self-contained feature tags</td>
                                         <td>Always safe to skip if the corresponding HTML tag is unused on your site.</td>
                                     </tr>
                                 </tbody>
                             </table>
                         </div>
-                        <pre><code>// Example: minimal /_WOOSH_/plugins/register.js for a docs site
-import "./woosh/IncludeHtml.js";
-import "./site/PageTitle.js";
-import "./site/JsonLdBreadcrumbs.js";
-import "./site/ThemeSwitcher.js";
-import "./site/SvgIcon.js";
-import "./woosh/PageMeshSearch.js";
-// Commented out unused modules:
-// import "./site/SlideShow.js";
-// import "./site/SocialShareButtons.js";
-// import "./site/DoubleTap.js";
-// import "./site/CopyableField.js";</code></pre>
+                        <pre><code>// Example: standalone imports for a minimal docs page
+import "./woosh/include-html/IncludeHtml.js";
+import "./vanilla/page-title/PageTitle.js";
+import "./vanilla/jsonld-breadcrumbs/JsonLdBreadcrumbs.js";
+import "./vanilla/theme-switcher/ThemeSwitcher.js";
+import "./vanilla/svg-icon/SvgIcon.js";
+import "./woosh/page-mesh-search/PageMeshSearch.js";
+// Unused folders remain unloaded when omitted or disabled in Plugin Manager:
+// import "./vanilla/slide-show/SlideShow.js";
+// import "./vanilla/social-share-buttons/SocialShareButtons.js";
+// import "./vanilla/double-tap/DoubleTap.js";
+// import "./vanilla/copyable-field/CopyableField.js";</code></pre>
+                        <pre><code>&lt;!-- Cross-domain engine &amp; external add-on with native Import Map integrity + module SRI --&gt;
+&lt;script type=&quot;importmap&quot;&gt;
+{
+  &quot;imports&quot;: {
+    &quot;woosh&quot;: &quot;https://cms.example.com/_WOOSH_/woosh.js&quot;,
+    &quot;my-addon&quot;: &quot;https://addons.example.com/widget.js&quot;
+  },
+  &quot;integrity&quot;: {
+    &quot;https://cms.example.com/_WOOSH_/woosh.js&quot;: &quot;sha384-REPLACE_WITH_ENGINE_DIGEST&quot;,
+    &quot;https://addons.example.com/widget.js&quot;: &quot;sha384-REPLACE_WITH_ADDON_DIGEST&quot;
+  }
+}
+&lt;/script&gt;
+&lt;script type=&quot;module&quot; src=&quot;https://cms.example.com/_WOOSH_/woosh.js&quot; integrity=&quot;sha384-REPLACE_WITH_ENGINE_DIGEST&quot; crossorigin=&quot;anonymous&quot;&gt;&lt;/script&gt;
+&lt;script type=&quot;module&quot; src=&quot;https://addons.example.com/widget.js&quot; integrity=&quot;sha384-REPLACE_WITH_ADDON_DIGEST&quot; crossorigin=&quot;anonymous&quot;&gt;&lt;/script&gt;</code></pre>
                     </div>
 
                     <div class="component-entry" id="comp-include-html">
@@ -201,16 +225,6 @@ import "./woosh/PageMeshSearch.js";
                         </ul>
                         <pre><code>&lt;jsonld-breadcrumblist&gt;&lt;/jsonld-breadcrumblist&gt;
 &lt;jsonld-breadcrumblist separator="/"&gt;&lt;/jsonld-breadcrumblist&gt;</code></pre>
-                    </div>
-
-                    <div class="component-entry" id="comp-auto-breadcrumbs">
-                        <h3><code>&lt;auto-breadcrumbs&gt;</code> &mdash; <code>Breadcrumbs.js</code> <em>(Deprecated)</em></h3>
-                        <p><strong>Deprecated:</strong> Use <a href="#comp-jsonld-breadcrumblist"><code>&lt;jsonld-breadcrumblist&gt;</code></a> with Schema.org <code>BreadcrumbList</code> JSON-LD in <code>&lt;head&gt;</code> instead. Kept registered for backwards compatibility with legacy pages. Builds an accessible <code>&lt;nav aria-label="Breadcrumb"&gt;</code> from <code>window.location.pathname</code> and humanizes path slugs.</p>
-                        <ul>
-                            <li><strong>Attributes:</strong> <code>root-label</code> (default <code>"Home"</code>), <code>root-href</code> (default <code>"/"</code>), <code>separator</code> (default <code>"&rsaquo;"</code>), <code>current</code> (optional last-crumb override).</li>
-                            <li><strong>CSS Properties:</strong> <code>--breadcrumb-gap</code>, <code>--breadcrumb-color</code>, <code>--breadcrumb-current-color</code>, <code>--breadcrumb-separator-color</code>, <code>--breadcrumb-font-size</code>.</li>
-                        </ul>
-                        <pre><code>&lt;auto-breadcrumbs root-label="Home" separator="/"&gt;&lt;/auto-breadcrumbs&gt;</code></pre>
                     </div>
 
                     <div class="component-entry" id="comp-dynamic-indexer">
@@ -262,19 +276,19 @@ import "./woosh/PageMeshSearch.js";
                     </div>
 
                     <div class="component-entry" id="comp-block-editor">
-                        <h3><code>&lt;block-editor&gt;</code> &mdash; <code>BlockEditor.js</code></h3>
-                        <p>In-place block content editor supporting raw HTML editing, bidirectional Markdown conversion (<code>MD</code> button), tag switching, attribute editing, nested container drilling, block copy/paste/reordering, undo/redo, and named snapshots.</p>
+                        <h3><code>&lt;block-editor&gt;</code> &mdash; <code>CMS/plugins/block-editor/BlockEditor.js</code></h3>
+                        <p>In-place block content editor supporting raw HTML editing, bidirectional Markdown conversion (<code>MD</code> button), tag switching, attribute editing, nested container drilling, block copy/paste/reordering, undo/redo, named snapshots, and a dedicated single-<code>&lt;pre&gt;</code> <strong>Social Mode</strong> post composer (with inline title/description/<code>rel="up"</code> breadcrumb sync, top hero image, and bottom attachments).</p>
                         <ul>
                             <li><strong>Constraint:</strong> Exactly <strong>one</strong> <code>&lt;block-editor id="woosh-editable-content"&gt;</code> instance must appear per page so undo history keys and serializer output remain unambiguous.</li>
                             <li><strong>Attributes / Properties:</strong> <code>editable</code> (boolean attribute &amp; getter/setter), <code>.value</code> (HTML getter/setter).</li>
-                            <li><strong>Methods:</strong> <code>saveVersion(label)</code>, <code>getVersions()</code>, <code>undo()</code>, <code>redo()</code>, <code>pushSnapshot()</code>.</li>
-                            <li><strong>Integration:</strong> Clicking inside a <code>&lt;form data-woosh-form&gt;</code> surfaces a <strong>Form Editor</strong> handoff button that dispatches <code>woosh:open-form-editor</code>.</li>
+                            <li><strong>Methods:</strong> <code>saveVersion(label)</code>, <code>getVersions()</code>, <code>undo()</code>, <code>redo()</code>, <code>pushSnapshot()</code>, <code>getHistoryState()</code>.</li>
+                            <li><strong>Integration:</strong> Clicking inside a <code>&lt;form data-woosh-form&gt;</code> dispatches <code>woosh:open-form-editor</code>; asset insertions dispatch <code>woosh:open-asset-uploader</code>; history updates fire <code>woosh:undo-state-changed</code>.</li>
                         </ul>
                         <pre><code>&lt;block-editor id="woosh-editable-content"&gt;&lt;/block-editor&gt;</code></pre>
                     </div>
 
                     <div class="component-entry" id="comp-form-editor">
-                        <h3><code>&lt;form-editor&gt;</code> &mdash; <code>FormEditor.js</code></h3>
+                        <h3><code>&lt;form-editor&gt;</code> &mdash; <code>CMS/plugins/form-editor/FormEditor.js</code></h3>
                         <p>Document-wide form schema and data inspector. The <code>&lt;form-editor&gt;</code> tag defines where the anchored panel sits (hidden until opened) and manages every <code>&lt;form data-woosh-form&gt;</code> anywhere on the page.</p>
                         <ul>
                             <li><strong>Form Markers:</strong> <code>data-woosh-form</code> registers a <code>&lt;form&gt;</code> as manageable; <code>data-woosh-form-target</code> marks a form for automatic preselection when opened.</li>
@@ -288,14 +302,70 @@ import "./woosh/PageMeshSearch.js";
 
                     <div class="component-entry" id="comp-woosh-ui">
                         <h3><code>&lt;woosh-ui&gt;</code> &mdash; <code>CMS/engine/WooshEngine.js</code></h3>
-                        <p>Shadow DOM authoring toolbar coordinating CMS plugins via DOM <code>CustomEvent</code>s (including role-gated <code>Meta</code> and <code>Source</code> triggers, Undo/Redo, Snapshots, <code>Orig</code> mode, Persist/Publish/Download, New Page, and Delete). See <a href="/_WOOSH_/site/docs/manual.html#save-workflow-integration">Custom JavaScript Events</a> for the event &amp; barrier API.</p>
+                        <p>Shadow DOM authoring toolbar coordinating CMS plugins via DOM <code>CustomEvent</code>s (including role-gated <code>Meta</code> and <code>Source</code> triggers, <code>AI</code>, Undo/Redo, Snapshots, Persist, Publish, Staged OPFS diffs popover, Asset Upload, Download, New Page, Delete, Install App PWA, Plugins, SRI, and Config link). Role and <code>Orig</code> preferences are configured in <code>/_WOOSH_/CMS/config.html</code>. See <a href="/_WOOSH_/site/docs/manual.html#save-workflow-integration">Custom JavaScript Events</a> for the event &amp; barrier API.</p>
                         <ul>
-                            <li><strong>Properties &amp; Methods:</strong> <code>.renderOriginal</code> (mirrors <code>&lt;html data-woosh-orig="true|false"&gt;</code>), <code>savePage()</code>, <code>isCurrentDraft()</code>, <code>getSuggestedFilename()</code>.</li>
+                            <li><strong>Properties &amp; Methods:</strong> <code>.renderOriginal</code> (mirrors <code>&lt;html data-woosh-orig="true|false"&gt;</code>), <code>savePage()</code>, <code>promoteCurrentDraft()</code>, <code>isCurrentDraft()</code>, <code>getSuggestedFilename()</code>.</li>
+                        </ul>
+                    </div>
+
+                    <div class="component-entry" id="comp-woosh-plugin-manager">
+                        <h3><code>&lt;woosh-plugin-manager&gt;</code> &mdash; <code>CMS/engine/PluginManagerPanel.js</code></h3>
+                        <p>Interactive Plugin Manager modal allowing authors to browse Engine, Vanilla, WOOSH-Aware, and CMS plugins, inspect live <code>plugin.json</code> manifests and <code>README.md</code> docs, and toggle individual plugins via <code>localStorage["woosh.pluginPrefs"]</code>.</p>
+                        <ul>
+                            <li><strong>Triggers:</strong> Toolbar <strong>Plugins</strong> button, <code>woosh:open-plugin-manager</code> custom event, or <code>?woosh_plugins=1</code> query parameter.</li>
+                        </ul>
+                    </div>
+
+                    <div class="component-entry" id="comp-woosh-meta-plugin">
+                        <h3><code>&lt;woosh-meta-plugin&gt;</code> &mdash; <code>CMS/plugins/meta-plugin/MetaPlugin.js</code></h3>
+                        <p>Role-aware metadata &amp; SEO modal orchestrator (rendering a safe SEO/OpenGraph/canonical form with Autofill in Editor Mode, or embedding <code>&lt;woosh-head-editor&gt;</code> in Admin Mode) and hosting the post-save online sitemap conflict resolution prompt.</p>
+                        <ul>
+                            <li><strong>Events:</strong> Listens to <code>woosh:open-meta-editor</code>, <code>woosh:edit-role-change</code>, <code>woosh:online-conflict</code>, <code>woosh:close-overlays</code>; fires <code>woosh:content-dirty</code> and <code>woosh:meta-updated</code>.</li>
+                        </ul>
+                    </div>
+
+                    <div class="component-entry" id="comp-woosh-page-actions">
+                        <h3><code>&lt;woosh-page-actions&gt;</code> &mdash; <code>CMS/plugins/page-actions/PageActionsPlugin.js</code></h3>
+                        <p>Decoupled page lifecycle plugin handling New Page draft creation (with automatic <code>rel="up"</code> and <code>BreadcrumbList</code> derivation), HTML/Office import cleanup (<code>oocleanup.js</code>), clean static HTML download, OPFS deletion tombstones, and named block-editor snapshots.</p>
+                        <ul>
+                            <li><strong>Events:</strong> Listens to <code>woosh:open-page-creator</code>, <code>woosh:trigger-import</code>, <code>woosh:trigger-download</code>, <code>woosh:trigger-delete</code>, <code>woosh:open-snapshot-modal</code>, <code>woosh:close-overlays</code>; fires lifecycle <code>woosh:*-create-page</code>, <code>woosh:*-import</code>, <code>woosh:*-download</code>, and <code>woosh:*-delete</code> events.</li>
+                        </ul>
+                    </div>
+
+                    <div class="component-entry" id="comp-woosh-asset-uploader">
+                        <h3><code>&lt;woosh-asset-uploader&gt;</code> &mdash; <code>CMS/plugins/asset-uploader/AssetUploaderPlugin.js</code></h3>
+                        <p>Media and file uploader staging assets into browser OPFS for instant local preview and optionally writing directly to enabled FS API, Git Worker, or Cloudflare Worker targets (with image/KV size warnings and copyable site-relative URIs).</p>
+                        <ul>
+                            <li><strong>Events:</strong> Listens to <code>woosh:open-asset-uploader</code>, <code>woosh:close-overlays</code>, <code>woosh:keypair-state-changed</code>; fires <code>woosh:asset-uploaded</code>.</li>
+                        </ul>
+                    </div>
+
+                    <div class="component-entry" id="comp-woosh-ai-panel">
+                        <h3><code>&lt;woosh-ai-panel&gt;</code> &mdash; <code>CMS/plugins/ai-panel/AiPanelPlugin.js</code></h3>
+                        <p>Optional docked BYO-key AI authoring drawer supporting Google Gemini and OpenAI-compatible endpoints configured in <code>CMS/advanced-config.html</code>, operating on live <code>&lt;block-editor&gt;</code> blocks, <code>&lt;head&gt;</code> metadata, and Admin <code>&lt;body&gt;</code> source with undo and per-operation revert controls.</p>
+                        <ul>
+                            <li><strong>Events:</strong> Listens to <code>woosh:open-ai-panel</code>, <code>woosh:close-overlays</code>, <code>woosh:ai-config-changed</code>, <code>woosh:edit-role-change</code>; fires <code>woosh:ai-panel-open</code> and <code>woosh:ai-panel-close</code>.</li>
+                        </ul>
+                    </div>
+
+                    <div class="component-entry" id="comp-woosh-cf-publisher">
+                        <h3><code>&lt;woosh-cf-publisher&gt;</code> &mdash; <code>CMS/plugins/cf-publisher/CfPublisherPlugin.js</code></h3>
+                        <p>Pre-publish checklist orchestrator displaying pending staged OPFS edits, line-by-line diffs, selective publish checkboxes, draft promotion, and discard actions across active targets (FS API, optional Cloudflare Worker, and discovered batch targets via <code>woosh:query-publish-targets</code>).</p>
+                        <ul>
+                            <li><strong>Events:</strong> Listens to <code>woosh:open-publish</code>, <code>woosh:persist-commit</code>, <code>woosh:close-overlays</code>; fires <code>woosh:query-publish-targets</code>, <code>woosh:publish-batch-target</code>, <code>woosh:promote-draft</code>.</li>
+                        </ul>
+                    </div>
+
+                    <div class="component-entry" id="comp-woosh-git-persister">
+                        <h3><code>&lt;woosh-git-persister&gt;</code> &mdash; <code>CMS/plugins/git-persister/GitPersisterPlugin.js</code></h3>
+                        <p>Headless Git Worker publishing adapter (disabled by default until configured in <code>CMS/git-worker.html</code>) performing single atomic commits across GitHub, GitLab, Codeberg/Forgejo/Gitea, or plain Git repositories via ECDSA P-256 signed requests.</p>
+                        <ul>
+                            <li><strong>Events:</strong> Listens to <code>woosh:query-publish-targets</code>, <code>woosh:persist-commit</code>, <code>woosh:publish-batch-target</code>.</li>
                         </ul>
                     </div>
 
                     <div class="component-entry" id="comp-woosh-head-editor">
-                        <h3><code>&lt;woosh-head-editor&gt;</code> &mdash; <code>CMS/plugins/HeadEditor.js</code></h3>
+                        <h3><code>&lt;woosh-head-editor&gt;</code> &mdash; <code>CMS/plugins/head-editor/HeadEditor.js</code></h3>
                         <p>Admin-only generic editor for any HTML <code>&lt;head&gt;</code> element (meta, link, base, script, style, raw JSON-LD block, and candidate Autofill scanner). In Editor Mode, <code>&lt;woosh-meta-plugin&gt;</code> renders a safe SEO form instead.</p>
                         <ul>
                             <li><strong>Methods:</strong> <code>loadFromDocument(doc, siteConfig)</code>, <code>applyToDocument(doc)</code>, <code>getJsonLdErrors()</code>, <code>closeAutofillPanel()</code>.</li>
@@ -303,7 +373,7 @@ import "./woosh/PageMeshSearch.js";
                     </div>
 
                     <div class="component-entry" id="comp-woosh-source-studio">
-                        <h3><code>&lt;woosh-source-studio&gt;</code> &mdash; <code>CMS/plugins/SourceStudio.js</code></h3>
+                        <h3><code>&lt;woosh-source-studio&gt;</code> &mdash; <code>CMS/plugins/source-studio/SourceStudio.js</code></h3>
                         <p>Admin-only code editor modal and inline page trigger overlay for editing full <code>&lt;body&gt;</code> HTML, linked/<code>@import</code>/inline CSS, <code>&lt;include-html&gt;</code> fragments, and site text files scoped by active folder, <code>rel="up"</code> parent, and <code>sitemap.html</code> child pages (with site-wide search filtering, path confinement, and text-extension rules).</p>
                         <ul>
                             <li><strong>Events:</strong> Listens to <code>woosh:open-source-studio</code>; emits <code>woosh:body-source-updated</code>, <code>woosh:fragment-updated</code>, and <code>woosh:css-updated</code>.</li>
@@ -330,17 +400,26 @@ import "./woosh/PageMeshSearch.js";
                         <pre><code>&lt;base-url-editor mode="floating"&gt;&lt;/base-url-editor&gt;</code></pre>
                     </div>
 
+                    <div class="component-entry" id="comp-woosh-sri-generator">
+                        <h3><code>&lt;woosh-sri-generator&gt;</code> &mdash; <code>CMS/plugins/sri-generator/SriGeneratorPlugin.js</code></h3>
+                        <p>Modular CMS plugin that computes SHA-384 (or SHA-256 / SHA-512) Subresource Integrity hashes over CORS via Web Crypto, validates manually pasted SRI checksums, and outputs ready-to-paste <code>&lt;script type="importmap"&gt;</code> (<code>&quot;integrity&quot;</code>) and <code>&lt;script type="module" integrity crossorigin="anonymous"&gt;</code> <code>&lt;head&gt;</code> snippets for cross-domain CMS and add-on plugin hosting.</p>
+                        <ul>
+                            <li><strong>Events:</strong> Listens to <code>woosh:open-sri-generator</code> (supports <code>{ toggle, uri, specifier }</code>) and <code>woosh:close-overlays</code>.</li>
+                            <li><strong>Methods:</strong> <code>open()</code>, <code>openWithUri(uri, specifier)</code>, <code>toggle()</code>, <code>close()</code>.</li>
+                        </ul>
+                    </div>
+
                     <div class="component-entry" id="comp-seo-auditor">
-                        <h3><code>&lt;seo-auditor&gt;</code> &mdash; <code>site/SeoAuditor.js</code> + <code>woosh/SeoAuditorAdapter.js</code></h3>
-                        <p>Audits title length, meta descriptions, canonical links, Open Graph, headings, image <code>alt</code> text, and JSON-LD. Demonstrates the <a href="#converting-generic-components">vanilla + adapter split pattern</a> (import <code>site/SeoAuditor.js</code> standalone, or load <code>SeoAuditorAdapter.js</code> for Woosh Edit Mode/save integration).</p>
+                        <h3><code>&lt;seo-auditor&gt;</code> &mdash; <code>vanilla/seo-auditor/SeoAuditor.js</code> + <code>woosh/seo-auditor-adapter/SeoAuditorAdapter.js</code></h3>
+                        <p>Audits title length, meta descriptions, canonical links, Open Graph, headings, image <code>alt</code> text, and JSON-LD. Demonstrates the <a href="#converting-generic-components">vanilla + adapter split pattern</a> (import <code>vanilla/seo-auditor/SeoAuditor.js</code> standalone, or load <code>woosh/seo-auditor-adapter/SeoAuditorAdapter.js</code> for Woosh Edit Mode/save integration).</p>
                         <ul>
                             <li><strong>Attributes:</strong> <code>enabled</code>, <code>active</code>, <code>floating</code>.</li>
-                            <li><strong>Vanilla Exports (<code>site/SeoAuditor.js</code>):</strong> <code>SeoAuditor</code>, <code>runSeoAudit(doc)</code>, <code>formatSeoReportMarkdown(audit, pathname)</code>, <code>escapeHtml(str)</code>.</li>
-                            <li><strong>Adapter Exports (<code>woosh/SeoAuditorAdapter.js</code>):</strong> <code>WooshSeoAuditor</code> (<code>&lt;woosh-seo-auditor&gt;</code>), <code>attachSeoAuditorAdapter()</code>, <code>syncSeoAuditorInstances()</code>, <code>isWooshAuditorActive()</code>.</li>
+                            <li><strong>Vanilla Exports (<code>vanilla/seo-auditor/SeoAuditor.js</code>):</strong> <code>SeoAuditor</code>, <code>runSeoAudit(doc)</code>, <code>formatSeoReportMarkdown(audit, pathname)</code>, <code>escapeHtml(str)</code>.</li>
+                            <li><strong>Adapter Exports (<code>woosh/seo-auditor-adapter/SeoAuditorAdapter.js</code>):</strong> <code>WooshSeoAuditor</code> (<code>&lt;woosh-seo-auditor&gt;</code>), <code>attachSeoAuditorAdapter()</code>, <code>syncSeoAuditorInstances()</code>, <code>isWooshAuditorActive()</code>.</li>
                             <li><strong>Methods:</strong> <code>runAudit()</code>, <code>openPanel()</code>, <code>closePanel()</code>, <code>refreshAudit()</code>.</li>
                         </ul>
                         <pre><code>&lt;!-- Standalone page --&gt;
-&lt;script type="module" src="/_WOOSH_/plugins/site/SeoAuditor.js"&gt;&lt;/script&gt;
+&lt;script type="module" src="/_WOOSH_/plugins/vanilla/seo-auditor/SeoAuditor.js"&gt;&lt;/script&gt;
 &lt;seo-auditor enabled floating&gt;&lt;/seo-auditor&gt;
 
 &lt;!-- Woosh page (via woosh.js or direct adapter) --&gt;
@@ -348,12 +427,23 @@ import "./woosh/PageMeshSearch.js";
                     </div>
 
                     <div class="component-entry" id="comp-social-share-buttons">
-                        <h3><code>&lt;social-share-buttons&gt;</code> &mdash; <code>SocialShareButtons.js</code></h3>
+                        <h3><code>&lt;social-share-buttons&gt;</code> &mdash; <code>plugins/vanilla/social-share-buttons/SocialShareButtons.js</code></h3>
                         <p>Renders share buttons for Facebook, Twitter/X, LinkedIn, Telegram, and Mastodon using live <code>window.location.href</code> and <code>document.title</code> (observed via <code>MutationObserver</code>).</p>
                         <ul>
-                            <li><strong>CSS Properties:</strong> <code>--button-bg</code>, <code>--button-hover</code>, <code>--button-text</code>, <code>--button-padding</code>, <code>--button-gap</code>, <code>--button-border-radius</code>.</li>
+                            <li><strong>CSS Properties &amp; Events:</strong> <code>--button-bg</code>, <code>--button-hover</code>, <code>--button-text</code>, <code>--button-padding</code>, <code>--button-gap</code>, <code>--button-border-radius</code>; dispatches <code>share</code> (<code>detail: { platform, url }</code>) when a button is clicked.</li>
                         </ul>
                         <pre><code>&lt;social-share-buttons&gt;&lt;/social-share-buttons&gt;</code></pre>
+                    </div>
+
+                    <div class="component-entry" id="comp-fb-autopost">
+                        <h3><code>&lt;fb-autopost&gt;</code> &mdash; <code>vanilla/fb-autopost/FbAutoPost.js</code></h3>
+                        <p>Zero-dependency Web Component that lets users import a Facebook Page Access Token (raw token, <code>.env</code> line, or JSON payload/file) into <code>sessionStorage</code> (default, tab-only) or <code>localStorage</code> (persistent), switch storage targets, and publish comments to Facebook Page posts via Graph API <code>v25.0</code>.</p>
+                        <ul>
+                            <li><strong>Attributes:</strong> <code>storage</code> (<code>"session" | "local"</code>), <code>storage-key</code> (default <code>"woosh.fbPageToken"</code>), <code>post-id</code>, <code>message</code>, <code>graph-version</code> (default <code>"v25.0"</code>), <code>heading</code>, <code>compact</code>.</li>
+                            <li><strong>Methods &amp; Exports:</strong> Element methods <code>getToken()</code>, <code>getStorageMode()</code>, <code>setStorageMode(mode)</code>, <code>importToken(rawOrJson, mode)</code>, <code>clearToken()</code>, <code>postComment(postId, message)</code>; exported helpers <code>postFacebookComment()</code>, <code>publishFacebookComment()</code>, <code>saveFacebookToken()</code>, <code>clearFacebookToken()</code>, <code>normalizeFacebookPostId()</code>.</li>
+                            <li><strong>Events:</strong> <code>fb-token-change</code>, <code>fb-post-success</code>, <code>fb-post-error</code>.</li>
+                        </ul>
+                        <pre><code>&lt;fb-autopost storage="session" post-id="1234567890_9876543210"&gt;&lt;/fb-autopost&gt;</code></pre>
                     </div>
 
                     <div class="component-entry" id="comp-paypal-button">
@@ -401,8 +491,8 @@ import "./woosh/PageMeshSearch.js";
                     </div>
 
                     <div class="component-entry" id="comp-flash-msg">
-                        <h3><code>&lt;flash-msg&gt;</code> &mdash; <code>FlashMsg.js</code></h3>
-                        <p>Reads any pending <code>flashmsg</code> key from <code>nsstore</code> (<code>sessionStorage</code>) on connect, renders its text, and clears the key immediately.</p>
+                        <h3><code>&lt;flash-msg&gt;</code> &mdash; <code>plugins/vanilla/flash-msg/FlashMsg.js</code> + <code>plugins/woosh/flash-msg-adapter/FlashMsgAdapter.js</code></h3>
+                        <p>Standalone vanilla toast banner reading any pending <code>flashmsg</code> key from <code>sessionStorage</code> or listening for <code>flash-msg</code> DOM events and auto-clearing on connect. The companion <code>FlashMsgAdapter.js</code> plugin bridges <code>woosh:flash</code> engine events into <code>&lt;flash-msg&gt;</code> instances.</p>
                         <pre><code>&lt;flash-msg&gt;&lt;/flash-msg&gt;</code></pre>
                     </div>
 
@@ -428,7 +518,7 @@ import "./woosh/PageMeshSearch.js";
                     </div>
 
                     <div class="component-entry" id="comp-i18n-provider">
-                        <h3><code>&lt;i18n-provider&gt;</code> &mdash; <code>plugins/site/I18nProvider.js</code></h3>
+                        <h3><code>&lt;i18n-provider&gt;</code> &mdash; <code>plugins/vanilla/i18n-provider/I18nProvider.js</code></h3>
                         <p>Standard, zero-dependency Web Component (integrated from <code>IntlWebComponent</code>) compliant with W3C Custom Elements and native <code>Intl</code> APIs. Translates Light DOM elements and attributes declaratively via <code>data-i18n*</code> markers, observes dynamic DOM updates with a <code>MutationObserver</code>, supports CLDR plural rules and formatted interpolation tokens, synchronizes <code>&lt;html lang&gt;</code> / <code>dir</code> (LTR &amp; RTL), and exposes <code>I18nEngine</code>, <code>i18n</code>, and <code>t()</code>.</p>
                         <ul>
                             <li><strong>Attributes:</strong> <code>locale</code> (active BCP-47 code), <code>fallback-locale</code> (default <code>"en"</code>), <code>auto-detect</code> (reads <code>navigator.language</code>), <code>target</code> (CSS selector, default <code>document.body</code>), <code>controls</code> (renders built-in Shadow DOM language switcher), <code>storage-key</code> (<code>localStorage</code> key, default <code>"i18n_active_locale"</code>).</li>
@@ -451,9 +541,9 @@ import "./woosh/PageMeshSearch.js";
                     </div>
 
                     <div class="component-entry" id="comp-page-mesh-search">
-                        <h3><code>&lt;page-mesh-search&gt;</code> &mdash; <code>plugins/woosh/PageMeshSearch.js</code> + <code>/_WOOSH_/lib/pageMesh.js</code></h3>
+                        <h3><code>&lt;page-mesh-search&gt;</code> &mdash; <code>plugins/woosh/page-mesh-search/PageMeshSearch.js</code> + <code>/_WOOSH_/lib/pageMesh.js</code></h3>
                         <p>
-                            Zero-dependency, offline-first client-side search Web Component refactored into Woosh&rsquo;s modular ES architecture. Pure indexing, tokenization, 6-language stemming (<code>en</code>, <code>es</code>, <code>fr</code>, <code>de</code>, <code>it</code>, <code>pt</code>), IndexedDB persistence (<code>PageMeshSearchDB</code> with canonical URL lookup and automatic in-memory fallback), sitemap sync, <code>WeakMap</code> pre-normalized caching, and <code>AbortSignal</code>-cancellable query ranking live as exportable functions in <code>/_WOOSH_/lib/pageMesh.js</code>, wrapped by <code>&lt;page-mesh-search&gt;</code> in <code>/_WOOSH_/plugins/woosh/PageMeshSearch.js</code>.
+                            Zero-dependency, offline-first client-side search Web Component refactored into Woosh&rsquo;s modular ES architecture. Pure indexing, tokenization, 6-language stemming (<code>en</code>, <code>es</code>, <code>fr</code>, <code>de</code>, <code>it</code>, <code>pt</code>), IndexedDB persistence (<code>PageMeshSearchDB</code> with canonical URL lookup), sitemap sync, <code>WeakMap</code> pre-normalized caching, and <code>AbortSignal</code>-cancellable query ranking live as exportable functions in <code>/_WOOSH_/lib/pageMesh.js</code>, wrapped by <code>&lt;page-mesh-search&gt;</code> in <code>/_WOOSH_/plugins/woosh/page-mesh-search/PageMeshSearch.js</code>.
                         </p>
 
                         <h4>Woosh Infrastructure &amp; Header Integration</h4>
@@ -634,30 +724,30 @@ self.addEventListener('fetch', (event) =&gt; {
                     </div>
 
                     <div class="component-entry" id="comp-meta-fallbacks">
-                        <h3><code>MetaFallbacks</code> &mdash; <code>MetaFallbacks.js</code></h3>
-                        <p>Side-effect module automatically executed at <code>DOMContentLoaded</code> via <code>register.js</code>. Populates empty <code>og:title</code>, <code>og:description</code>, <code>og:url</code>, <code>og:image</code>, <code>twitter:*</code>, <code>link[rel="canonical"]</code>, and page JSON-LD fields from live document values without overwriting explicit author-defined tags.</p>
+                        <h3><code>&lt;meta-fallbacks&gt;</code> &mdash; <code>MetaFallbacks.js</code></h3>
+                        <p>Explicit Web Component (<code>&lt;meta-fallbacks&gt;</code>) and exported <code>applyMetaFallbacks()</code> helper. When mounted in a page (or invoked manually), populates empty <code>og:title</code>, <code>og:description</code>, <code>og:url</code>, <code>og:image</code>, <code>twitter:*</code>, <code>link[rel="canonical"]</code>, and page JSON-LD fields from live document values without overwriting explicit author-defined tags.</p>
                     </div>
 
                     <div class="woosh-notice" id="converting-generic-components">
                         <h2>Example: Splitting &amp; Converting a Generic Component to Work with WOOSH</h2>
                         <p>
-                            When integrating third-party or reusable Web Components with Woosh, keep the core UI and domain logic in a framework-free <strong>vanilla component</strong> under <code>/_WOOSH_/plugins/site/</code>, and place all Woosh event wiring inside a lightweight <strong>adapter plugin</strong> under <code>/_WOOSH_/plugins/woosh/</code>.
+                            When integrating third-party or reusable Web Components with Woosh, keep the core UI and domain logic in a framework-free <strong>vanilla plugin folder</strong> under <code>/_WOOSH_/plugins/vanilla/&lt;slug&gt;/</code>, and place all Woosh event wiring inside a lightweight <strong>adapter plugin folder</strong> under <code>/_WOOSH_/plugins/woosh/&lt;slug&gt;/</code>. Each self-contained folder packages the main <code>.js</code> module, <code>index.js</code>, <code>plugin.json</code>, <code>README.md</code>, and <code>*.test.js</code>.
                         </p>
                         <p>
                             <code>&lt;seo-auditor&gt;</code> demonstrates this exact pattern in the codebase:
                         </p>
                         <ol>
                             <li>
-                                <strong>Vanilla Component (<code>/_WOOSH_/plugins/site/SeoAuditor.js</code>):</strong> Exports pure utility functions (<code>runSeoAudit(doc)</code>, <code>formatSeoReportMarkdown(audit)</code>) alongside the custom element class <code>SeoAuditor</code>. It has <em>zero imports</em> from <code>/_WOOSH_/lib/engine.js</code> or <code>/_WOOSH_/CMS/</code>, exposes generic attributes/properties (<code>enabled</code>, <code>.active</code>), and provides clean methods (<code>openPanel()</code>, <code>closePanel()</code>, <code>refreshAudit()</code>).
+                                <strong>Vanilla Component (<code>/_WOOSH_/plugins/vanilla/seo-auditor/SeoAuditor.js</code>):</strong> Exports pure utility functions (<code>runSeoAudit(doc)</code>, <code>formatSeoReportMarkdown(audit)</code>) alongside the custom element class <code>SeoAuditor</code>. It has <em>zero imports</em> from <code>/_WOOSH_/engine/</code>, <code>/_WOOSH_/lib/</code>, or <code>/_WOOSH_/CMS/</code>, exposes generic attributes/properties (<code>enabled</code>, <code>.active</code>), and provides clean methods (<code>openPanel()</code>, <code>closePanel()</code>, <code>refreshAudit()</code>).
                             </li>
                             <li>
-                                <strong>WOOSH Adapter Plugin (<code>/_WOOSH_/plugins/woosh/SeoAuditorAdapter.js</code>):</strong> Imports <code>{ SeoAuditor, runSeoAudit }</code> from <code>../site/SeoAuditor.js</code> plus <code>{ isEditMode, onWooshEvent, registerWooshPlugin, WOOSH_EVENTS }</code> from <code>../../lib/engine.js</code>. It syncs <code>el.active</code> on <code>&lt;seo-auditor&gt;</code> when <code>woosh:edit-mode-change</code> fires, calls <code>el.refreshAudit()</code> on <code>woosh:after-save</code>, and exports an optional <code>&lt;woosh-seo-auditor&gt;</code> subclass.
+                                <strong>WOOSH Adapter Plugin (<code>/_WOOSH_/plugins/woosh/seo-auditor-adapter/SeoAuditorAdapter.js</code>):</strong> Imports <code>{ SeoAuditor, runSeoAudit }</code> from <code>../../vanilla/seo-auditor/SeoAuditor.js</code> plus <code>{ isEditMode, onWooshEvent, registerWooshPlugin, WOOSH_EVENTS }</code> from <code>../../../engine/WooshBaseEngine.js</code>. It syncs <code>el.active</code> on <code>&lt;seo-auditor&gt;</code> when <code>woosh:edit-mode-change</code> fires, calls <code>el.refreshAudit()</code> on <code>woosh:after-save</code>, and exports an optional <code>&lt;woosh-seo-auditor&gt;</code> subclass.
                             </li>
                             <li>
-                                <strong>Importing in Pages:</strong> Normal Woosh pages import the adapter (either automatically through <code>/_WOOSH_/woosh.js</code> &rarr; <code>plugins/register.js</code> or directly via <code>SeoAuditorAdapter.js</code>). Pages or external static sites that only want the generic component without Woosh events import <code>/_WOOSH_/plugins/site/SeoAuditor.js</code> directly.
+                                <strong>Importing in Pages:</strong> Normal Woosh pages import the adapter (either automatically through <code>/_WOOSH_/woosh.js</code> &rarr; <code>plugins/register.js</code> or directly via <code>SeoAuditorAdapter.js</code>). Pages or external static sites that only want the generic component without Woosh events import <code>/_WOOSH_/plugins/vanilla/seo-auditor/SeoAuditor.js</code> directly.
                             </li>
                         </ol>
-                        <pre><code>// 1. Vanilla component (/_WOOSH_/plugins/site/SeoAuditor.js) — zero Woosh imports
+                        <pre><code>// 1. Vanilla component (/_WOOSH_/plugins/vanilla/seo-auditor/SeoAuditor.js) — zero Woosh imports
 export function runSeoAudit(doc = document) { /* pure DOM inspection */ }
 export class SeoAuditor extends HTMLElement {
   set active(val) { this._externalActive = Boolean(val); this.render(); }
@@ -665,14 +755,14 @@ export class SeoAuditor extends HTMLElement {
 }
 if (!customElements.get("seo-auditor")) customElements.define("seo-auditor", SeoAuditor);
 
-// 2. WOOSH adapter plugin (/_WOOSH_/plugins/woosh/SeoAuditorAdapter.js)
-import { SeoAuditor } from "../site/SeoAuditor.js";
-import { isEditMode, onWooshEvent, registerWooshPlugin, WOOSH_EVENTS } from "../../lib/engine.js";
+// 2. WOOSH adapter plugin (/_WOOSH_/plugins/woosh/seo-auditor-adapter/SeoAuditorAdapter.js)
+import { SeoAuditor } from "../../vanilla/seo-auditor/SeoAuditor.js";
+import { isEditMode, onWooshEvent, registerWooshPlugin, WOOSH_EVENTS } from "../../../engine/WooshBaseEngine.js";
 
 const sync = () =&gt; document.querySelectorAll("seo-auditor").forEach((el) =&gt; { el.active = isEditMode(); });
 onWooshEvent(WOOSH_EVENTS.EDIT_MODE_CHANGE, sync);
 onWooshEvent(WOOSH_EVENTS.AFTER_SAVE, () =&gt; document.querySelectorAll("seo-auditor").forEach((el) =&gt; el.refreshAudit()));
-registerWooshPlugin({ id: "woosh-seo-auditor", category: "woosh", tagName: "seo-auditor" });</code></pre>
+registerWooshPlugin({ id: "woosh-seo-auditor-adapter", category: "woosh", tagName: "seo-auditor" });</code></pre>
                     </div>
                 </block-editor>
             </article>

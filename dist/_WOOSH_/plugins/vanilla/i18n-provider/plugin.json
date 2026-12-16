@@ -1,0 +1,13 @@
+{
+  "id": "vanilla-i18n-provider",
+  "name": "I18n Provider",
+  "tier": "vanilla",
+  "tagName": "i18n-provider",
+  "entry": "plugins/vanilla/i18n-provider/I18nProvider.js",
+  "readme": "plugins/vanilla/i18n-provider/README.md",
+  "test": "plugins/vanilla/i18n-provider/I18nProvider.test.js",
+  "description": "Multi-language translation engine and reactive <i18n-provider> Web Component.",
+  "dependencies": [],
+  "events": ["i18n-change"],
+  "toggleable": true
+}

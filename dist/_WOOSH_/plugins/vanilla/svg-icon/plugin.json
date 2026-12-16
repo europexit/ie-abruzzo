@@ -1,0 +1,13 @@
+{
+  "id": "vanilla-svg-icon",
+  "name": "SVG Icon",
+  "tier": "vanilla",
+  "tagName": "svg-icon",
+  "entry": "plugins/vanilla/svg-icon/SvgIcon.js",
+  "readme": "plugins/vanilla/svg-icon/README.md",
+  "test": "plugins/vanilla/svg-icon/SvgIcon.test.js",
+  "description": "Inlines same-origin SVG icon assets with timeout protection and DOM caching.",
+  "dependencies": [],
+  "events": [],
+  "toggleable": true
+}

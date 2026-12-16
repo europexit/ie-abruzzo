@@ -10,7 +10,7 @@
  * @license AGPL-3.0-only
  */
 
-import { STATIC_EXPORT_WINDOW_NAME } from "../../lib/engine.js";
+import { STATIC_EXPORT_WINDOW_NAME } from "../../engine/WooshBaseEngine.js";
 import {
   DEFAULT_SITEMAP_PATH,
   loadSiteConfig,
@@ -149,14 +149,6 @@ export function buildSubfolderMetadataFiles(exportedEntries = [], config = null,
     systemFolder: resolveConfiguredSystemFolder(config),
     baseUrl: config?.baseUrl || "",
     domain: config?.domain || "",
-    sitemapXml: {
-      path: config?.sitemapXml?.path || "sitemap.xml",
-      autoGenerate: true,
-    },
-    atom: {
-      path: config?.atom?.path || "feed.xml",
-      autoGenerate: true,
-    },
   };
 
   const entryMap = new Map();
@@ -173,8 +165,8 @@ export function buildSubfolderMetadataFiles(exportedEntries = [], config = null,
     });
   }
 
-  const rawXmlRel = sanitizeArbitraryStoragePath(effectiveConfig.sitemapXml.path).relPath || "sitemap.xml";
-  const rawAtomRel = sanitizeArbitraryStoragePath(effectiveConfig.atom.path).relPath || "feed.xml";
+  const rawXmlRel = "sitemap.xml";
+  const rawAtomRel = "feed.xml";
 
   const xmlContent = buildSitemapXmlFromMap(entryMap, effectiveConfig, []);
   const feedContent = buildAtomFeedFromMap(entryMap, effectiveConfig);
@@ -197,19 +189,15 @@ export function buildSubfolderMetadataFiles(exportedEntries = [], config = null,
 
 /**
  * Discovers active, exportable website pages from the resolved `sitemap.html`
- * (checking custom configured sitemap path, website root `/sitemap.html`, and the configured system folder).
+ * (checking custom configured sitemap path and website root `/sitemap.html`).
  *
  * @param {Object|null} [configOverride=null]
  * @returns {Promise<{ pages: Array<Object>, sourcePath: string, config: Object }>}
  */
 export async function loadExportableSitemapPages(configOverride = null) {
-  const defaultSysFolder = resolveConfiguredSystemFolder();
   const config = configOverride || (await loadSiteConfig().catch(() => null)) || {
     name: { title: "WOOSH CMS", description: "" },
-    systemFolder: defaultSysFolder,
     sitemap: { path: DEFAULT_SITEMAP_PATH },
-    sitemapXml: { path: "sitemap.xml" },
-    atom: { path: "feed.xml" },
   };
 
   const sysFolder = resolveConfiguredSystemFolder(config);

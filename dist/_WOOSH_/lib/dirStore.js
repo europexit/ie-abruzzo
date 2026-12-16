@@ -30,6 +30,9 @@ function getDB() {
  * @returns {Promise<FileSystemDirectoryHandle|null>}
  */
 export async function getStoredDirHandle() {
+  if (typeof indexedDB === "undefined" || !indexedDB) {
+    return null;
+  }
   try {
     const db = await getDB();
     return new Promise((resolve, reject) => {

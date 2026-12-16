@@ -1,0 +1,13 @@
+{
+  "id": "vanilla-seo-auditor",
+  "name": "SEO Auditor",
+  "tier": "vanilla",
+  "tagName": "seo-auditor",
+  "entry": "plugins/vanilla/seo-auditor/SeoAuditor.js",
+  "readme": "plugins/vanilla/seo-auditor/README.md",
+  "test": "plugins/vanilla/seo-auditor/SeoAuditor.test.js",
+  "description": "Client-side technical SEO, metadata, structured data, and readability analyzer.",
+  "dependencies": [],
+  "events": ["seo-audit:complete"],
+  "toggleable": true
+}

@@ -287,8 +287,8 @@ export function rewriteUrlPathname(rawUrl, targetPath) {
 }
 
 /**
- * Mutates a parsed HTML Document (`doc`) in-place for a newly created draft page:
- * - Sets `<meta name="woosh-status" content="draft">`
+ * Mutates a parsed HTML Document (`doc`) in-place for a newly created page:
+ * - Sets `<meta name="woosh-status" content="draft|published">` (defaults to `"draft"`)
  * - Applies or removes `<link rel="up">` (including `title` cleanup and deduplication)
  * - Updates self-referencing canonical, Open Graph, Twitter URL, and JSON-LD URLs to `targetPath`
  *
@@ -297,22 +297,27 @@ export function rewriteUrlPathname(rawUrl, targetPath) {
  * @param {string} opts.targetPath
  * @param {string} [opts.relUpHref=""]
  * @param {string} [opts.relUpTitle=""]
+ * @param {Array<Object>|null} [opts.breadcrumbItems=null]
+ * @param {"draft"|"published"} [opts.status="draft"]
  * @returns {Document}
  */
 export function applyNewPageMetadataToDoc(
   doc,
-  { targetPath, relUpHref = "", relUpTitle = "", breadcrumbItems = null }
+  { targetPath, relUpHref = "", relUpTitle = "", breadcrumbItems = null, status = "draft" }
 ) {
   if (!doc || !doc.head) return doc;
 
-  // 1. Draft status meta
+  const normalizedStatus =
+    String(status || "").trim().toLowerCase() === "published" ? "published" : "draft";
+
+  // 1. Page status meta (draft or published)
   let statusMeta = doc.head.querySelector('meta[name="woosh-status"]');
   if (!statusMeta) {
     statusMeta = doc.createElement("meta");
     statusMeta.setAttribute("name", "woosh-status");
     doc.head.appendChild(statusMeta);
   }
-  statusMeta.setAttribute("content", "draft");
+  statusMeta.setAttribute("content", normalizedStatus);
 
   // 2. link[rel="up"] (update first & deduplicate, or remove all if empty)
   const existingUps = Array.from(doc.head.querySelectorAll('link[rel~="up"]'));

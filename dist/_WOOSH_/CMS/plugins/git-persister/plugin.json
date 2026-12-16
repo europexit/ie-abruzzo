@@ -1,0 +1,13 @@
+{
+  "id": "cms-git-persister",
+  "name": "Git Persister",
+  "tier": "cms",
+  "tagName": "woosh-git-persister",
+  "entry": "CMS/plugins/git-persister/GitPersisterPlugin.js",
+  "readme": "CMS/plugins/git-persister/README.md",
+  "test": "CMS/plugins/git-persister/GitPersisterPlugin.test.js",
+  "description": "Optional commit/push adapter committing pending changes via configured Git Worker.",
+  "dependencies": ["cms-woosh-engine"],
+  "events": ["woosh:query-publish-targets", "woosh:publish-batch-target"],
+  "toggleable": true
+}

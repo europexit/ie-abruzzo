@@ -51,6 +51,11 @@ import {
   loadSiteConfig,
   checkOnlineSitemapChanged,
   getSystemRootPrefix,
+  getCachedSiteConfig,
+  resolveToolbarConfigTarget,
+  probeLocalConfigPage,
+  detectEditingOriginContext,
+  downloadAndSyncSiteContext,
 } from "../../lib/siteConfigStore.js";
 import { getCleanHTML } from "../lib/serializer.js";
 import {
@@ -63,9 +68,12 @@ import {
 } from "../../lib/fileIO.js";
 import {
   getPendingChanges,
-  consumeLastOpfsFallbackAlert,
   readLocalPersistedText,
   normalizeSiteRelativePath,
+  listStagedChangesWithMeta,
+  getStagedDiffForPath,
+  discardStagedFile,
+  discardAllStagedFiles,
 } from "../../lib/persistStore.js";
 import { getStoredDirHandle, verifyDirPermission } from "../../lib/dirStore.js";
 import { createNSStore } from "../../lib/nsstore.js";
@@ -77,9 +85,11 @@ import {
   registerWooshPlugin,
   setOrigMode,
   getOrigSetting,
+  getSaveAsPublishedSetting,
   isAdminMode,
   isSocialMode,
-} from "../../lib/engine.js";
+} from "../../engine/WooshBaseEngine.js";
+import { isPluginEnabled } from "../../engine/pluginManager.js";
 import { detectActiveAssetTargets, getDefaultAssetDir } from "../lib/assetUploaderCore.js";
 import { fetchWithTimeout } from "../../lib/net.js";
 import {
@@ -87,14 +97,26 @@ import {
   getSuggestedFilename as deriveSuggestedFilename,
 } from "../../lib/utils.js";
 import { cmt, onCmsLocaleChange, applyCmsTranslationsToRoot } from "../lib/cmsI18n.js";
+import { attachCmsThemeSync } from "../lib/cmsTheme.js";
+import {
+  PWA_STATE_EVENT,
+  NETWORK_STATUS_EVENT,
+  getPwaState,
+  promptEditorInstall,
+} from "../lib/pwaManager.js";
 
-const wooshStore = createNSStore({ storage: localStorage, namespace: "woosh" });
+const wooshStore = createNSStore({
+  storage: typeof localStorage !== "undefined" ? localStorage : null,
+  namespace: "woosh",
+});
+
+const BaseHTMLElement = typeof HTMLElement !== "undefined" ? HTMLElement : class {};
 
 /**
  * Core floating CMS toolbar and persistence lifecycle coordinator.
  * @extends HTMLElement
  */
-export class WooshEngine extends HTMLElement {
+export class WooshEngine extends BaseHTMLElement {
   constructor() {
     super();
     this.isDirty = false;
@@ -105,6 +127,8 @@ export class WooshEngine extends HTMLElement {
     this._dragWindowListeners = [];
     this._activeWarnings = null;
     this._unsubs = [];
+    this._themeUnsub = null;
+    this._headDraftObserver = null;
 
     this.attachShadow({ mode: "open" });
     this.initWooshUi = this.initWooshUi.bind(this);
@@ -118,6 +142,8 @@ export class WooshEngine extends HTMLElement {
     this.setAttribute("data-woosh-artifact", "true");
     this.initWooshUi();
     this.initDragging();
+    this._themeUnsub?.();
+    this._themeUnsub = attachCmsThemeSync(this);
   }
 
   /**
@@ -146,6 +172,14 @@ export class WooshEngine extends HTMLElement {
     }
     this._unsubs.forEach((fn) => fn());
     this._unsubs = [];
+    if (this._themeUnsub) {
+      this._themeUnsub();
+      this._themeUnsub = null;
+    }
+    if (this._headDraftObserver) {
+      this._headDraftObserver.disconnect();
+      this._headDraftObserver = null;
+    }
     this._cleanupDragListeners();
     if (this._holdTimer) {
       clearTimeout(this._holdTimer);
@@ -278,12 +312,22 @@ export class WooshEngine extends HTMLElement {
   }
 
   /**
+   * Synchronously checks whether the current document carries `meta[name="woosh-status"][content="draft"]`.
+   * @private
+   * @returns {boolean}
+   */
+  _isDocumentDraft() {
+    if (typeof document === "undefined" || !document.head) return false;
+    const metaStatus = document.head.querySelector('meta[name="woosh-status"]');
+    return (metaStatus?.getAttribute("content") || "").trim().toLowerCase() === "draft";
+  }
+
+  /**
    * Checks whether the current document carries `meta[name="woosh-status"][content="draft"]`.
    * @returns {Promise<boolean>}
    */
   async isCurrentDraft() {
-    const metaStatus = document.head.querySelector('meta[name="woosh-status"]');
-    return metaStatus ? metaStatus.getAttribute("content") === "draft" : false;
+    return this._isDocumentDraft();
   }
 
   /**
@@ -320,6 +364,9 @@ export class WooshEngine extends HTMLElement {
         <button class="woosh-btn" id="woosh-forms-btn" title="Form Editor (manage page forms)">
           <svg-icon src="${sysRoot}/ionicons/svg/clipboard.svg" class="icon"></svg-icon> <span class="woosh-btn-label">Forms</span>
         </button>
+        <button class="woosh-btn" id="woosh-ai-btn" title="AI Page Assistant (Gemini & Anthropic)" data-cms-i18n-title="toolbar.ai.title">
+          <svg-icon src="${sysRoot}/ionicons/svg/hardware-chip.svg" class="icon"></svg-icon> <span class="woosh-btn-label" data-cms-i18n="toolbar.ai.label">AI</span>
+        </button>
 
         <div class="woosh-separator"></div>
 
@@ -343,10 +390,28 @@ export class WooshEngine extends HTMLElement {
           <span class="woosh-btn-label" data-cms-i18n="toolbar.save.label">Persist</span>
         </button>
 
+        <button
+          type="button"
+          class="woosh-btn woosh-draft-btn"
+          id="woosh-draft-btn"
+          title="Draft page: excluded from sitemaps &amp; indexers. Click to open Publish and promote."
+          data-cms-i18n-title="toolbar.draft.title"
+          data-cms-i18n-aria-label="toolbar.draft.title"
+          hidden
+        >
+          <svg-icon src="${sysRoot}/ionicons/svg/document-text.svg" class="icon"></svg-icon>
+          <span class="woosh-draft-label" data-cms-i18n="toolbar.draft.label">Draft</span>
+        </button>
+
         <button class="woosh-btn woosh-publish-btn" id="woosh-publish-btn" title="Review Pending Edits &amp; Publish" data-cms-i18n-title="toolbar.publish.title">
           <svg-icon src="${sysRoot}/ionicons/svg/cloud-upload.svg" class="icon"></svg-icon>
           <span class="woosh-btn-label" data-cms-i18n="toolbar.publish.label">Publish</span>
           <span class="woosh-pending-badge" id="woosh-pending-badge" hidden>0</span>
+        </button>
+
+        <button class="woosh-btn" id="woosh-staged-btn" title="Inspect staged OPFS diffs or discard local edits" data-cms-i18n-title="toolbar.staged.title" hidden>
+          <svg-icon src="${sysRoot}/ionicons/svg/git-compare.svg" class="icon"></svg-icon>
+          <span class="woosh-pending-badge" id="woosh-staged-count">0</span>
         </button>
 
         <button class="woosh-btn" id="woosh-upload-btn" title="Upload Asset (checking persistence targets...)" disabled>
@@ -369,6 +434,45 @@ export class WooshEngine extends HTMLElement {
         </button>
 
         <div class="woosh-spacer"></div>
+        <span class="woosh-offline-badge" id="woosh-offline-badge" hidden>
+          <svg-icon src="${sysRoot}/ionicons/svg/cloud-offline.svg" class="icon"></svg-icon>
+          <span data-cms-i18n="toolbar.offline">Offline</span>
+        </span>
+        <button
+          type="button"
+          class="woosh-btn"
+          id="woosh-install-btn"
+          title="Install WOOSH CMS Editor as an offline PWA"
+          data-cms-i18n-title="toolbar.install.title"
+          hidden
+        >
+          <svg-icon src="${sysRoot}/ionicons/svg/apps.svg" class="icon"></svg-icon>
+          <span class="woosh-btn-label" data-cms-i18n="toolbar.install.label">Install App</span>
+        </button>
+        <button
+          type="button"
+          class="woosh-btn"
+          id="woosh-plugins-btn"
+          title="Open Plugin Manager &amp; Catalog"
+          aria-label="Open Plugin Manager"
+          data-cms-i18n-title="toolbar.plugins.title"
+          data-cms-i18n-aria-label="toolbar.plugins.title"
+        >
+          <svg-icon src="${sysRoot}/ionicons/svg/extension-puzzle.svg" class="icon"></svg-icon>
+          <span class="woosh-btn-label" data-cms-i18n="toolbar.plugins.label">Plugins</span>
+        </button>
+        <button
+          type="button"
+          class="woosh-btn"
+          id="woosh-sri-btn"
+          title="SRI Integrity &amp; External URI Generator"
+          aria-label="SRI Integrity &amp; External URI Generator"
+          data-cms-i18n-title="toolbar.sri.title"
+          data-cms-i18n-aria-label="toolbar.sri.title"
+        >
+          <svg-icon src="${sysRoot}/ionicons/svg/shield-checkmark.svg" class="icon"></svg-icon>
+          <span class="woosh-btn-label" data-cms-i18n="toolbar.sri.label">SRI</span>
+        </button>
         <button
           type="button"
           class="woosh-btn"
@@ -393,6 +497,17 @@ export class WooshEngine extends HTMLElement {
         </button>
       </div>
 
+      <div id="woosh-staged-popover" class="woosh-staged-popover" hidden>
+        <div class="woosh-staged-popover-header">
+          <strong style="font-size: 13px;" data-cms-i18n="toolbar.staged.heading">Staged OPFS Modifications</strong>
+          <div style="display: flex; gap: 6px; align-items: center;">
+            <button type="button" class="woosh-btn woosh-delete-btn" id="woosh-staged-discard-all" style="min-height: 24px; padding: 2px 8px; font-size: 11px;" data-cms-i18n="publish.discardAllBtn">Discard All</button>
+            <button type="button" class="woosh-btn" id="woosh-staged-close" style="min-height: 24px; min-width: 24px; padding: 2px 7px; font-size: 11px;">✕</button>
+          </div>
+        </div>
+        <div id="woosh-staged-popover-body" class="woosh-staged-popover-body"></div>
+      </div>
+
       <div id="woosh-flash"></div>
     `;
 
@@ -407,13 +522,33 @@ export class WooshEngine extends HTMLElement {
       renderOriginal: this.renderOriginal,
       path: location.pathname,
     });
+
+    if (typeof window !== "undefined") {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get("woosh_editor") === "1" && !this._isEditing && document.querySelector("block-editor")) {
+          queueMicrotask(() => {
+            if (!this._isEditing) {
+              this.$ui.editBtn?.click();
+            }
+          });
+        }
+      } catch {}
+    }
   }
 
   _cacheUiRefs() {
     const id = (i) => this._id(i);
     this.$ui.editBtn = id("woosh-edit-btn");
     this.$ui.saveBtn = id("woosh-save-btn");
+    this.$ui.draftBtn = id("woosh-draft-btn");
     this.$ui.publishBtn = id("woosh-publish-btn");
+    this.$ui.stagedBtn = id("woosh-staged-btn");
+    this.$ui.stagedCount = id("woosh-staged-count");
+    this.$ui.stagedPopover = id("woosh-staged-popover");
+    this.$ui.stagedPopoverBody = id("woosh-staged-popover-body");
+    this.$ui.stagedCloseBtn = id("woosh-staged-close");
+    this.$ui.stagedDiscardAllBtn = id("woosh-staged-discard-all");
     this.$ui.uploadBtn = id("woosh-upload-btn");
     this.$ui.downloadBtn = id("woosh-download-btn");
     this.$ui.importBtn = id("woosh-import-btn");
@@ -422,6 +557,7 @@ export class WooshEngine extends HTMLElement {
     this.$ui.sitemapBtn = id("woosh-sitemap-btn");
     this.$ui.baseUrlBtn = id("woosh-baseurl-btn");
     this.$ui.formsBtn = id("woosh-forms-btn");
+    this.$ui.aiBtn = id("woosh-ai-btn");
     this.$ui.undoBtn = id("woosh-undo-btn");
     this.$ui.redoBtn = id("woosh-redo-btn");
     this.$ui.snapBtn = id("woosh-version-save-btn");
@@ -429,8 +565,12 @@ export class WooshEngine extends HTMLElement {
     this.$ui.deleteBtn = id("woosh-delete-btn");
     this.$ui.dirtyDot = id("woosh-dirty-dot");
     this.$ui.pendingBadge = id("woosh-pending-badge");
+    this.$ui.offlineBadge = id("woosh-offline-badge");
+    this.$ui.installBtn = id("woosh-install-btn");
     this.$ui.flash = id("woosh-flash");
     this.$ui.toolbar = id("woosh-toolbar");
+    this.$ui.pluginsBtn = id("woosh-plugins-btn");
+    this.$ui.sriBtn = id("woosh-sri-btn");
     this.$ui.configBtn = id("woosh-config-btn");
     this.$ui.toggleBtn = id("woosh-toggle-btn");
     this.$ui.toggleIcon = id("woosh-toggle-icon");
@@ -444,6 +584,7 @@ export class WooshEngine extends HTMLElement {
     const {
       editBtn,
       saveBtn,
+      draftBtn,
       publishBtn,
       uploadBtn,
       downloadBtn,
@@ -453,6 +594,7 @@ export class WooshEngine extends HTMLElement {
       sitemapBtn,
       baseUrlBtn,
       formsBtn,
+      aiBtn,
       undoBtn,
       redoBtn,
       snapBtn,
@@ -469,6 +611,9 @@ export class WooshEngine extends HTMLElement {
     this._storageHandler = (e) => {
       if (e.key === "woosh.renderOriginal") {
         setOrigMode(getOrigSetting());
+      }
+      if (e.key === "woosh.pluginPrefs" || e.key === null) {
+        this._syncRoleUi();
       }
       this._refreshUploadButtonState();
     };
@@ -563,11 +708,23 @@ export class WooshEngine extends HTMLElement {
     this._syncToggleButtonUi();
 
     this._updatePendingBadge();
-    this.isCurrentDraft().then((isDraft) => {
-      if (isDraft && publishBtn) {
-        publishBtn.title = cmt("toolbar.publish.draftTitle");
-      }
-    });
+    this._syncDraftIndicatorUi();
+
+    if (this._headDraftObserver) {
+      this._headDraftObserver.disconnect();
+      this._headDraftObserver = null;
+    }
+    if (typeof MutationObserver !== "undefined" && typeof document !== "undefined" && document.head) {
+      this._headDraftObserver = new MutationObserver(() => {
+        this._syncDraftIndicatorUi();
+      });
+      this._headDraftObserver.observe(document.head, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["name", "content"],
+      });
+    }
 
     // ── Edit Mode Toggle ──
     editBtn?.addEventListener("click", () => {
@@ -589,6 +746,10 @@ export class WooshEngine extends HTMLElement {
       editBtn.classList.toggle("active", this._isEditing);
       document.body.classList.toggle("woosh-editing", this._isEditing);
 
+      if (this._isEditing) {
+        downloadAndSyncSiteContext({ forceRefresh: false }).catch(() => {});
+      }
+
       emitWooshEvent(WOOSH_EVENTS.EDIT_MODE_CHANGE, {
         wooshUi: this,
         isEditing: this._isEditing,
@@ -606,6 +767,7 @@ export class WooshEngine extends HTMLElement {
 
     const initialContent = this._getEditableContent();
     initialContent?.addEventListener("input", () => this.markDirty());
+    this._syncUndoRedoButtons(initialContent?.getHistoryState?.());
 
     // ── Undo / Redo ──
     undoBtn?.addEventListener("click", () => {
@@ -616,6 +778,34 @@ export class WooshEngine extends HTMLElement {
       const content = this._getEditableContent();
       if (content?.redo) content.redo();
     });
+
+    // ── Toolbar Staged OPFS Diff & Discard Popover ──
+    this.$ui.stagedBtn?.addEventListener("click", () => {
+      const pop = this.$ui.stagedPopover;
+      if (!pop) return;
+      if (pop.hasAttribute("hidden")) {
+        pop.removeAttribute("hidden");
+        this._renderToolbarStagedPopover();
+      } else {
+        pop.setAttribute("hidden", "");
+      }
+    });
+    this.$ui.stagedCloseBtn?.addEventListener("click", () => {
+      this.$ui.stagedPopover?.setAttribute("hidden", "");
+    });
+    this.$ui.stagedDiscardAllBtn?.addEventListener("click", async () => {
+      await discardAllStagedFiles();
+      this.markClean();
+      this._updatePendingBadge();
+      this.$ui.stagedPopover?.setAttribute("hidden", "");
+      this.showFlash(cmt("publish.discardAllSuccess"));
+    });
+
+    // ── Editor PWA Install & Offline Status ──
+    this.$ui.installBtn?.addEventListener("click", () => {
+      promptEditorInstall().catch(() => {});
+    });
+    this._syncPwaUi();
 
     // ── Decoupled Toolbar Actions via DOM CustomEvents ──
     snapBtn?.addEventListener("click", () => {
@@ -644,6 +834,10 @@ export class WooshEngine extends HTMLElement {
       emitWooshEvent(WOOSH_EVENTS.OPEN_FORM_EDITOR, { toggle: true });
     });
 
+    aiBtn?.addEventListener("click", () => {
+      emitWooshEvent(WOOSH_EVENTS.OPEN_AI_PANEL, { toggle: true, wooshUi: this });
+    });
+
     importBtn?.addEventListener("click", () => {
       emitWooshEvent(WOOSH_EVENTS.TRIGGER_IMPORT, { wooshUi: this });
     });
@@ -669,6 +863,17 @@ export class WooshEngine extends HTMLElement {
       });
     });
 
+    draftBtn?.addEventListener("click", () => {
+      if (isPluginEnabled("cms-cf-publisher")) {
+        emitWooshEvent(WOOSH_EVENTS.OPEN_PUBLISH, {
+          renderOriginal: this.renderOriginal,
+          fromDraftNotice: true,
+        });
+      } else {
+        this.showFlash(cmt("flash.draftPublishPluginDisabled"), true);
+      }
+    });
+
     publishBtn?.addEventListener("click", () => {
       emitWooshEvent(WOOSH_EVENTS.OPEN_PUBLISH, {
         renderOriginal: this.renderOriginal,
@@ -685,20 +890,57 @@ export class WooshEngine extends HTMLElement {
       });
     });
 
+    // ── Plugin Manager & SRI Generator Modal Triggers ──
+    this.$ui.pluginsBtn?.addEventListener("click", () => {
+      emitWooshEvent(WOOSH_EVENTS.OPEN_PLUGIN_MANAGER, { toggle: true, wooshUi: this });
+    });
+
+    this.$ui.sriBtn?.addEventListener("click", () => {
+      emitWooshEvent(WOOSH_EVENTS.OPEN_SRI_GENERATOR, { toggle: true, wooshUi: this });
+    });
+
     // ── Site Configuration Navigation ──
     if (configBtn) {
-      const configUrl = new URL("../config.html", import.meta.url).href;
+      const initialTarget = resolveToolbarConfigTarget({
+        moduleUrl: import.meta.url,
+        locationLike: window.location,
+        config: getCachedSiteConfig(),
+      });
       try {
+        const targetPathname = new URL(initialTarget.url, window.location.href).pathname;
         const isConfigPage =
-          location.pathname === new URL(configUrl).pathname ||
+          location.pathname === targetPathname ||
           location.pathname.endsWith("/CMS/config.html");
         if (isConfigPage) {
           configBtn.classList.add("active");
           configBtn.setAttribute("aria-current", "page");
         }
       } catch {}
-      configBtn.addEventListener("click", () => {
-        window.location.assign(configUrl);
+      configBtn.addEventListener("click", async () => {
+        const target = resolveToolbarConfigTarget({
+          moduleUrl: import.meta.url,
+          locationLike: window.location,
+          config: getCachedSiteConfig(),
+        });
+        if (!target.isCrossOrigin) {
+          window.location.assign(target.url);
+          return;
+        }
+        if (configBtn.dataset.checking === "1") return;
+        configBtn.dataset.checking = "1";
+        try {
+          const available = await probeLocalConfigPage(target.url);
+          if (available) {
+            window.location.assign(target.url);
+          } else {
+            this.showFlash(
+              cmt("flash.localConfigMissing", { path: target.localPath }),
+              true
+            );
+          }
+        } finally {
+          delete configBtn.dataset.checking;
+        }
       });
     }
 
@@ -718,8 +960,26 @@ export class WooshEngine extends HTMLElement {
       onWooshEvent("woosh-form-change", () => this.markDirty()),
       onWooshEvent("woosh-form-editor-open", () => formsBtn?.classList.add("active")),
       onWooshEvent("woosh-form-editor-close", () => formsBtn?.classList.remove("active")),
-      onWooshEvent(WOOSH_EVENTS.PENDING_UPDATED, () => this._updatePendingBadge()),
+      onWooshEvent("woosh:ai-panel-open", () => aiBtn?.classList.add("active")),
+      onWooshEvent("woosh:ai-panel-close", () => aiBtn?.classList.remove("active")),
+      onWooshEvent(WOOSH_EVENTS.PENDING_UPDATED, () => {
+        this._updatePendingBadge();
+        if (this.$ui.stagedPopover && !this.$ui.stagedPopover.hasAttribute("hidden")) {
+          this._renderToolbarStagedPopover();
+        }
+      }),
       onWooshEvent("woosh:pending-changes-updated", () => this._updatePendingBadge()),
+      onWooshEvent("woosh:staged-discarded", () => {
+        this._updatePendingBadge();
+        if (this.$ui.stagedPopover && !this.$ui.stagedPopover.hasAttribute("hidden")) {
+          this._renderToolbarStagedPopover();
+        }
+      }),
+      onWooshEvent("woosh:undo-state-changed", (e) => {
+        this._syncUndoRedoButtons(e.detail);
+      }),
+      onWooshEvent(PWA_STATE_EVENT, () => this._syncPwaUi()),
+      onWooshEvent(NETWORK_STATUS_EVENT, () => this._syncPwaUi()),
       onWooshEvent(WOOSH_EVENTS.REQUEST_CLEAN_HTML, (e) => {
         if (typeof e.detail?.setPromise === "function") {
           const action = e.detail.action || "serialize";
@@ -746,6 +1006,7 @@ export class WooshEngine extends HTMLElement {
         }
       }),
       onWooshEvent(WOOSH_EVENTS.EDIT_ROLE_CHANGE, () => this._syncRoleUi()),
+      onWooshEvent(WOOSH_EVENTS.PLUGINS_CHANGED, () => this._syncRoleUi()),
       onWooshEvent(WOOSH_EVENTS.KEYPAIR_STATE_CHANGED, () => this._refreshUploadButtonState()),
       onWooshEvent(WOOSH_EVENTS.PROMOTE_DRAFT, (e) => {
         const promise = this.promoteCurrentDraft();
@@ -786,15 +1047,40 @@ export class WooshEngine extends HTMLElement {
 
     // ── Keyboard Shortcuts & Dirty Guard ──
     this._keydownHandler = (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === "s") {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
         e.preventDefault();
         this.savePage();
-      }
-      if ((e.ctrlKey || e.metaKey) && e.key === "e") {
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "e") {
         e.preventDefault();
         editBtn?.click();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+        const path = typeof e.composedPath === "function" ? e.composedPath() : [e.target];
+        const inControl = path.some(
+          (el) => el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable)
+        );
+        if (!inControl) {
+          const content = this._getEditableContent();
+          if (content && (this._isEditing || content.undoStack?.length > 1)) {
+            e.preventDefault();
+            if (e.shiftKey) content.redo?.();
+            else content.undo?.();
+          }
+        }
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
+        const path = typeof e.composedPath === "function" ? e.composedPath() : [e.target];
+        const inControl = path.some(
+          (el) => el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable)
+        );
+        if (!inControl) {
+          const content = this._getEditableContent();
+          if (content && (this._isEditing || content.redoStack?.length > 0)) {
+            e.preventDefault();
+            content.redo?.();
+          }
+        }
       }
       if (e.key === "Escape") {
+        this.$ui.stagedPopover?.setAttribute("hidden", "");
         emitWooshEvent("woosh:close-overlays", {});
       }
     };
@@ -818,7 +1104,6 @@ export class WooshEngine extends HTMLElement {
   async savePage() {
     const warnings = [];
     this._activeWarnings = warnings;
-    consumeLastOpfsFallbackAlert();
     beginGitPersistBatch();
 
     try {
@@ -826,6 +1111,7 @@ export class WooshEngine extends HTMLElement {
       const renderOriginal = this.renderOriginal;
       const suggestedName = this.getSuggestedFilename();
 
+      const originContext = detectEditingOriginContext(config);
       const beforeSave = await this._emitLifecycleEvent(
         WOOSH_EVENTS.BEFORE_SAVE,
         {
@@ -834,6 +1120,7 @@ export class WooshEngine extends HTMLElement {
           renderOriginal,
           isEditing: this._isEditing,
           config,
+          originContext,
         },
         { cancelable: true }
       );
@@ -848,6 +1135,18 @@ export class WooshEngine extends HTMLElement {
           return res;
         })
         .catch(() => null);
+
+      let promotedDraftOnSave = false;
+      if (getSaveAsPublishedSetting() && typeof document !== "undefined" && document.head) {
+        const metaStatus = document.head.querySelector('meta[name="woosh-status"]');
+        if (
+          metaStatus &&
+          (metaStatus.getAttribute("content") || "").trim().toLowerCase() === "draft"
+        ) {
+          metaStatus.setAttribute("content", "published");
+          promotedDraftOnSave = true;
+        }
+      }
 
       let html = await this._getCleanHTML();
       const serialized = await this._emitLifecycleEvent(
@@ -870,12 +1169,26 @@ export class WooshEngine extends HTMLElement {
         kind: "page",
       });
       this.markClean();
+      this._syncDraftIndicatorUi();
+
+      if (promotedDraftOnSave && typeof document !== "undefined" && document.head) {
+        const upHref = document.head.querySelector('link[rel~="up"]')?.getAttribute("href") || "";
+        if (upHref) {
+          await this._syncExistingParentIndexList({
+            upHref,
+            targetPath: location.pathname,
+            pageTitle:
+              document.title ||
+              normalizeSiteRelativePath(location.pathname).split("/").pop() ||
+              "index.html",
+          });
+        }
+      }
 
       await generateSitemap();
       this._updatePendingBadge();
       emitWooshEvent(WOOSH_EVENTS.SITEMAP_GENERATED, { path: location.pathname });
 
-      const fallbackAlert = res?.opfsFallbackAlert || consumeLastOpfsFallbackAlert();
       const batchFiles = endGitPersistBatch();
 
       // Dispatch decoupled remote commit event for CF Publisher & Git Persister plugins
@@ -899,11 +1212,11 @@ export class WooshEngine extends HTMLElement {
         suggestedName,
         savedDirectly: Boolean(res?.savedDirectly),
         targets: res?.targets || [],
-        opfsFallbackAlert: fallbackAlert || null,
         handle: res?.handle || null,
         html,
         renderOriginal,
         config,
+        originContext,
         onlineChangeCheck: null,
         onlineCheckPromise,
         commitResults,
@@ -913,9 +1226,7 @@ export class WooshEngine extends HTMLElement {
       const cfSavedInfo = commitResults.find((r) => r.target === "cf")?.info || null;
       const gitSavedInfo = commitResults.find((r) => r.target === "git")?.info || null;
 
-      if (fallbackAlert) {
-        this.showFlash(`⚠️ ${fallbackAlert}`, true);
-      } else if (warnings.length > 0) {
+      if (warnings.length > 0) {
         this.showFlash(
           cmt("flash.persistWarn", {
             count: warnings.length,
@@ -973,6 +1284,68 @@ export class WooshEngine extends HTMLElement {
     }
   }
 
+  async _syncExistingParentIndexList({ upHref, targetPath, pageTitle }) {
+    if (!upHref || !targetPath) return;
+    try {
+      const parentPath = "/" + resolvePath(location.pathname, upHref);
+      let parentHtml = await readLocalPersistedText(parentPath);
+
+      if (!parentHtml) {
+        const rootDirHandle = await getStoredDirHandle();
+        if (rootDirHandle && (await verifyDirPermission(rootDirHandle, true))) {
+          parentHtml = await readFileFromDir(rootDirHandle, parentPath.substring(1));
+        } else {
+          const res = await fetchWithTimeout(parentPath, { timeoutMs: 6000 });
+          if (res.ok) parentHtml = await res.text();
+        }
+      }
+
+      if (!parentHtml) return;
+      const parentDoc = new DOMParser().parseFromString(parentHtml, "text/html");
+      const indexList = parentDoc.querySelector(".woosh-dynamic-indexer-list");
+      if (!indexList) return;
+
+      const normParent = normalizeSiteRelativePath(parentPath);
+      const normCurrent = normalizeSiteRelativePath(targetPath);
+      const parentDir = normParent.includes("/")
+        ? normParent.slice(0, normParent.lastIndexOf("/") + 1)
+        : "";
+      let relLinkHref;
+      if (!parentDir) {
+        relLinkHref = `./${normCurrent}`;
+      } else if (normCurrent.startsWith(parentDir)) {
+        relLinkHref = `./${normCurrent.slice(parentDir.length)}`;
+      } else {
+        relLinkHref = `/${normCurrent}`;
+      }
+      const relLinkNoDot = relLinkHref.startsWith("./") ? relLinkHref.slice(2) : relLinkHref;
+
+      const existingLink = Array.from(indexList.querySelectorAll("a")).find((a) => {
+        const href = a.getAttribute("href");
+        return href === relLinkHref || href === relLinkNoDot || href === `/${normCurrent}`;
+      });
+      if (existingLink) return;
+
+      const li = parentDoc.createElement("li");
+      const anchor = parentDoc.createElement("a");
+      anchor.setAttribute("href", relLinkHref);
+      anchor.textContent = pageTitle;
+      li.appendChild(parentDoc.createTextNode(" "));
+      li.appendChild(anchor);
+      li.appendChild(parentDoc.createTextNode(" "));
+      indexList.appendChild(li);
+
+      const finalParentHtml = "<!DOCTYPE html>\n" + parentDoc.documentElement.outerHTML;
+      const types = [{ description: "HTML Files", accept: { "text/html": [".html", ".htm"] } }];
+      await saveFileSmart(parentPath, finalParentHtml, parentPath.split("/").pop(), types, {
+        kind: "index",
+        isDependent: true,
+      });
+    } catch (err) {
+      console.warn("Could not update parent dynamic index list on save:", err);
+    }
+  }
+
   /**
    * Promotes the active page from `draft` to `published`, injects it into its parent
    * `rel="up"` index page if needed, updates sitemap/feeds, and triggers pluggable remote commits.
@@ -982,7 +1355,6 @@ export class WooshEngine extends HTMLElement {
   async promoteCurrentDraft() {
     const warnings = [];
     this._activeWarnings = warnings;
-    consumeLastOpfsFallbackAlert();
     beginGitPersistBatch();
 
     try {
@@ -994,6 +1366,7 @@ export class WooshEngine extends HTMLElement {
       const upHref = upLink ? upLink.getAttribute("href") : "";
       const renderOriginal = this.renderOriginal;
 
+      const originContext = detectEditingOriginContext(config);
       const beforePublish = await this._emitLifecycleEvent(
         WOOSH_EVENTS.BEFORE_PUBLISH,
         {
@@ -1001,6 +1374,7 @@ export class WooshEngine extends HTMLElement {
           upHref,
           renderOriginal,
           config,
+          originContext,
         },
         { cancelable: true }
       );
@@ -1025,6 +1399,7 @@ export class WooshEngine extends HTMLElement {
         metaStatus.setAttribute("content", "published");
         document.head.appendChild(metaStatus);
       }
+      this._syncDraftIndicatorUi();
 
       const pageTitle = document.title || currentFileName;
 
@@ -1167,13 +1542,10 @@ export class WooshEngine extends HTMLElement {
       await this._reconcilePersistCommitPending(commitResults, batchFiles);
       this._updatePendingBadge();
 
-      const fallbackAlert = saveRes?.opfsFallbackAlert || consumeLastOpfsFallbackAlert();
       const gitPromotedInfo = commitResults.find((r) => r.target === "git")?.info || null;
       const cfPromotedInfo = commitResults.find((r) => r.target === "cf")?.info || null;
 
-      if (fallbackAlert) {
-        this.showFlash(`⚠️ ${fallbackAlert}`, true);
-      } else if (warnings.length > 0) {
+      if (warnings.length > 0) {
         this.showFlash(cmt("flash.draftWarn", { count: warnings.length }), true);
       } else if (cfPromotedInfo && gitPromotedInfo) {
         this.showFlash(
@@ -1515,7 +1887,26 @@ export class WooshEngine extends HTMLElement {
     const admin = isAdminMode();
     const social = isSocialMode();
     const role = admin ? "admin" : social ? "social" : "editor";
-    const { toolbar, sourceBtn, metaBtn, baseUrlBtn, formsBtn, uploadBtn } = this.$ui;
+    const {
+      toolbar,
+      editBtn,
+      undoBtn,
+      redoBtn,
+      sourceBtn,
+      metaBtn,
+      sitemapBtn,
+      baseUrlBtn,
+      formsBtn,
+      aiBtn,
+      uploadBtn,
+      publishBtn,
+      sriBtn,
+      importBtn,
+      downloadBtn,
+      cloneBtn,
+      deleteBtn,
+      snapBtn,
+    } = this.$ui;
 
     const setHidden = (el, shouldHide) => {
       if (!el) return;
@@ -1527,11 +1918,28 @@ export class WooshEngine extends HTMLElement {
       toolbar.setAttribute("data-woosh-role", role);
     }
 
-    setHidden(sourceBtn, !admin);
-    setHidden(metaBtn, social);
-    setHidden(baseUrlBtn, social);
-    setHidden(formsBtn, social);
-    setHidden(uploadBtn, social);
+    const blockEnabled = isPluginEnabled("cms-block-editor");
+    const pageActionsEnabled = isPluginEnabled("cms-page-actions");
+
+    setHidden(editBtn, !blockEnabled);
+    setHidden(undoBtn, !blockEnabled);
+    setHidden(redoBtn, !blockEnabled);
+
+    setHidden(sourceBtn, !admin || !isPluginEnabled("cms-source-studio"));
+    setHidden(metaBtn, social || !isPluginEnabled("cms-meta-plugin"));
+    setHidden(sitemapBtn, !isPluginEnabled("cms-sitemap-editor"));
+    setHidden(baseUrlBtn, social || !isPluginEnabled("cms-base-url-editor"));
+    setHidden(formsBtn, social || !isPluginEnabled("cms-form-editor"));
+    setHidden(aiBtn, !isPluginEnabled("cms-ai-panel"));
+    setHidden(uploadBtn, social || !isPluginEnabled("cms-asset-uploader"));
+    setHidden(publishBtn, !isPluginEnabled("cms-cf-publisher"));
+    setHidden(sriBtn, !isPluginEnabled("cms-sri-generator"));
+
+    setHidden(importBtn, !pageActionsEnabled);
+    setHidden(downloadBtn, !pageActionsEnabled);
+    setHidden(cloneBtn, !pageActionsEnabled);
+    setHidden(deleteBtn, !pageActionsEnabled);
+    setHidden(snapBtn, !pageActionsEnabled);
 
     if (metaBtn && !social) {
       metaBtn.title = admin
@@ -1540,15 +1948,166 @@ export class WooshEngine extends HTMLElement {
     }
   }
 
+  _syncUndoRedoButtons(state = null) {
+    const resolved = state || this._getEditableContent()?.getHistoryState?.() || null;
+    const { undoBtn, redoBtn } = this.$ui;
+    if (!resolved) return;
+    if (undoBtn) {
+      undoBtn.disabled = !resolved.canUndo;
+      undoBtn.title = resolved.undoCount > 1
+        ? `${cmt("toolbar.undo.title")} (${resolved.undoCount - 1})`
+        : cmt("toolbar.undo.title");
+    }
+    if (redoBtn) {
+      redoBtn.disabled = !resolved.canRedo;
+      redoBtn.title = resolved.redoCount > 0
+        ? `${cmt("toolbar.redo.title")} (${resolved.redoCount})`
+        : cmt("toolbar.redo.title");
+    }
+  }
+
+  _syncPwaUi() {
+    const state = getPwaState();
+    const { installBtn, offlineBadge } = this.$ui;
+    if (installBtn) {
+      if (state.isInstalledStandalone) {
+        installBtn.setAttribute("hidden", "");
+      } else {
+        installBtn.removeAttribute("hidden");
+      }
+    }
+    if (offlineBadge) {
+      if (state.isOnline) {
+        offlineBadge.setAttribute("hidden", "");
+      } else {
+        offlineBadge.removeAttribute("hidden");
+      }
+    }
+  }
+
+  async _renderToolbarStagedPopover() {
+    const body = this.$ui.stagedPopoverBody;
+    if (!body) return;
+    const items = await listStagedChangesWithMeta().catch(() => []);
+    body.textContent = "";
+
+    if (items.length === 0) {
+      const empty = document.createElement("div");
+      empty.style.cssText = "padding: 12px; text-align: center; font-size: 12px; opacity: 0.75;";
+      empty.textContent = cmt("toolbar.staged.empty");
+      body.appendChild(empty);
+      return;
+    }
+
+    for (const item of items) {
+      const wrap = document.createElement("div");
+      wrap.className = "woosh-cfw-item-wrap";
+
+      const row = document.createElement("div");
+      row.className = "woosh-cfw-checkrow";
+
+      const pathSpan = document.createElement("span");
+      pathSpan.className = "woosh-cfw-path";
+      pathSpan.style.flex = "1 1 auto";
+      pathSpan.textContent = item.urlPath || `/${item.path}`;
+      pathSpan.title = item.path;
+
+      const statusBadge = document.createElement("span");
+      statusBadge.className = `woosh-status-pill woosh-status-pill--${item.status || "modified"}`;
+      statusBadge.textContent = cmt(`publish.status.${item.status || "modified"}`);
+
+      const bytes = Number(item.size || 0);
+      const sizeSpan = document.createElement("span");
+      sizeSpan.className = "woosh-cfw-size";
+      sizeSpan.textContent = bytes >= 1024 ? `${(bytes / 1024).toFixed(1)} KiB` : `${bytes} B`;
+
+      const diffBtn = document.createElement("button");
+      diffBtn.type = "button";
+      diffBtn.className = "woosh-btn";
+      diffBtn.style.cssText = "min-height: 22px; padding: 2px 7px; font-size: 11px;";
+      diffBtn.textContent = cmt("publish.diffBtn");
+
+      const discardBtn = document.createElement("button");
+      discardBtn.type = "button";
+      discardBtn.className = "woosh-btn woosh-delete-btn";
+      discardBtn.style.cssText = "min-height: 22px; padding: 2px 7px; font-size: 11px;";
+      discardBtn.textContent = cmt("publish.discardBtn");
+
+      const diffBox = document.createElement("div");
+      diffBox.className = "woosh-diff-box";
+      diffBox.setAttribute("hidden", "");
+
+      diffBtn.addEventListener("click", async () => {
+        const isHidden = diffBox.hasAttribute("hidden");
+        if (!isHidden) {
+          diffBox.setAttribute("hidden", "");
+          diffBtn.textContent = cmt("publish.diffBtn");
+          return;
+        }
+        diffBtn.textContent = cmt("publish.hideDiffBtn");
+        diffBox.removeAttribute("hidden");
+        diffBox.textContent = "...";
+        const diffData = await getStagedDiffForPath(item.path).catch(() => null);
+        diffBox.textContent = "";
+        if (!diffData) return;
+        if (diffData.status === "deleted") {
+          const note = document.createElement("div");
+          note.className = "woosh-diff-note";
+          note.textContent = cmt("publish.deletedDiffNote");
+          diffBox.appendChild(note);
+        } else if (diffData.isBinary) {
+          const note = document.createElement("div");
+          note.className = "woosh-diff-note";
+          note.textContent = cmt("publish.binaryDiffNote", {
+            contentType: diffData.contentType || "application/octet-stream",
+            size: diffData.size || 0,
+          });
+          diffBox.appendChild(note);
+        } else if (Array.isArray(diffData.diff) && diffData.diff.length > 0) {
+          for (const line of diffData.diff) {
+            const el = document.createElement("span");
+            el.className = `woosh-diff-line woosh-diff-line--${line.type}`;
+            el.textContent = line.type === "add" ? `+ ${line.text}` : line.type === "del" ? `- ${line.text}` : line.text;
+            diffBox.appendChild(el);
+          }
+        } else {
+          const note = document.createElement("div");
+          note.className = "woosh-diff-note";
+          note.textContent = cmt("publish.noTextChanges");
+          diffBox.appendChild(note);
+        }
+      });
+
+      discardBtn.addEventListener("click", async () => {
+        await discardStagedFile(item.path);
+        this._updatePendingBadge();
+        await this._renderToolbarStagedPopover();
+        this.showFlash(cmt("publish.discardSuccess", { path: item.path }));
+      });
+
+      row.append(pathSpan, statusBadge, sizeSpan, diffBtn, discardBtn);
+      wrap.append(row, diffBox);
+      body.appendChild(wrap);
+    }
+  }
+
   _updatePendingBadge() {
-    const badge = this.$ui.pendingBadge;
-    if (!badge) return;
     const count = getPendingChanges().length;
-    badge.textContent = String(count);
-    if (count > 0) {
-      badge.removeAttribute("hidden");
-    } else {
-      badge.setAttribute("hidden", "");
+    const badge = this.$ui.pendingBadge;
+    if (badge) {
+      badge.textContent = String(count);
+      if (count > 0) badge.removeAttribute("hidden");
+      else badge.setAttribute("hidden", "");
+    }
+    const stagedBtn = this.$ui.stagedBtn;
+    const stagedCount = this.$ui.stagedCount;
+    if (stagedBtn && stagedCount) {
+      stagedCount.textContent = String(count);
+      if (count > 0) stagedBtn.removeAttribute("hidden");
+      else {
+        stagedBtn.setAttribute("hidden", "");
+        this.$ui.stagedPopover?.setAttribute("hidden", "");
+      }
     }
   }
 
@@ -1596,15 +2155,28 @@ export class WooshEngine extends HTMLElement {
     );
   }
 
+  _syncDraftIndicatorUi() {
+    const isDraft = this._isDocumentDraft();
+    const { draftBtn, publishBtn } = this.$ui;
+    if (draftBtn) {
+      if (isDraft) draftBtn.removeAttribute("hidden");
+      else draftBtn.setAttribute("hidden", "");
+      const draftTitle = cmt("toolbar.draft.title");
+      draftBtn.title = draftTitle;
+      draftBtn.setAttribute("aria-label", draftTitle);
+    }
+    if (publishBtn) {
+      publishBtn.title = isDraft
+        ? cmt("toolbar.publish.draftTitle")
+        : cmt("toolbar.publish.title");
+    }
+  }
+
   _applyTranslations() {
     applyCmsTranslationsToRoot(this.shadowRoot);
     this._syncToggleButtonUi();
     this._refreshUploadButtonState();
-    this.isCurrentDraft().then((isDraft) => {
-      if (isDraft && this.$ui.publishBtn) {
-        this.$ui.publishBtn.title = cmt("toolbar.publish.draftTitle");
-      }
-    });
+    this._syncDraftIndicatorUi();
   }
 }
 
@@ -1614,7 +2186,7 @@ if (typeof customElements !== "undefined" && !customElements.get("woosh-ui")) {
 
 registerWooshPlugin({
   id: "cms-woosh-engine",
-  category: "cms",
+  category: "engine",
   tagName: "woosh-ui",
   description: "Core CMS floating toolbar and DOM-event lifecycle coordinator.",
 });

@@ -83,6 +83,17 @@
                         <div id="woosh-error-msg" class="woosh-error" role="alert"></div>
                         <div id="woosh-warning-msg" class="woosh-warning-alert" role="alert" aria-live="polite"></div>
 
+                        <div id="origin-context-banner" class="origin-context-banner" role="status" aria-live="polite">
+                            <div class="origin-context-meta">
+                                <span id="origin-context-badge" class="origin-context-badge">Detecting URL Context...</span>
+                                <span id="origin-context-details">Inspecting sitemap.html custom meta tags and localStorage cache...</span>
+                            </div>
+                            <button type="button" class="config-btn secondary config-btn--sm" id="btn-open-recovery-modal">
+                                <svg-icon src="../ionicons/svg/search.svg" class="icon"></svg-icon>
+                                <span>Locate / Import sitemap.html</span>
+                            </button>
+                        </div>
+
                         <!-- ═══ EDIT MODE TOGGLE ═══ -->
                         <div class="settings-panel">
                             <h3><svg-icon src="../ionicons/svg/pencil.svg" class="icon"></svg-icon> <span>Edit Mode</span></h3>
@@ -147,7 +158,7 @@
                             <div class="role-mode-section" id="cms-language-section">
                                 <div class="role-mode-header">
                                     <h4>
-                                        <svg-icon src="../ionicons/svg/globe-outline.svg" class="icon"></svg-icon>
+                                        <svg-icon src="../ionicons/svg/globe.svg" class="icon"></svg-icon>
                                         <span data-cms-i18n="config.lang.heading">CMS Interface Language</span>
                                     </h4>
                                 </div>
@@ -210,118 +221,66 @@
                                     <div>Make sure you keep a backed-up original copy of your website with all dynamic tags intact before overwriting source files.</div>
                                 </div>
                             </div>
+
+                            <div class="orig-mode-section" id="save-published-section">
+                                <div class="orig-mode-header">
+                                    <h4>
+                                        <svg-icon src="../ionicons/svg/cloud-upload.svg" class="icon"></svg-icon>
+                                        <span data-cms-i18n="config.publishMode.heading">Default Save Status (Skip Draft Workflow)</span>
+                                    </h4>
+                                </div>
+                                <div class="settings-group">
+                                    <label class="switch">
+                                        <input type="checkbox" id="config-save-published-toggle" aria-label="Save as published instead of draft" data-cms-i18n-aria-label="config.publishMode.ariaLabel" />
+                                        <span class="slider"></span>
+                                    </label>
+                                    <div>
+                                        <div class="settings-label" onclick="document.getElementById('config-save-published-toggle').click()" data-cms-i18n-html="config.publishMode.toggleLabelHtml">
+                                            Save new pages and Persist edits directly as <code>published</code> instead of <code>draft</code>
+                                        </div>
+                                        <div class="status-text" id="config-save-published-status">
+                                            Draft workflow is ON — newly created pages start as drafts (excluded from sitemaps &amp; indexers) until promoted in Publish.
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
 
-                        <!-- ═══ PERSISTENCE & LOCAL PREVIEW OPTIONS ═══ -->
-                        <div class="settings-panel" id="persist-options-panel">
-                            <h3><svg-icon src="../ionicons/svg/save.svg" class="icon"></svg-icon> <span>Persistence &amp; Local Preview Options</span></h3>
-                            <p>Choose where clicking <strong>Persist</strong> stores edited pages and their dependent artifacts (<code>sitemap.html</code>, <code>sitemap.xml</code>, <code>feed.xml</code>, directory indexes, and search indexes). Browser capabilities are checked automatically below.</p>
-
-                            <div class="woosh-form-group persist-checkbox-row" id="persist-row-opfs">
-                                <div class="persist-option-header">
-                                    <label class="checkbox-label">
-                                        <input type="checkbox" id="persist-use-opfs" />
-                                        <span><strong>OPFS via Service Worker</strong> &mdash; store edits in Origin Private File System and serve them live in this browser so you can test edits directly</span>
-                                    </label>
-                                    <span id="cap-badge-opfs" class="cap-status">Checking...</span>
-                                </div>
-                                <p class="woosh-help-text" id="persist-opfs-help" hidden>Automatically falls back to Service Worker Cache (with an alert) if OPFS is unsupported or blocked in the current browser.</p>
+                        <!-- ═══ ADVANCED CONFIGURATION (DOMAIN, BASE URL, PERSISTENCE & AI KEYS) LINK ═══ -->
+                        <div class="settings-panel" id="advanced-config-link-panel">
+                            <h3><svg-icon src="../ionicons/svg/construct.svg" class="icon"></svg-icon> <span>Advanced Configuration (Domain, Persistence &amp; AI Keys)</span></h3>
+                            <p>Configure optional production Domain &amp; Base URL overrides, local preview storage (OPFS / Service Worker Cache), Local Master Directory access, <code>/woosh-sw.js</code> caching rules, and <strong>AI Providers &amp; API Keys</strong> (Gemini &amp; OpenAI-compatible APIs).</p>
+                            <div id="advanced-link-panel-status" class="status-text" style="margin-bottom: 0.9rem;">Status: Checking...</div>
+                            <div class="btn-row">
+                                <a href="./advanced-config.html" class="config-btn secondary" style="text-decoration: none;">
+                                    <svg-icon src="../ionicons/svg/construct.svg" class="icon"></svg-icon>
+                                    <span>Open Advanced Configuration</span>
+                                </a>
                             </div>
+                        </div>
 
-                            <div class="woosh-form-group persist-checkbox-row" id="persist-row-sw-cache">
-                                <div class="persist-option-header">
-                                    <label class="checkbox-label">
-                                        <input type="checkbox" id="persist-use-sw-cache" />
-                                        <span><strong>Service Worker Cache</strong> &mdash; store edits in Cache Storage (<code>woosh-sw-edits-v1</code>) served by <code>/woosh-sw.js</code></span>
-                                    </label>
-                                    <span id="cap-badge-sw-cache" class="cap-status">Checking...</span>
-                                </div>
+                        <!-- ═══ PROFILE MANAGER LINK ═══ -->
+                        <div class="settings-panel" id="profile-manager-link-panel">
+                            <h3><svg-icon src="../ionicons/svg/person-circle.svg" class="icon"></svg-icon> <span>Browser Settings Profile Manager</span></h3>
+                            <p>Save, load, and optionally password-protect all WOOSH settings residing in this browser (role, language, <code>Orig</code>, persistence, AI config/skills, workers, and plugin prefs) so developers can issue preconfigured profiles to Social or Editor users.</p>
+                            <div class="btn-row">
+                                <a href="./profile-manager.html" class="config-btn secondary" style="text-decoration: none;">
+                                    <svg-icon src="../ionicons/svg/person-circle.svg" class="icon"></svg-icon>
+                                    <span>Open Profile Manager</span>
+                                </a>
                             </div>
+                        </div>
 
-                            <div class="woosh-form-group persist-checkbox-row" id="persist-row-download">
-                                <div class="persist-option-header">
-                                    <label class="checkbox-label">
-                                        <input type="checkbox" id="persist-use-download" />
-                                        <span><strong>Download Edits</strong> &mdash; download edited pages and regenerated sitemaps/feeds as files</span>
-                                    </label>
-                                    <span id="cap-badge-download" class="cap-status">Checking...</span>
-                                </div>
-                            </div>
-
-                            <div class="woosh-form-group persist-checkbox-row" id="persist-row-fs-api">
-                                <div class="persist-option-header">
-                                    <label class="checkbox-label">
-                                        <input type="checkbox" id="persist-use-fs-api" checked />
-                                        <span><strong>File System Access API (Local Master Directory)</strong> &mdash; write edits directly into your connected site folder</span>
-                                    </label>
-                                    <span id="cap-badge-fs-api" class="cap-status">Checking...</span>
-                                </div>
-
-                                <div class="persist-fs-dir-subbox" id="fs-master-dir-subbox">
-                                    <h4>Local Master Directory</h4>
-                                    <p class="woosh-help-text" style="margin-bottom: 0.65rem;">Connect a local site folder so pages, sitemaps, and indexes write directly when File System Access API persistence is enabled.</p>
-                                    <div id="folder-status" class="status-text status-text--folder">
-                                        Checking directory handle...
-                                    </div>
-                                    <div id="folder-validation-warning" class="woosh-warning-alert" role="alert" aria-live="polite"></div>
-                                    <div class="btn-row">
-                                        <button type="button" class="config-btn primary config-btn--sm" id="btn-select-folder">
-                                            <svg-icon src="../ionicons/svg/folder.svg" class="icon"></svg-icon>
-                                            <span>Select Local Master Directory</span>
-                                        </button>
-                                        <button type="button" class="config-btn secondary disconnect-btn config-btn--sm" id="btn-disconnect-folder">
-                                            <svg-icon src="../ionicons/svg/close.svg" class="icon"></svg-icon>
-                                            <span>Disconnect Directory</span>
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div id="persist-opfs-fallback-alert" class="woosh-warning-alert" role="alert"></div>
-
-                            <div class="persist-subbox" id="persist-sw-options-subbox" hidden>
-                                <div class="woosh-form-group woosh-form-group--borderless">
-                                    <label for="persist-sw-precache-path">Service Worker Startup Precache Path</label>
-                                    <input type="text" id="persist-sw-precache-path" value="" placeholder="/&lt;system-folder&gt;/cached" />
-                                    <p class="woosh-help-text">Website folder path (e.g. <code>/_WOOSH_/cached</code> by default) whose assets (such as <code>include-html</code> partials and logos) are precached when the Service Worker starts so they load instantaneously on every page. The generated <code>/woosh-sw.js</code> lives at your site root (<code>/</code>) so it needs zero custom HTTP headers (no <code>Service-Worker-Allowed</code>).</p>
-                                    <div id="sw-status-text" class="status-text" style="margin-top: 0.5rem;">Checking Service Worker status...</div>
-                                    <div class="btn-row btn-row--compact">
-                                        <button type="button" class="config-btn secondary config-btn--sm" id="btn-sw-regenerate">
-                                            <svg-icon src="../ionicons/svg/code-slash.svg" class="icon"></svg-icon>
-                                            <span>Regenerate /woosh-sw.js</span>
-                                        </button>
-                                        <button type="button" class="config-btn secondary config-btn--sm" id="btn-sw-warm-precache">
-                                            <svg-icon src="../ionicons/svg/flash.svg" class="icon"></svg-icon>
-                                            <span>Warm SW Precache</span>
-                                        </button>
-                                        <button type="button" class="config-btn secondary config-btn--sm" id="btn-sw-clear-precache">
-                                            <svg-icon src="../ionicons/svg/refresh.svg" class="icon"></svg-icon>
-                                            <span>Clear SW Assets Precache</span>
-                                        </button>
-                                        <button type="button" class="config-btn secondary config-btn--sm" id="btn-sw-clear-edits">
-                                            <svg-icon src="../ionicons/svg/trash.svg" class="icon"></svg-icon>
-                                            <span>Clear Local Preview Edits</span>
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div class="btn-row btn-row--compact" style="margin-top: 0.85rem;">
-                                <button type="button" class="config-btn primary config-btn--sm" id="btn-persist-save">
-                                    <svg-icon src="../ionicons/svg/checkmark.svg" class="icon"></svg-icon>
-                                    <span>Save Persistence Options</span>
-                                </button>
-                            </div>
-
-                            <div class="persist-subbox" id="persist-pending-subbox">
-                                <h4>Pending Edits Since Last Publication</h4>
-                                <div id="persist-pending-status" class="status-text status-text--folder" style="margin-bottom: 0.75rem;">Checking pending queue...</div>
-                                <div class="btn-row btn-row--compact">
-                                    <button type="button" class="btn-danger config-btn--sm" id="btn-clear-pending">
-                                        <svg-icon src="../ionicons/svg/trash.svg" class="icon"></svg-icon>
-                                        <span>Clear Pending Queue</span>
-                                    </button>
-                                </div>
+                        <!-- ═══ DEDICATED LOCAL FOLDER (FS API) PUBLISH LINK ═══ -->
+                        <div class="settings-panel" id="fs-publish-link-panel">
+                            <h3><svg-icon src="../ionicons/svg/folder.svg" class="icon"></svg-icon> <span>Local Folder Publishing (&ldquo;Local Folder&rdquo;)</span></h3>
+                            <p>Connect your local site directory with the File System Access API, review line diffs for staged OPFS changes, discard edits, and write files or deletions directly to disk.</p>
+                            <div id="fs-link-panel-status" class="status-text" style="margin-bottom: 0.9rem;">Status: Checking...</div>
+                            <div class="btn-row">
+                                <a href="./fs-publish.html" class="config-btn primary" style="text-decoration: none;">
+                                    <svg-icon src="../ionicons/svg/folder.svg" class="icon"></svg-icon>
+                                    <span>Open Local Folder Publishing &amp; Diff Panel</span>
+                                </a>
                             </div>
                         </div>
 
@@ -331,7 +290,7 @@
                             <p>Keypair authentication, Worker endpoint configuration, download links, and Wrangler deployment instructions now have their own dedicated configuration page.</p>
                             <div id="cf-link-panel-status" class="status-text" style="margin-bottom: 0.9rem;">Status: Checking...</div>
                             <div class="btn-row">
-                                <a href="./cf-worker.html" class="config-btn primary" style="text-decoration: none;">
+                                <a href="./cf-worker.html" class="config-btn secondary" style="text-decoration: none;">
                                     <svg-icon src="../ionicons/svg/key.svg" class="icon"></svg-icon>
                                     <span>Open CF Worker Configuration &amp; Deploy Guide</span>
                                 </a>
@@ -348,6 +307,19 @@
                                     <svg-icon src="../ionicons/svg/git-branch.svg" class="icon"></svg-icon>
                                     <span>Open Git Worker Configuration &amp; Deploy Guide</span>
                                 </a>
+                            </div>
+                        </div>
+
+                        <!-- ═══ EDITOR PWA INSTALL ═══ -->
+                        <div class="settings-panel" id="editor-pwa-panel">
+                            <h3><svg-icon src="../ionicons/svg/phone-portrait.svg" class="icon"></svg-icon> <span>Installable Editor App (PWA)</span></h3>
+                            <p>Install the WOOSH Editor shell as a standalone offline app so you can edit pages into OPFS without an active internet connection and publish when back online.</p>
+                            <div id="editor-pwa-status" class="status-text" style="margin-bottom: 0.9rem;">Checking Editor PWA state...</div>
+                            <div class="btn-row">
+                                <button type="button" class="config-btn primary" id="btn-install-editor-pwa">
+                                    <svg-icon src="../ionicons/svg/download.svg" class="icon"></svg-icon>
+                                    <span>Install WOOSH Editor App</span>
+                                </button>
                             </div>
                         </div>
 
@@ -534,60 +506,9 @@
                                 </div>
 
                                 <div class="woosh-form-group">
-                                    <label for="config-systemFolder">System Folder Name</label>
-                                    <input type="text" id="config-systemFolder" name="systemFolder" placeholder="_WOOSH_" required />
-                                    <p class="woosh-help-text">The folder containing shared components.</p>
-                                </div>
-
-                                <div class="woosh-form-group">
                                     <label for="config-sitemapPath">HTML Sitemap Filename / Path</label>
                                     <input type="text" id="config-sitemapPath" name="sitemap.path" placeholder="/sitemap.html" required />
-                                    <p class="woosh-help-text">Path relative to the website root (default <code>/sitemap.html</code> at site root, or <code>_WOOSH_/sitemap.html</code>).</p>
-                                </div>
-
-                                <div class="woosh-form-group">
-                                    <label for="config-sitemapXmlPath">Search Engine XML Sitemap Filename</label>
-                                    <input type="text" id="config-sitemapXmlPath" name="sitemapXml.path" placeholder="sitemap.xml" required />
-                                    <p class="woosh-help-text">The standard XML sitemap for search engines (e.g. <code>sitemap.xml</code>).</p>
-                                </div>
-
-                                <div class="woosh-form-group">
-                                    <label for="config-atomPath">Atom Feed Filename / Path</label>
-                                    <input type="text" id="config-atomPath" name="atom.path" placeholder="feed.xml" required />
-                                    <p class="woosh-help-text">The Atom 1.0 syndication feed for site updates and RSS/feed readers (e.g. <code>feed.xml</code>).</p>
-                                </div>
-
-                                <div class="woosh-form-group">
-                                    <label for="config-baseUrl">Base URL (optional)</label>
-                                    <input type="url" id="config-baseUrl" name="baseUrl" placeholder="https://example.com" />
-                                    <p class="woosh-help-text">The full canonical URL of your published site (e.g. <code>https://example.com</code> or <code>http://localhost:8000</code>). Used for canonical meta tags, social sharing, Atom feeds, and sitemap URLs.</p>
-                                </div>
-
-                                <div class="woosh-form-group">
-                                    <label for="config-domain">Domain (optional)</label>
-                                    <input type="text" id="config-domain" name="domain" placeholder="example.com" />
-                                    <p class="woosh-help-text">The production hostname of your site (e.g. <code>example.com</code>). Used in sitemaps and feeds to override local test hosts. Automatically derived from Base URL if empty.</p>
-                                </div>
-
-                                <div class="woosh-form-group">
-                                    <label class="checkbox-label">
-                                        <input type="checkbox" id="config-autogen" name="sitemap.autoGenerate" checked />
-                                        <span>Auto-generate HTML sitemap on page save</span>
-                                    </label>
-                                </div>
-
-                                <div class="woosh-form-group">
-                                    <label class="checkbox-label">
-                                        <input type="checkbox" id="config-sitemapXmlAutogen" name="sitemapXml.autoGenerate" checked />
-                                        <span>Auto-generate search engine XML sitemap (sitemap.xml) on page save</span>
-                                    </label>
-                                </div>
-
-                                <div class="woosh-form-group">
-                                    <label class="checkbox-label">
-                                        <input type="checkbox" id="config-atomAutogen" name="atom.autoGenerate" checked />
-                                        <span>Auto-generate Atom 1.0 feed (feed.xml) on page save</span>
-                                    </label>
+                                    <p class="woosh-help-text">Path relative to the website root (default <code>/sitemap.html</code>). Search engine <code>/sitemap.xml</code> and Atom <code>/feed.xml</code> are always kept in sync automatically, and the WOOSH system folder is auto-detected from script location.</p>
                                 </div>
 
                                 <div class="woosh-separator"></div>
@@ -637,7 +558,7 @@
                                     <p class="woosh-help-text">Global author or founder entity for site-level metadata.</p>
                                 </div>
 
-                                <div class="woosh-form-group">
+                                <div class="woosh-form-group woosh-form-group--borderless">
                                     <label for="config-jsonld-raw">Global JSON-LD Structured Data (JSON Snippet)</label>
                                     <textarea id="config-jsonld-raw" class="jsonld-textarea" name="jsonLd.raw" rows="9" placeholder='{ "@context": "https://schema.org", ... }'></textarea>
                                     <p class="woosh-help-text">Source of truth for global JSON-LD saved into the configured <code>sitemap.html</code>. You can tweak the form fields above or directly edit this JSON snippet.</p>
@@ -651,11 +572,6 @@
                                             <span>Format &amp; Validate JSON</span>
                                         </button>
                                     </div>
-                                </div>
-
-                                <div class="woosh-form-group woosh-form-group--borderless">
-                                    <label for="config-version">WOOSH CMS Version</label>
-                                    <input type="text" id="config-version" name="version" readonly value="2.0.0" />
                                 </div>
 
                                 <div class="form-actions">
@@ -673,12 +589,17 @@
 
                         <!-- ═══ HISTORY & STORAGE ═══ -->
                         <div class="settings-panel">
-                            <h3><svg-icon src="../ionicons/svg/document-text.svg" class="icon"></svg-icon> <span>History &amp; Storage</span></h3>
-                            <p>Manage undo data and page versions stored in your browser.</p>
+                            <h3><svg-icon src="../ionicons/svg/document-text.svg" class="icon"></svg-icon> <span>Offline Site Index &amp; History Storage</span></h3>
+                            <p>Manage IndexedDB site configuration/structure sync and per-page undo/redo history.</p>
 
                             <div class="settings-group settings-group--vertical">
-                                <div class="status-text" id="storage-info">Calculating storage usage...</div>
+                                <div class="status-text" id="idb-structure-status">Checking IndexedDB site index...</div>
+                                <div class="status-text" id="storage-info">Calculating IndexedDB history usage...</div>
                                 <div class="history-btn-row">
+                                    <button type="button" class="config-btn secondary" id="btn-resync-site-context">
+                                        <svg-icon src="../ionicons/svg/refresh.svg" class="icon"></svg-icon>
+                                        <span>Re-sync Site Context to IndexedDB</span>
+                                    </button>
                                     <button type="button" class="config-btn secondary" id="btn-prune-day">
                                         <svg-icon src="../ionicons/svg/trash.svg" class="icon"></svg-icon>
                                         <span>Delete older than 24h</span>
@@ -692,11 +613,105 @@
                                         <span>Clear All History</span>
                                     </button>
                                 </div>
+                                <div id="history-clear-confirm" class="woosh-inline-confirm" role="alertdialog" aria-labelledby="history-clear-confirm-copy">
+                                    <span id="history-clear-confirm-copy"><strong>Delete ALL per-page undo/redo snapshots and saved versions across IndexedDB?</strong> This cannot be undone.</span>
+                                    <div class="btn-row btn-row--compact" style="margin-top: 0;">
+                                        <button type="button" class="btn-danger config-btn--sm" id="btn-clear-all-confirm">Yes, Clear All</button>
+                                        <button type="button" class="config-btn secondary config-btn--sm" id="btn-clear-all-cancel">Cancel</button>
+                                    </div>
+                                </div>
                             </div>
                         </div>
 
                         <div class="config-back-link">
                             <a href="/">&larr; Back to pages</a>
+                            &middot;
+                            <a href="./profile-manager.html">Profile Manager</a>
+                            &middot;
+                            <a href="./advanced-config.html">Advanced Configuration</a>
+                        </div>
+                    </div>
+
+                    <!-- ═══ MISSING SITEMAP CATCH-22 RECOVERY MODAL ═══ -->
+                    <div id="sitemap-recovery-overlay" class="sitemap-recovery-overlay" role="dialog" aria-modal="true" aria-labelledby="recovery-modal-title" hidden>
+                        <div class="sitemap-recovery-modal">
+                            <div class="sitemap-recovery-header">
+                                <h3 id="recovery-modal-title">
+                                    <svg-icon src="../ionicons/svg/map.svg" class="icon"></svg-icon>
+                                    <span>Locate or Create <code>sitemap.html</code></span>
+                                </h3>
+                                <button type="button" class="config-btn secondary config-btn--sm" id="btn-recovery-close" aria-label="Close modal">✕</button>
+                            </div>
+                            <p class="sitemap-recovery-desc">
+                                Site configuration is stored in custom <code>&lt;meta&gt;</code> tags inside your site's <code>sitemap.html</code> (which also declares its own custom path). No configured sitemap was found automatically, so choose how to configure Edit Mode:
+                            </p>
+                            <div id="recovery-tried-paths" class="sitemap-recovery-tried" hidden></div>
+                            <div id="recovery-modal-error" class="woosh-error" role="alert" style="margin-bottom: 0.75rem;"></div>
+
+                            <div class="sitemap-recovery-tabs" role="tablist" aria-label="Sitemap recovery options">
+                                <button type="button" role="tab" class="sitemap-recovery-tab is-active" id="recovery-tab-path" aria-selected="true" data-recovery-tab="path">Enter Custom Path</button>
+                                <button type="button" role="tab" class="sitemap-recovery-tab" id="recovery-tab-file" aria-selected="false" data-recovery-tab="file">Browse File</button>
+                                <button type="button" role="tab" class="sitemap-recovery-tab" id="recovery-tab-create" aria-selected="false" data-recovery-tab="create">Create Starter Sitemap</button>
+                            </div>
+
+                            <!-- Option 1: Enter Custom Path -->
+                            <div id="recovery-panel-path" class="sitemap-recovery-panel" role="tabpanel">
+                                <div class="woosh-form-group" style="margin-bottom: 0.65rem;">
+                                    <label for="recovery-custom-path">Site-Relative Path to <code>sitemap.html</code></label>
+                                    <input type="text" id="recovery-custom-path" placeholder="/sitemap.html or /nav/sitemap.html" value="/sitemap.html" />
+                                    <p class="woosh-help-text">Enter where your configured HTML sitemap is hosted on this site.</p>
+                                </div>
+                                <div class="btn-row" style="margin-top: 0.5rem;">
+                                    <button type="button" class="config-btn primary config-btn--sm" id="btn-recovery-load-path">
+                                        <svg-icon src="../ionicons/svg/search.svg" class="icon"></svg-icon>
+                                        <span>Load &amp; Cache Configuration</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Option 2: Browse File / Master Directory -->
+                            <div id="recovery-panel-file" class="sitemap-recovery-panel" role="tabpanel" hidden>
+                                <div class="woosh-form-group" style="margin-bottom: 0.65rem;">
+                                    <label for="recovery-file-input">Select local <code>sitemap.html</code> file</label>
+                                    <input type="file" id="recovery-file-input" accept=".html,.htm" />
+                                    <p class="woosh-help-text">Parses custom <code>&lt;meta&gt;</code> tags directly from the selected file and caches configuration in <code>localStorage</code>.</p>
+                                </div>
+                                <div id="recovery-file-preview" class="sitemap-recovery-file-preview" hidden></div>
+                                <div class="woosh-form-group" style="margin-bottom: 0.65rem;">
+                                    <label for="recovery-file-path">Target Site Path (declared or override)</label>
+                                    <input type="text" id="recovery-file-path" placeholder="/sitemap.html" value="/sitemap.html" />
+                                </div>
+                                <div class="btn-row" style="margin-top: 0.5rem; flex-wrap: wrap;">
+                                    <button type="button" class="config-btn primary config-btn--sm" id="btn-recovery-apply-file" disabled>
+                                        <svg-icon src="../ionicons/svg/checkmark.svg" class="icon"></svg-icon>
+                                        <span>Use Selected File</span>
+                                    </button>
+                                    <button type="button" class="config-btn secondary config-btn--sm" id="btn-recovery-pick-dir">
+                                        <svg-icon src="../ionicons/svg/folder.svg" class="icon"></svg-icon>
+                                        <span>Connect Master Directory &amp; Rescan</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Option 3: Create Starter Sitemap -->
+                            <div id="recovery-panel-create" class="sitemap-recovery-panel" role="tabpanel" hidden>
+                                <div class="sitemap-recovery-grid">
+                                    <div class="woosh-form-group" style="margin-bottom: 0.55rem;">
+                                        <label for="recovery-create-title">Site Title</label>
+                                        <input type="text" id="recovery-create-title" value="My Website" required />
+                                    </div>
+                                    <div class="woosh-form-group" style="margin-bottom: 0.55rem;">
+                                        <label for="recovery-create-path">Sitemap Path</label>
+                                        <input type="text" id="recovery-create-path" value="/sitemap.html" required />
+                                    </div>
+                                </div>
+                                <div class="btn-row" style="margin-top: 0.5rem;">
+                                    <button type="button" class="config-btn primary config-btn--sm" id="btn-recovery-create-btn">
+                                        <svg-icon src="../ionicons/svg/add.svg" class="icon"></svg-icon>
+                                        <span>Create Starter sitemap.html &amp; Configure</span>
+                                    </button>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </article>
@@ -709,7 +724,14 @@
 
         <script type="module">
             import { createNSStore } from "../lib/nsstore.js";
-            import { getEditRole, setEditRole, getOrigSetting, setOrigSetting } from "../lib/engine.js";
+            import {
+                getEditRole,
+                setEditRole,
+                getOrigSetting,
+                setOrigSetting,
+                getSaveAsPublishedSetting,
+                setSaveAsPublishedSetting,
+            } from "../engine/WooshBaseEngine.js";
             import {
                 getCmsLanguagePref,
                 setCmsLanguagePref,
@@ -723,34 +745,30 @@
                 DEFAULT_SITEMAP_PATH,
                 loadSiteConfig,
                 saveSiteConfig,
-                resolveConfiguredSystemFolder,
+                downloadAndSyncSiteContext,
+                discoverAndLoadSitemapConfig,
+                extractConfigFromSitemapHtml,
+                hasSitemapConfigMetaTags,
+                getCachedSiteConfig,
+                cacheSiteConfig,
+                detectEditingOriginContext,
                 resolveConfiguredSitemapUrlPath,
             } from "../lib/siteConfigStore.js";
-            import { reindexSitemapFromXml } from "../lib/sitemap-generator.js";
-            import { getStoredDirHandle, storeDirHandle, clearStoredDirHandle, verifyDirPermission, validateMasterDirectory } from "../lib/dirStore.js";
-            import { writeFileToDir, downloadAsBlob } from "../lib/fileIO.js";
-            import { generateRootServiceWorkerScript } from "../lib/swGenerator.js";
-            import { formatStorageInfo, pruneHistory, clearAllHistory } from "./lib/historyStorage.js";
+            import { getIdbSiteStructure } from "../lib/idbStore.js";
+            import { reindexSitemapFromXml, buildSitemapHtmlFromMap } from "../lib/sitemap-generator.js";
+            import { getStoredDirHandle, storeDirHandle, verifyDirPermission } from "../lib/dirStore.js";
+            import { formatStorageInfoAsync, pruneHistory, clearAllHistory } from "./lib/historyStorage.js";
+            import { PWA_STATE_EVENT, getPwaState, promptEditorInstall } from "./lib/pwaManager.js";
+            import { loadAiConfig } from "./lib/aiConfigStore.js";
             import {
                 runBulkStaticExport,
                 loadExportableSitemapPages,
                 sanitizeExportSubfolderName,
             } from "./lib/staticExporter.js";
-            import { escapeHtml, extractDomainFromUrl, sanitizeDomain } from "../lib/utils.js";
+            import { escapeHtml } from "../lib/utils.js";
             import {
                 loadPersistPrefs,
-                savePersistPrefs,
-                probeOpfsSupport,
                 probeAllPersistenceCapabilities,
-                syncServiceWorkerWithPrefs,
-                warmSwPrecache,
-                clearSwPrecache,
-                clearLocalPreviewEdits,
-                getSwStatus,
-                getPendingChanges,
-                clearPendingChanges,
-                normalizePrecachePath,
-                getDefaultPrecachePath,
             } from "../lib/persistStore.js";
 
             const wooshStore = createNSStore({ storage: localStorage, namespace: "woosh" });
@@ -759,42 +777,81 @@
             const successMsg = document.getElementById("woosh-success-msg");
             const errorMsg = document.getElementById("woosh-error-msg");
             const warningMsg = document.getElementById("woosh-warning-msg");
-            const folderStatus = document.getElementById("folder-status");
-            const folderValidationWarning = document.getElementById("folder-validation-warning");
 
-            const btnSelectFolder = document.getElementById("btn-select-folder");
-            const btnDisconnectFolder = document.getElementById("btn-disconnect-folder");
-
-            const domainInput = document.getElementById("config-domain");
-            const baseUrlInput = document.getElementById("config-baseUrl");
-
-            let isDomainUserModified = false;
             let loadedSiteConfig = null;
+            let browserCaps = null;
             let warningTimeoutId = null;
             let onRoleChangedForExport = null;
             let onFolderStatusForExport = null;
+            let pendingReturnToUrl = null;
+            let recoveryParsedFile = null;
 
-            function getActiveDefaultPrecache() {
-                return getDefaultPrecachePath(resolveConfiguredSystemFolder(loadedSiteConfig, import.meta.url));
+            const originContextBanner = document.getElementById("origin-context-banner");
+            const originContextBadge = document.getElementById("origin-context-badge");
+            const originContextDetails = document.getElementById("origin-context-details");
+            const btnOpenRecoveryModal = document.getElementById("btn-open-recovery-modal");
+
+            function getSafeReturnToUrl() {
+                try {
+                    const params = new URLSearchParams(window.location.search);
+                    const raw = params.get("returnTo");
+                    if (!raw || !raw.trim()) return null;
+                    const resolved = new URL(raw.trim(), window.location.origin);
+                    if (resolved.origin !== window.location.origin) return null;
+                    if (/\/CMS\/config\.html$/i.test(resolved.pathname)) return null;
+                    return resolved.href;
+                } catch {
+                    return null;
+                }
             }
 
-            // Live derivation of domain from base URL
-            baseUrlInput.addEventListener("input", () => {
-                const derived = extractDomainFromUrl(baseUrlInput.value);
-                if (derived && (!domainInput.value || !isDomainUserModified)) {
-                    domainInput.value = derived;
-                }
-            });
+            function updateOriginContextBanner(configData, { sourcePath = null, cached = Boolean(getCachedSiteConfig()) } = {}) {
+                if (!originContextBanner || !originContextBadge || !originContextDetails) return;
+                const ctx = detectEditingOriginContext(configData);
+                originContextBanner.classList.remove("origin-context-banner--local", "origin-context-banner--live", "origin-context-banner--missing");
 
-            domainInput.addEventListener("input", () => {
-                isDomainUserModified = true;
-            });
-
-            domainInput.addEventListener("blur", () => {
-                if (domainInput.value) {
-                    domainInput.value = sanitizeDomain(domainInput.value);
+                if (!configData) {
+                    originContextBanner.classList.add("origin-context-banner--missing");
+                    originContextBadge.textContent = "Site Configuration Required";
+                    originContextDetails.textContent =
+                        "No cached configuration found in localStorage and sitemap.html could not be auto-discovered.";
+                    return;
                 }
-            });
+
+                const sourceDesc = sourcePath ? `Source: ${sourcePath}` : `Sitemap: ${resolveConfiguredSitemapUrlPath(configData)}`;
+                const cacheDesc = cached ? "localStorage cached" : "not cached";
+
+                if (ctx.isLocalDev) {
+                    originContextBanner.classList.add("origin-context-banner--local");
+                    originContextBadge.textContent = "Editing Context: Local Dev Server";
+                    const targetLabel = ctx.configuredBaseUrl || ctx.configuredDomain || "none set (relative canonical URLs)";
+                    originContextDetails.textContent = `${ctx.currentOrigin || window.location.host} -> production target: ${targetLabel} (${sourceDesc}, ${cacheDesc}).`;
+                } else {
+                    originContextBanner.classList.add("origin-context-banner--live");
+                    originContextBadge.textContent = "Editing Context: Own Live Address";
+                    originContextDetails.textContent = `${ctx.currentOrigin || window.location.origin} (${sourceDesc}, ${cacheDesc}). Online conflict self-check skipped.`;
+                }
+            }
+
+            function updateAdvancedLinkStatus(configData = loadedSiteConfig) {
+                const statusEl = document.getElementById("advanced-link-panel-status");
+                if (!statusEl) return;
+                const prefs = loadPersistPrefs();
+                const targets = [];
+                if (prefs.useFsApi) targets.push("Local Directory");
+                if (prefs.useOpfs) targets.push("OPFS");
+                if (prefs.useSwCache) targets.push("SW Cache");
+                if (prefs.useDownload) targets.push("Download");
+                const aiCfg = loadAiConfig();
+                const aiReady = [];
+                if (aiCfg.geminiApiKey) aiReady.push("Gemini");
+                if (aiCfg.openaiApiKey) aiReady.push("OpenAI");
+                const aiSummary = aiReady.length > 0 ? aiReady.join(" & ") : "No keys set";
+                const originSummary = configData?.baseUrl || configData?.domain || "Auto (live origin)";
+                const targetsSummary = targets.length > 0 ? targets.join(", ") : "None selected";
+                statusEl.textContent = `Origin override: ${originSummary} · Persist targets: ${targetsSummary} · AI keys: ${aiSummary}`;
+                statusEl.className = "status-text status-text--enabled";
+            }
 
             function showSuccess(msg) {
                 successMsg.textContent = msg;
@@ -824,101 +881,49 @@
                 }, 9000);
             }
 
-            function renderFolderValidationWarning(validation, dirName = "") {
-                if (!folderValidationWarning) return;
-                if (!validation || validation.ok || !Array.isArray(validation.warnings) || validation.warnings.length === 0) {
-                    folderValidationWarning.innerHTML = "";
-                    folderValidationWarning.classList.remove("visible");
-                    return;
-                }
-                const itemsHtml = validation.warnings
-                    .map((msg) => `<li>${escapeHtml(msg)}</li>`)
-                    .join("");
-                folderValidationWarning.innerHTML = `
-                    <div class="woosh-warning-alert-title">
-                        <strong>Directory check warning for &ldquo;${escapeHtml(dirName)}&rdquo;:</strong>
-                        This may not be the right directory.
-                    </div>
-                    <ul class="woosh-warning-alert-list">${itemsHtml}</ul>
-                `;
-                folderValidationWarning.classList.add("visible");
-            }
-
-            // ── Directory Handle Management ──
+            // ── Directory Handle Status Check (for Local Folder link card & Bulk Static Export) ──
             async function updateFolderStatus() {
+                const fsLinkStatusEl = document.getElementById("fs-link-panel-status");
                 if (!("showDirectoryPicker" in window)) {
-                    folderStatus.innerHTML = "<span class='folder-status--error'>Unsupported in this browser: Directory Picker API is unavailable.</span>";
-                    btnDisconnectFolder.classList.remove("visible");
-                    renderFolderValidationWarning(null);
+                    if (fsLinkStatusEl) {
+                        fsLinkStatusEl.textContent = "Status: Unsupported in this browser";
+                        fsLinkStatusEl.className = "status-text status-text--disabled";
+                    }
                     onFolderStatusForExport?.(false, "");
                     return null;
                 }
                 const handle = await getStoredDirHandle();
                 if (!handle) {
-                    folderStatus.innerHTML = "<span class='folder-status--error'>No local site directory connected.</span>";
-                    btnDisconnectFolder.classList.remove("visible");
-                    renderFolderValidationWarning(null);
+                    if (fsLinkStatusEl) {
+                        fsLinkStatusEl.textContent = "Status: No local master directory connected";
+                        fsLinkStatusEl.className = "status-text status-text--disabled";
+                    }
                     onFolderStatusForExport?.(false, "");
                     return null;
                 }
                 const permitted = await verifyDirPermission(handle, true);
                 if (permitted) {
-                    const activeConfig = loadedSiteConfig || (await loadSiteConfig().catch(() => null));
-                    const validation = await validateMasterDirectory(handle, { config: activeConfig });
-                    renderFolderValidationWarning(validation, handle.name);
-                    if (validation.ok) {
-                        folderStatus.innerHTML = `<span class='folder-status--connected'>Connected to directory: <b>${escapeHtml(handle.name)}</b> (Read/Write access active)</span>`;
-                    } else {
-                        folderStatus.innerHTML = `<span class='folder-status--warning'>Connected to directory: <b>${escapeHtml(handle.name)}</b> (Read/Write access active &mdash; check warning below)</span>`;
+                    if (fsLinkStatusEl) {
+                        fsLinkStatusEl.textContent = `Status: Connected to "${handle.name}"`;
+                        fsLinkStatusEl.className = "status-text status-text--enabled";
                     }
-                    btnDisconnectFolder.classList.add("visible");
                     onFolderStatusForExport?.(true, handle.name);
-                    return validation;
+                    return { ok: true };
                 } else {
-                    folderStatus.innerHTML = `<span class='folder-status--warning'>Directory <b>${escapeHtml(handle.name)}</b> is saved, but permission is required. Click below to grant access.</span>`;
-                    btnDisconnectFolder.classList.add("visible");
-                    renderFolderValidationWarning(null);
+                    if (fsLinkStatusEl) {
+                        fsLinkStatusEl.textContent = `Status: Permission needed for "${handle.name}"`;
+                        fsLinkStatusEl.className = "status-text status-text--disabled";
+                    }
                     onFolderStatusForExport?.(false, handle.name, true);
                     return null;
                 }
             }
 
-            btnSelectFolder.addEventListener("click", async () => {
-                try {
-                    if (!("showDirectoryPicker" in window)) {
-                        showError("Directory Picker API is not supported in this browser.");
-                        return;
-                    }
-                    const handle = await window.showDirectoryPicker({ mode: "readwrite" });
-                    await storeDirHandle(handle);
-                    const validation = await updateFolderStatus();
-                    if (validation && !validation.ok) {
-                        showWarning(
-                            `Warning: "${handle.name}" was connected, but ${validation.warnings.join(" ")}`
-                        );
-                    } else {
-                        showWarning("");
-                        showSuccess(`Directory "${handle.name}" connected.`);
-                    }
-                } catch (err) {
-                    if (err.name !== "AbortError") {
-                        showError("Directory selection failed: " + err.message);
-                    }
-                }
-            });
-
-            btnDisconnectFolder.addEventListener("click", async () => {
-                await clearStoredDirHandle();
-                showWarning("");
-                await updateFolderStatus();
-                showSuccess("Local directory disconnected.");
-            });
-
             const btnOpenSitemapEditor = document.getElementById("btn-open-sitemap-editor");
             if (btnOpenSitemapEditor) {
                 btnOpenSitemapEditor.addEventListener("click", async () => {
                     if (!customElements.get("sitemap-editor")) {
-                        await import("./plugins/SitemapEditor.js");
+                        await import("./plugins/sitemap-editor/SitemapEditor.js");
                     }
                     let ed = document.querySelector("sitemap-editor");
                     if (!ed) {
@@ -958,7 +963,7 @@
             function buildDefaultGlobalJsonLd(configData = {}) {
                 const siteTitle = document.getElementById("config-title")?.value || configData.name?.title || "My Website";
                 const siteDesc = document.getElementById("config-desc")?.value || configData.name?.description || "";
-                const baseUrl = document.getElementById("config-baseUrl")?.value || configData.baseUrl || "/";
+                const baseUrl = configData.baseUrl || loadedSiteConfig?.baseUrl || "/";
                 const type = document.getElementById("config-jsonld-type")?.value || configData.jsonLd?.type || "WebSite";
                 const name = document.getElementById("config-jsonld-name")?.value || configData.jsonLd?.name || siteTitle;
                 const pubType = document.getElementById("config-jsonld-publisher-type")?.value || configData.jsonLd?.publisher?.type || "Organization";
@@ -1013,56 +1018,54 @@
                 });
             }
 
-            // ── Load current configuration ──
-            async function loadConfig() {
-                try {
-                    const configData = await loadSiteConfig();
-                    loadedSiteConfig = configData || null;
-                    if (configData) {
-                        document.getElementById("config-title").value = configData.name?.title || "My Website";
-                        document.getElementById("config-desc").value = configData.name?.description || "";
-                        document.getElementById("config-systemFolder").value = resolveConfiguredSystemFolder(configData, import.meta.url);
-                        document.getElementById("config-sitemapPath").value = resolveConfiguredSitemapUrlPath(configData);
-                        document.getElementById("config-sitemapXmlPath").value = configData.sitemapXml?.path || "sitemap.xml";
-                        document.getElementById("config-atomPath").value = configData.atom?.path || "feed.xml";
-                        document.getElementById("config-domain").value = configData.domain || "";
-                        document.getElementById("config-baseUrl").value = configData.baseUrl || "";
-                        document.getElementById("config-autogen").checked = configData.sitemap?.autoGenerate !== false;
-                        document.getElementById("config-sitemapXmlAutogen").checked = configData.sitemapXml?.autoGenerate !== false;
-                        document.getElementById("config-atomAutogen").checked = configData.atom?.autoGenerate !== false;
-                        document.getElementById("config-version").value = configData.version || "2.0.0";
+            function populateConfigForm(configData) {
+                loadedSiteConfig = configData || null;
+                updateAdvancedLinkStatus(loadedSiteConfig);
+                if (!configData) return;
+                document.getElementById("config-title").value = configData.name?.title || "My Website";
+                document.getElementById("config-desc").value = configData.name?.description || "";
+                document.getElementById("config-sitemapPath").value = resolveConfiguredSitemapUrlPath(configData);
 
-                        // Load Global JSON-LD metadata
-                        const jld = configData.jsonLd || {};
-                        const jldTypeEl = document.getElementById("config-jsonld-type");
-                        const jldNameEl = document.getElementById("config-jsonld-name");
-                        const jldPubTypeEl = document.getElementById("config-jsonld-publisher-type");
-                        const jldPubNameEl = document.getElementById("config-jsonld-publisher-name");
-                        const jldPubLogoEl = document.getElementById("config-jsonld-publisher-logo");
-                        const jldAuthorNameEl = document.getElementById("config-jsonld-author-name");
-                        const jldRawEl = document.getElementById("config-jsonld-raw");
+                // Load Global JSON-LD metadata
+                const jld = configData.jsonLd || {};
+                const jldTypeEl = document.getElementById("config-jsonld-type");
+                const jldNameEl = document.getElementById("config-jsonld-name");
+                const jldPubTypeEl = document.getElementById("config-jsonld-publisher-type");
+                const jldPubNameEl = document.getElementById("config-jsonld-publisher-name");
+                const jldPubLogoEl = document.getElementById("config-jsonld-publisher-logo");
+                const jldAuthorNameEl = document.getElementById("config-jsonld-author-name");
+                const jldRawEl = document.getElementById("config-jsonld-raw");
 
-                        if (jldTypeEl) jldTypeEl.value = jld.type || (jld.parsed && jld.parsed["@type"]) || "WebSite";
-                        if (jldNameEl) jldNameEl.value = jld.name || (jld.parsed && jld.parsed.name) || configData.name?.title || "";
-                        if (jldPubTypeEl) jldPubTypeEl.value = jld.publisher?.type || (jld.parsed?.publisher?.["@type"]) || "Organization";
-                        if (jldPubNameEl) jldPubNameEl.value = jld.publisher?.name || (jld.parsed?.publisher?.name) || configData.name?.title || "";
-                        if (jldPubLogoEl) jldPubLogoEl.value = (typeof jld.publisher?.logo === "string" ? jld.publisher.logo : (jld.publisher?.logo?.url || jld.parsed?.publisher?.logo?.url || jld.parsed?.publisher?.logo)) || "./logo.svg";
-                        if (jldAuthorNameEl) jldAuthorNameEl.value = jld.author?.name || (jld.parsed?.author?.name) || "";
+                if (jldTypeEl) jldTypeEl.value = jld.type || (jld.parsed && jld.parsed["@type"]) || "WebSite";
+                if (jldNameEl) jldNameEl.value = jld.name || (jld.parsed && jld.parsed.name) || configData.name?.title || "";
+                if (jldPubTypeEl) jldPubTypeEl.value = jld.publisher?.type || (jld.parsed?.publisher?.["@type"]) || "Organization";
+                if (jldPubNameEl) jldPubNameEl.value = jld.publisher?.name || (jld.parsed?.publisher?.name) || configData.name?.title || "";
+                if (jldPubLogoEl) jldPubLogoEl.value = (typeof jld.publisher?.logo === "string" ? jld.publisher.logo : (jld.publisher?.logo?.url || jld.parsed?.publisher?.logo?.url || jld.parsed?.publisher?.logo)) || "./logo.svg";
+                if (jldAuthorNameEl) jldAuthorNameEl.value = jld.author?.name || (jld.parsed?.author?.name) || "";
 
-                        if (jldRawEl) {
-                            if (jld.raw && typeof jld.raw === "string") {
-                                jldRawEl.value = jld.raw;
-                            } else if (jld.parsed) {
-                                jldRawEl.value = JSON.stringify(jld.parsed, null, 2);
-                            } else if (configData.jsonLd && Object.keys(configData.jsonLd).length > 0) {
-                                jldRawEl.value = JSON.stringify(configData.jsonLd, null, 2);
-                            } else {
-                                jldRawEl.value = JSON.stringify(buildDefaultGlobalJsonLd(configData), null, 2);
-                            }
-                        }
+                if (jldRawEl) {
+                    if (jld.raw && typeof jld.raw === "string") {
+                        jldRawEl.value = jld.raw;
+                    } else if (jld.parsed) {
+                        jldRawEl.value = JSON.stringify(jld.parsed, null, 2);
+                    } else if (configData.jsonLd && Object.keys(configData.jsonLd).length > 0) {
+                        jldRawEl.value = JSON.stringify(configData.jsonLd, null, 2);
+                    } else {
+                        jldRawEl.value = JSON.stringify(buildDefaultGlobalJsonLd(configData), null, 2);
                     }
+                }
+            }
+
+            // ── Load current configuration ──
+            async function loadConfig({ forceRefresh = false } = {}) {
+                try {
+                    const configData = await loadSiteConfig({ forceRefresh });
+                    populateConfigForm(configData);
+                    updateOriginContextBanner(configData);
+                    return configData;
                 } catch (err) {
                     console.error("Failed to load config:", err);
+                    return null;
                 }
             }
 
@@ -1086,23 +1089,10 @@
                     }
                 }
 
-                // Sanitize Base URL and Domain
-                if (data.baseUrl && data.baseUrl.trim()) {
-                    let base = data.baseUrl.trim();
-                    if (!/^https?:\/\//i.test(base)) {
-                        base = "https://" + base;
-                    }
-                    data.baseUrl = base;
-                    document.getElementById("config-baseUrl").value = base;
-                }
-
-                if (data.domain) {
-                    data.domain = sanitizeDomain(data.domain);
-                    document.getElementById("config-domain").value = data.domain;
-                } else if (data.baseUrl) {
-                    data.domain = extractDomainFromUrl(data.baseUrl);
-                    document.getElementById("config-domain").value = data.domain;
-                }
+                // Preserve Advanced Configuration fields (baseUrl & domain)
+                const existingMeta = loadedSiteConfig || getCachedSiteConfig() || {};
+                data.baseUrl = existingMeta.baseUrl || "";
+                data.domain = existingMeta.domain || "";
 
                 // Parse and validate Global JSON-LD raw string
                 if (data.jsonLd) {
@@ -1120,26 +1110,20 @@
                 }
 
                 try {
-                    const prevSysFolder = resolveConfiguredSystemFolder(loadedSiteConfig, import.meta.url);
                     const result = await saveSiteConfig(data);
                     if (result.aborted) return;
-                    const nextSysFolder = resolveConfiguredSystemFolder(data, import.meta.url);
-                    if (nextSysFolder !== prevSysFolder) {
-                        const prevDefaultPrecache = getDefaultPrecachePath(prevSysFolder);
-                        const currentPrefs = loadPersistPrefs();
-                        if (!currentPrefs.swPrecachePath || currentPrefs.swPrecachePath === prevDefaultPrecache) {
-                            const nextPrecache = getDefaultPrecachePath(nextSysFolder);
-                            const updatedPrefs = savePersistPrefs({ swPrecachePath: nextPrecache });
-                            if (persistPrecacheInput) {
-                                persistPrecacheInput.value = nextPrecache;
-                                persistPrecacheInput.placeholder = nextPrecache;
-                            }
-                            syncServiceWorkerWithPrefs(updatedPrefs).catch(() => {});
-                        }
-                    }
                     await loadConfig();
                     await updateFolderStatus();
-                    showSuccess("Configuration saved successfully.");
+                    await refreshStorageInfo();
+                    updateOriginContextBanner(data, { sourcePath: result.path, cached: true });
+                    showSuccess("Configuration saved to sitemap meta tags and cached in localStorage.");
+                    if (pendingReturnToUrl) {
+                        const dest = pendingReturnToUrl;
+                        pendingReturnToUrl = null;
+                        setTimeout(() => {
+                            window.location.replace(dest);
+                        }, 300);
+                    }
                 } catch (err) {
                     showError("Failed to save configuration: " + err.message);
                 }
@@ -1270,6 +1254,9 @@
 
             onCmsLocaleChange(() => {
                 syncCmsLanguageUi();
+                if (typeof syncSavePublishedUi === "function") {
+                    syncSavePublishedUi(getSaveAsPublishedSetting());
+                }
             });
 
             [langAutoRadio, langEnRadio, langItRadio].forEach((radio) => {
@@ -1314,359 +1301,172 @@
                 );
             });
 
+            // ── Save as Published (Skip Draft Workflow) Toggle ──
+            const savePublishedSection = document.getElementById("save-published-section");
+            const savePublishedToggle = document.getElementById("config-save-published-toggle");
+            const savePublishedStatusEl = document.getElementById("config-save-published-status");
+
+            function syncSavePublishedUi(enabled) {
+                const isPublished = Boolean(enabled);
+                if (savePublishedSection) {
+                    applyCmsTranslationsToRoot(savePublishedSection);
+                }
+                if (savePublishedToggle) savePublishedToggle.checked = isPublished;
+                if (savePublishedStatusEl) {
+                    if (isPublished) {
+                        savePublishedStatusEl.textContent = cmt("config.publishMode.statusPublished");
+                        savePublishedStatusEl.className = "status-text status-text--enabled";
+                    } else {
+                        savePublishedStatusEl.textContent = cmt("config.publishMode.statusDraft");
+                        savePublishedStatusEl.className = "status-text status-text--disabled";
+                    }
+                }
+            }
+
+            syncSavePublishedUi(getSaveAsPublishedSetting());
+
+            savePublishedToggle?.addEventListener("change", (e) => {
+                const enabled = setSaveAsPublishedSetting(e.target.checked);
+                syncSavePublishedUi(enabled);
+                showSuccess(
+                    enabled
+                        ? cmt("config.publishMode.savedPublished")
+                        : cmt("config.publishMode.savedDraft")
+                );
+            });
+
             window.addEventListener("storage", (e) => {
                 if (e.key === "woosh.renderOriginal") {
                     syncOrigUi(getOrigSetting());
+                } else if (e.key === "woosh.saveAsPublished") {
+                    syncSavePublishedUi(getSaveAsPublishedSetting());
                 } else if (e.key === "woosh.editRole") {
                     syncRoleUi(getEditRole());
                 } else if (e.key === "woosh" || e.key === "woosh.cmsLocale" || e.key === null) {
                     syncCmsLocaleFromStorage();
                     syncCmsLanguageUi();
+                    syncOrigUi(getOrigSetting());
+                    syncSavePublishedUi(getSaveAsPublishedSetting());
                 }
             });
 
-            // ── History & Storage ──
+            // ── History & Storage + IndexedDB Site Context Sync ──
             const storageInfoEl = document.getElementById("storage-info");
+            const idbStructureStatusEl = document.getElementById("idb-structure-status");
+            const historyClearConfirmBox = document.getElementById("history-clear-confirm");
 
-            function refreshStorageInfo() {
-                storageInfoEl.innerHTML = formatStorageInfo();
-            }
-
-            document.getElementById("btn-prune-day").addEventListener("click", () => {
-                const removed = pruneHistory(24 * 60 * 60 * 1000);
-                showSuccess(`Removed ${removed} old history entries.`);
-                refreshStorageInfo();
-            });
-
-            document.getElementById("btn-prune-week").addEventListener("click", () => {
-                const removed = pruneHistory(7 * 24 * 60 * 60 * 1000);
-                showSuccess(`Removed ${removed} old history entries.`);
-                refreshStorageInfo();
-            });
-
-            document.getElementById("btn-clear-all").addEventListener("click", () => {
-                if (!confirm("Are you SURE you want to delete ALL undo data and versions for every page? This cannot be undone.")) return;
-                clearAllHistory();
-                showSuccess("All history data cleared.");
-                refreshStorageInfo();
-            });
-
-            // ── Persistence & Service Worker Options ──
-            const persistOpfsCheck = document.getElementById("persist-use-opfs");
-            const persistSwCacheCheck = document.getElementById("persist-use-sw-cache");
-            const persistDownloadCheck = document.getElementById("persist-use-download");
-            const persistFsApiCheck = document.getElementById("persist-use-fs-api");
-            const persistOpfsHelp = document.getElementById("persist-opfs-help");
-            const persistSwOptionsSubbox = document.getElementById("persist-sw-options-subbox");
-            const persistPendingSubbox = document.getElementById("persist-pending-subbox");
-            const persistPrecacheInput = document.getElementById("persist-sw-precache-path");
-            const persistOpfsAlert = document.getElementById("persist-opfs-fallback-alert");
-            const swStatusText = document.getElementById("sw-status-text");
-            const persistPendingStatus = document.getElementById("persist-pending-status");
-            const btnPersistSave = document.getElementById("btn-persist-save");
-            const btnSwRegenerate = document.getElementById("btn-sw-regenerate");
-            const btnSwWarmPrecache = document.getElementById("btn-sw-warm-precache");
-            const btnSwClearPrecache = document.getElementById("btn-sw-clear-precache");
-            const btnSwClearEdits = document.getElementById("btn-sw-clear-edits");
-            const btnClearPending = document.getElementById("btn-clear-pending");
-            const fsMasterDirSubbox = document.getElementById("fs-master-dir-subbox");
-
-            let remoteWorkersEnabled = { cf: false, git: false };
-
-            function syncPersistOptionVisibility() {
-                const opfsEnabled = Boolean(persistOpfsCheck?.checked);
-                const swCacheEnabled = Boolean(persistSwCacheCheck?.checked);
-                const fsApiEnabled = Boolean(persistFsApiCheck?.checked);
-                const pendingCount = getPendingChanges().length;
-
-                if (persistOpfsHelp) persistOpfsHelp.hidden = !opfsEnabled;
-                if (fsMasterDirSubbox) fsMasterDirSubbox.hidden = !fsApiEnabled;
-                if (persistSwOptionsSubbox) {
-                    persistSwOptionsSubbox.hidden = !(opfsEnabled || swCacheEnabled);
-                }
-                if (persistPendingSubbox) {
-                    persistPendingSubbox.hidden = !(remoteWorkersEnabled.cf || remoteWorkersEnabled.git || pendingCount > 0);
-                }
-            }
-
-            let browserCaps = null;
-
-            function setCapBadge(badgeId, rowId, supported, unsupportedLabel, supportedLabel = "Supported") {
-                const badge = document.getElementById(badgeId);
-                const row = document.getElementById(rowId);
-                if (badge) {
-                    badge.textContent = supported ? supportedLabel : unsupportedLabel;
-                    badge.className = `cap-status ${supported ? "cap-status--supported" : "cap-status--unsupported"}`;
-                }
-                if (row) {
-                    row.classList.toggle("is-unsupported", !supported);
-                }
-            }
-
-            async function refreshBrowserCapabilities() {
-                browserCaps = await probeAllPersistenceCapabilities();
-
-                // OPFS
-                setCapBadge(
-                    "cap-badge-opfs",
-                    "persist-row-opfs",
-                    browserCaps.opfs.supported,
-                    browserCaps.opfs.fallbackAvailable
-                        ? "Unsupported (SW Cache fallback active)"
-                        : "Unsupported in this browser",
-                    "Supported"
-                );
-
-                // SW Cache
-                setCapBadge(
-                    "cap-badge-sw-cache",
-                    "persist-row-sw-cache",
-                    browserCaps.swCache.supported,
-                    `Unsupported (${browserCaps.swCache.reason || "unavailable"})`,
-                    "Supported"
-                );
-                if (persistSwCacheCheck) {
-                    persistSwCacheCheck.disabled = !browserCaps.swCache.supported;
-                    if (!browserCaps.swCache.supported) persistSwCacheCheck.checked = false;
-                }
-                if (btnSwWarmPrecache) btnSwWarmPrecache.disabled = !browserCaps.swCache.supported;
-                if (btnSwClearPrecache) btnSwClearPrecache.disabled = !browserCaps.swCache.supported;
-
-                // Download
-                setCapBadge(
-                    "cap-badge-download",
-                    "persist-row-download",
-                    browserCaps.download.supported,
-                    "Unsupported in this browser",
-                    "Supported"
-                );
-                if (persistDownloadCheck) {
-                    persistDownloadCheck.disabled = !browserCaps.download.supported;
-                    if (!browserCaps.download.supported) persistDownloadCheck.checked = false;
-                }
-
-                // File System Access API + nested Master Directory chooser
-                setCapBadge(
-                    "cap-badge-fs-api",
-                    "persist-row-fs-api",
-                    browserCaps.fsApi.supported,
-                    "Unsupported in this browser",
-                    browserCaps.fsApi.dirPickerSupported ? "Supported" : "Single-file only"
-                );
-                if (persistFsApiCheck) {
-                    persistFsApiCheck.disabled = !browserCaps.fsApi.supported;
-                    if (!browserCaps.fsApi.supported) persistFsApiCheck.checked = false;
-                }
-                const dirUnsupported = !browserCaps.fsApi.dirPickerSupported;
-                if (fsMasterDirSubbox) fsMasterDirSubbox.classList.toggle("is-disabled", dirUnsupported);
-                if (btnSelectFolder) {
-                    btnSelectFolder.disabled = dirUnsupported;
-                    if (dirUnsupported) btnSelectFolder.title = "Directory picker is unsupported in this browser";
-                }
-                if (btnDisconnectFolder) {
-                    btnDisconnectFolder.disabled = dirUnsupported;
-                }
-                if (dirUnsupported && folderStatus) {
-                    folderStatus.innerHTML = "<span class='folder-status--error'>Unsupported in this browser: Directory Picker API is unavailable.</span>";
-                }
-
-                return browserCaps;
-            }
-
-            function showOpfsFallbackAlert(msg) {
-                if (!persistOpfsAlert) return;
-                if (msg) {
-                    persistOpfsAlert.textContent = msg;
-                    persistOpfsAlert.classList.add("visible");
-                } else {
-                    persistOpfsAlert.textContent = "";
-                    persistOpfsAlert.classList.remove("visible");
-                }
-            }
-
-            async function refreshSwAndPendingStatus() {
-                const pending = getPendingChanges();
-                if (persistPendingStatus) {
-                    persistPendingStatus.textContent =
-                        pending.length === 0
-                            ? "0 pending edited files queued for Cloudflare publication."
-                            : `${pending.length} pending edited file${pending.length === 1 ? "" : "s"} awaiting Cloudflare publication: ${pending.map((p) => p.path).slice(0, 6).join(", ")}${pending.length > 6 ? "..." : ""}`;
-                }
+            async function refreshStorageInfo() {
                 try {
-                    const status = await getSwStatus();
-                    if (!swStatusText) return;
-                    if (!status.supported) {
-                        swStatusText.textContent = "Service Workers are not supported in this browser.";
-                    } else if (!status.registered && status.scriptMissing) {
-                        swStatusText.textContent = "Root /woosh-sw.js not found yet. Click \"Regenerate /woosh-sw.js\" to generate it for your site root (/).";
-                    } else if (!status.registered) {
-                        swStatusText.textContent = "Service Worker ready at /woosh-sw.js (enable OPFS or SW Cache and save to activate).";
-                    } else {
-                        const modeParts = [];
-                        if (status.config?.useOpfs) modeParts.push("OPFS");
-                        if (status.config?.useSwCache) modeParts.push("SW Cache");
-                        const modeStr = modeParts.length ? modeParts.join(" + ") : "Network passthrough";
-                        swStatusText.textContent =
-                            `SW active (${modeStr}) · Precache ${status.config?.swPrecachePath || getActiveDefaultPrecache()}: ${status.precacheCount || 0} asset(s) cached · Local edit overrides: ${status.editsCount || 0}.`;
+                    storageInfoEl.textContent = await formatStorageInfoAsync();
+                } catch {
+                    storageInfoEl.textContent = "Unable to calculate IndexedDB history usage.";
+                }
+                if (idbStructureStatusEl) {
+                    try {
+                        const struct = await getIdbSiteStructure();
+                        if (struct && (Array.isArray(struct.allPaths) || Array.isArray(struct.active))) {
+                            const activeCount = Array.isArray(struct.active) ? struct.active.length : 0;
+                            const draftCount = Array.isArray(struct.drafts) ? struct.drafts.length : 0;
+                            idbStructureStatusEl.textContent = `IndexedDB Site Index: ${activeCount} active page(s), ${draftCount} draft(s) cached offline.`;
+                            idbStructureStatusEl.className = "status-text status-text--enabled";
+                        } else {
+                            idbStructureStatusEl.textContent = "IndexedDB Site Index: not synced yet.";
+                            idbStructureStatusEl.className = "status-text status-text--disabled";
+                        }
+                    } catch {
+                        idbStructureStatusEl.textContent = "IndexedDB Site Index: unavailable.";
                     }
+                }
+            }
+
+            document.getElementById("btn-resync-site-context")?.addEventListener("click", async () => {
+                try {
+                    const synced = await downloadAndSyncSiteContext({ forceRefresh: true });
+                    await refreshStorageInfo();
+                    if (synced?.found) {
+                        const count = synced.siteStructure?.allPaths?.length || 0;
+                        showSuccess(`Synced site configuration and ${count} indexed page(s) to IndexedDB.`);
+                    } else {
+                        showError("Could not locate sitemap.html to sync site structure.");
+                    }
+                } catch (err) {
+                    showError("Site sync failed: " + err.message);
+                }
+            });
+
+            document.getElementById("btn-prune-day")?.addEventListener("click", async () => {
+                const removed = await pruneHistory(24 * 60 * 60 * 1000);
+                showSuccess(`Removed ${removed} old history entries.`);
+                await refreshStorageInfo();
+            });
+
+            document.getElementById("btn-prune-week")?.addEventListener("click", async () => {
+                const removed = await pruneHistory(7 * 24 * 60 * 60 * 1000);
+                showSuccess(`Removed ${removed} old history entries.`);
+                await refreshStorageInfo();
+            });
+
+            document.getElementById("btn-clear-all")?.addEventListener("click", () => {
+                historyClearConfirmBox?.classList.add("visible");
+            });
+
+            document.getElementById("btn-clear-all-cancel")?.addEventListener("click", () => {
+                historyClearConfirmBox?.classList.remove("visible");
+            });
+
+            document.getElementById("btn-clear-all-confirm")?.addEventListener("click", async () => {
+                historyClearConfirmBox?.classList.remove("visible");
+                await clearAllHistory();
+                showSuccess("All IndexedDB history data cleared.");
+                await refreshStorageInfo();
+            });
+
+            // ── Editor PWA Install Panel ──
+            const editorPwaPanel = document.getElementById("editor-pwa-panel");
+            const editorPwaStatusEl = document.getElementById("editor-pwa-status");
+            const btnInstallEditorPwa = document.getElementById("btn-install-editor-pwa");
+
+            function syncEditorPwaPanel(stateOverride = null) {
+                const state = stateOverride || getPwaState();
+                if (editorPwaPanel) {
+                    editorPwaPanel.hidden = Boolean(state.isInstalledStandalone);
+                }
+                if (editorPwaStatusEl) {
+                    if (state.isInstalledStandalone) {
+                        editorPwaStatusEl.textContent = "Running inside installed standalone Editor app.";
+                        editorPwaStatusEl.className = "status-text status-text--enabled";
+                    } else if (state.canInstallPrompt) {
+                        editorPwaStatusEl.textContent = "Ready to install as a standalone offline Editor app.";
+                        editorPwaStatusEl.className = "status-text status-text--enabled";
+                    } else {
+                        editorPwaStatusEl.textContent = state.isOnline
+                            ? "Editor shell can be installed via browser menu or Install button."
+                            : "Offline mode active — edits stage locally in OPFS.";
+                        editorPwaStatusEl.className = "status-text";
+                    }
+                }
+            }
+
+            btnInstallEditorPwa?.addEventListener("click", async () => {
+                const res = await promptEditorInstall();
+                if (res?.outcome === "accepted") {
+                    showSuccess("WOOSH Editor PWA installed.");
+                } else if (res?.outcome === "guide-shown" || res?.outcome === "ios-guide") {
+                    showSuccess("Follow the browser prompt to add the Editor app.");
+                }
+                syncEditorPwaPanel();
+            });
+
+            document.addEventListener(PWA_STATE_EVENT, (e) => syncEditorPwaPanel(e?.detail));
+            syncEditorPwaPanel();
+
+            async function refreshExportPersistenceCaps() {
+                try {
+                    browserCaps = await probeAllPersistenceCapabilities();
+                    syncExportCapabilities(browserCaps);
+                    updateAdvancedLinkStatus(loadedSiteConfig);
                 } catch {}
             }
-
-            async function renderPersistPanel() {
-                const prefs = loadPersistPrefs();
-                const defaultPrecache = getActiveDefaultPrecache();
-                if (persistOpfsCheck) persistOpfsCheck.checked = prefs.useOpfs;
-                if (persistSwCacheCheck) persistSwCacheCheck.checked = prefs.useSwCache;
-                if (persistDownloadCheck) persistDownloadCheck.checked = prefs.useDownload;
-                if (persistFsApiCheck) persistFsApiCheck.checked = prefs.useFsApi;
-                if (persistPrecacheInput) {
-                    persistPrecacheInput.placeholder = defaultPrecache;
-                    persistPrecacheInput.value = prefs.swPrecachePath || defaultPrecache;
-                }
-
-                const caps = await refreshBrowserCapabilities();
-
-                if (prefs.useOpfs || !caps.opfs.supported) {
-                    if (!caps.opfs.supported && prefs.useOpfs) {
-                        showOpfsFallbackAlert(
-                            `Alert: OPFS is unavailable in this browser (${caps.opfs.reason}). WOOSH will automatically use Service Worker Cache only for local edit previews.`
-                        );
-                    } else {
-                        showOpfsFallbackAlert("");
-                    }
-                } else {
-                    showOpfsFallbackAlert("");
-                }
-                await refreshSwAndPendingStatus();
-                syncPersistOptionVisibility();
-            }
-
-            async function applyAndSavePersistPrefs({ showToast = true } = {}) {
-                let useOpfs = Boolean(persistOpfsCheck?.checked);
-                let useSwCache = Boolean(persistSwCacheCheck?.checked);
-                const useDownload = Boolean(persistDownloadCheck?.checked && !persistDownloadCheck?.disabled);
-                const useFsApi = Boolean(persistFsApiCheck?.checked && !persistFsApiCheck?.disabled);
-                const swPrecachePath = normalizePrecachePath(persistPrecacheInput?.value || getActiveDefaultPrecache());
-                if (persistPrecacheInput) persistPrecacheInput.value = swPrecachePath;
-
-                let fallbackMsg = "";
-                if (useOpfs) {
-                    const probe = await probeOpfsSupport();
-                    if (!probe.supported) {
-                        useOpfs = false;
-                        useSwCache = true;
-                        if (persistOpfsCheck) persistOpfsCheck.checked = false;
-                        if (persistSwCacheCheck) persistSwCacheCheck.checked = true;
-                        fallbackMsg = `Alert: OPFS is unsupported (${probe.reason}). Falling back to Service Worker Cache only.`;
-                        showOpfsFallbackAlert(fallbackMsg);
-                    } else {
-                        showOpfsFallbackAlert("");
-                    }
-                } else {
-                    showOpfsFallbackAlert("");
-                }
-
-                const saved = savePersistPrefs({
-                    useOpfs,
-                    useSwCache,
-                    useDownload,
-                    useFsApi,
-                    swPrecachePath,
-                });
-
-                try {
-                    const swRes = await syncServiceWorkerWithPrefs(saved);
-                    if (swRes?.fallbackReason && !fallbackMsg) {
-                        fallbackMsg = `Alert: OPFS is unsupported (${swRes.fallbackReason}). Using Service Worker Cache only.`;
-                        showOpfsFallbackAlert(fallbackMsg);
-                    }
-                } catch (err) {
-                    showError("Service Worker configuration warning: " + err.message);
-                }
-
-                await refreshBrowserCapabilities();
-                await refreshSwAndPendingStatus();
-                syncPersistOptionVisibility();
-                if (fallbackMsg) {
-                    showError(fallbackMsg);
-                } else if (showToast) {
-                    showSuccess("Persistence options saved.");
-                }
-            }
-
-            btnPersistSave?.addEventListener("click", () => applyAndSavePersistPrefs({ showToast: true }));
-            persistOpfsCheck?.addEventListener("change", () => {
-                syncPersistOptionVisibility();
-                applyAndSavePersistPrefs({ showToast: false });
-            });
-            persistSwCacheCheck?.addEventListener("change", syncPersistOptionVisibility);
-            persistDownloadCheck?.addEventListener("change", syncPersistOptionVisibility);
-            persistFsApiCheck?.addEventListener("change", syncPersistOptionVisibility);
-
-            btnSwRegenerate?.addEventListener("click", async () => {
-                try {
-                    const useOpfs = Boolean(persistOpfsCheck?.checked);
-                    const useSwCache = Boolean(persistSwCacheCheck?.checked);
-                    const swPrecachePath = normalizePrecachePath(persistPrecacheInput?.value || getActiveDefaultPrecache());
-                    const script = generateRootServiceWorkerScript({ useOpfs, useSwCache, swPrecachePath });
-
-                    const rootDirHandle = await getStoredDirHandle();
-                    if (rootDirHandle && (await verifyDirPermission(rootDirHandle, true))) {
-                        await writeFileToDir(rootDirHandle, "woosh-sw.js", script);
-                        await syncServiceWorkerWithPrefs({
-                            useOpfs,
-                            useSwCache,
-                            swPrecachePath,
-                        });
-                        await refreshSwAndPendingStatus();
-                        showSuccess("Regenerated /woosh-sw.js directly in your connected site root directory.");
-                    } else {
-                        downloadAsBlob(script, "woosh-sw.js", "application/javascript");
-                        showSuccess("Generated woosh-sw.js download — place it at your site root (/) so zero custom HTTP headers are needed.");
-                    }
-                } catch (err) {
-                    showError("Failed to regenerate /woosh-sw.js: " + err.message);
-                }
-            });
-
-            btnSwWarmPrecache?.addEventListener("click", async () => {
-                try {
-                    const path = normalizePrecachePath(persistPrecacheInput?.value || getActiveDefaultPrecache());
-                    await applyAndSavePersistPrefs({ showToast: false });
-                    const res = await warmSwPrecache(path);
-                    await refreshSwAndPendingStatus();
-                    showSuccess(`Precached ${res.count || 0} asset(s) from ${res.dir || path}.`);
-                } catch (err) {
-                    showError("SW precache failed: " + err.message);
-                }
-            });
-
-            btnSwClearPrecache?.addEventListener("click", async () => {
-                try {
-                    await clearSwPrecache();
-                    await refreshSwAndPendingStatus();
-                    showSuccess("Cleared Service Worker startup assets precache.");
-                } catch (err) {
-                    showError("Failed to clear SW assets precache: " + err.message);
-                }
-            });
-
-            btnSwClearEdits?.addEventListener("click", async () => {
-                try {
-                    await clearLocalPreviewEdits();
-                    await refreshSwAndPendingStatus();
-                    showSuccess("Cleared locally persisted OPFS and Service Worker Cache preview edits.");
-                } catch (err) {
-                    showError("Failed to clear local preview edits: " + err.message);
-                }
-            });
-
-            btnClearPending?.addEventListener("click", async () => {
-                if (!confirm("Clear the list of pending edited files awaiting Cloudflare Worker publication?")) return;
-                await clearPendingChanges();
-                await refreshSwAndPendingStatus();
-                showSuccess("Cleared pending edits queue.");
-            });
 
             // ── Admin Bulk Static Site Export Controller ──
             const exportLockEl = document.getElementById("static-export-editor-lock");
@@ -1743,9 +1543,9 @@
                     } else if (connected) {
                         exportFsSub.textContent = `Connected: "${dirName}" (ready for read/write).`;
                     } else if (needsPermission && dirName) {
-                        exportFsSub.textContent = `Folder "${dirName}" needs write permission — reconnect above first.`;
+                        exportFsSub.textContent = `Folder "${dirName}" needs write permission — reconnect in Advanced Configuration first.`;
                     } else {
-                        exportFsSub.textContent = "Connect a Local Master Directory above to enable.";
+                        exportFsSub.textContent = "Connect a Local Master Directory in Advanced Configuration to enable.";
                     }
                 }
             }
@@ -1962,8 +1762,6 @@
                         if (exportProgressLabel) exportProgressLabel.textContent = `Completed: ${summary.exportedCount} static page(s)${extraNote}.`;
                         showSuccess(`Exported ${summary.exportedCount} static page(s)${extraNote}.`);
                     }
-
-                    await refreshSwAndPendingStatus();
                 } catch (err) {
                     if (exportProgressLabel) exportProgressLabel.textContent = `Export failed: ${err.message}`;
                     showError("Bulk static export failed: " + err.message);
@@ -2008,15 +1806,328 @@
             onFolderStatusForExport = syncExportFolderState;
             syncExportRoleUi(getEditRole());
 
-            // Init
-            loadConfig().then(async () => {
+            // ── Missing Sitemap Recovery Modal Controller ──
+            const recoveryOverlay = document.getElementById("sitemap-recovery-overlay");
+            const recoveryTriedEl = document.getElementById("recovery-tried-paths");
+            const recoveryErrorEl = document.getElementById("recovery-modal-error");
+            const recoveryCloseBtn = document.getElementById("btn-recovery-close");
+            const recoveryTabBtns = Array.from(document.querySelectorAll("[data-recovery-tab]"));
+            const recoveryPanels = {
+                path: document.getElementById("recovery-panel-path"),
+                file: document.getElementById("recovery-panel-file"),
+                create: document.getElementById("recovery-panel-create"),
+            };
+            const recoveryCustomPathInput = document.getElementById("recovery-custom-path");
+            const btnRecoveryLoadPath = document.getElementById("btn-recovery-load-path");
+            const recoveryFileInput = document.getElementById("recovery-file-input");
+            const recoveryFilePreview = document.getElementById("recovery-file-preview");
+            const recoveryFilePathInput = document.getElementById("recovery-file-path");
+            const btnRecoveryApplyFile = document.getElementById("btn-recovery-apply-file");
+            const btnRecoveryPickDir = document.getElementById("btn-recovery-pick-dir");
+            const recoveryCreateTitle = document.getElementById("recovery-create-title");
+            const recoveryCreatePath = document.getElementById("recovery-create-path");
+            const btnRecoveryCreate = document.getElementById("btn-recovery-create-btn");
+
+            function showRecoveryError(msg) {
+                if (!recoveryErrorEl) return;
+                if (!msg) {
+                    recoveryErrorEl.textContent = "";
+                    recoveryErrorEl.classList.remove("visible");
+                    return;
+                }
+                recoveryErrorEl.textContent = msg;
+                recoveryErrorEl.classList.add("visible");
+            }
+
+            function switchRecoveryTab(tabName) {
+                showRecoveryError("");
+                for (const btn of recoveryTabBtns) {
+                    const active = btn.dataset.recoveryTab === tabName;
+                    btn.classList.toggle("is-active", active);
+                    btn.setAttribute("aria-selected", active ? "true" : "false");
+                }
+                for (const [key, panel] of Object.entries(recoveryPanels)) {
+                    if (panel) panel.hidden = key !== tabName;
+                }
+            }
+
+            function closeRecoveryModal() {
+                if (recoveryOverlay) recoveryOverlay.hidden = true;
+            }
+
+            function openRecoveryModal(candidatesTried = [], returnTo = null) {
+                if (!recoveryOverlay) return;
+                pendingReturnToUrl = returnTo || pendingReturnToUrl;
+                showRecoveryError("");
+
+                if (recoveryTriedEl) {
+                    if (Array.isArray(candidatesTried) && candidatesTried.length > 0) {
+                        recoveryTriedEl.textContent = `Checked locations: ${candidatesTried.join(", ")}`;
+                        recoveryTriedEl.hidden = false;
+                    } else {
+                        recoveryTriedEl.hidden = true;
+                    }
+                }
+
+                if (btnRecoveryPickDir) {
+                    btnRecoveryPickDir.hidden = !("showDirectoryPicker" in window);
+                }
+
+                switchRecoveryTab("path");
+                recoveryOverlay.hidden = false;
+            }
+
+            function finishRecoveryAndReturn(configData, sourcePath, message) {
+                cacheSiteConfig(configData);
+                populateConfigForm(configData);
+                updateOriginContextBanner(configData, { sourcePath, cached: true });
+                closeRecoveryModal();
+                showSuccess(message);
+
+                const dest = pendingReturnToUrl;
+                pendingReturnToUrl = null;
+                if (dest) {
+                    setTimeout(() => {
+                        window.location.replace(dest);
+                    }, 300);
+                }
+            }
+
+            recoveryTabBtns.forEach((btn) => {
+                btn.addEventListener("click", () => switchRecoveryTab(btn.dataset.recoveryTab));
+            });
+            recoveryCloseBtn?.addEventListener("click", closeRecoveryModal);
+            btnOpenRecoveryModal?.addEventListener("click", () => openRecoveryModal([], getSafeReturnToUrl()));
+
+            btnRecoveryLoadPath?.addEventListener("click", async () => {
+                showRecoveryError("");
+                const rawPath = String(recoveryCustomPathInput?.value || "").trim();
+                if (!rawPath) {
+                    showRecoveryError("Enter a site-relative path such as /sitemap.html.");
+                    return;
+                }
+                btnRecoveryLoadPath.disabled = true;
+                try {
+                    const result = await discoverAndLoadSitemapConfig({
+                        extraCandidates: [rawPath],
+                        requireMetaTags: true,
+                    });
+                    if (!result.found || !result.config) {
+                        showRecoveryError(
+                            `Could not find valid WOOSH configuration <meta> tags at "${rawPath}". Try browsing for the file or creating a starter sitemap.`
+                        );
+                        return;
+                    }
+                    await updateFolderStatus();
+                    finishRecoveryAndReturn(
+                        result.config,
+                        result.sourcePath,
+                        `Loaded configuration meta tags from ${result.sourcePath} and cached in localStorage.`
+                    );
+                } catch (err) {
+                    showRecoveryError("Failed to inspect path: " + err.message);
+                } finally {
+                    btnRecoveryLoadPath.disabled = false;
+                }
+            });
+
+            recoveryFileInput?.addEventListener("change", async (e) => {
+                showRecoveryError("");
+                recoveryParsedFile = null;
+                if (btnRecoveryApplyFile) btnRecoveryApplyFile.disabled = true;
+                if (recoveryFilePreview) recoveryFilePreview.hidden = true;
+
+                const file = e.target?.files?.[0];
+                if (!file) return;
+
+                try {
+                    const htmlText = await file.text();
+                    const hasMeta = hasSitemapConfigMetaTags(htmlText);
+                    const parsedCfg = extractConfigFromSitemapHtml(htmlText, { requireMetaTags: false });
+                    if (!parsedCfg) {
+                        showRecoveryError("Could not parse HTML configuration from the selected file.");
+                        return;
+                    }
+                    recoveryParsedFile = {
+                        fileName: file.name,
+                        htmlText,
+                        config: parsedCfg,
+                        hasMeta,
+                    };
+                    if (recoveryFilePathInput) {
+                        recoveryFilePathInput.value = resolveConfiguredSitemapUrlPath(parsedCfg);
+                    }
+                    if (recoveryFilePreview) {
+                        recoveryFilePreview.innerHTML = hasMeta
+                            ? `Parsed custom meta tags from <strong>${escapeHtml(file.name)}</strong>: title <em>${escapeHtml(parsedCfg.name?.title || "")}</em>, sitemap path <code>${escapeHtml(resolveConfiguredSitemapUrlPath(parsedCfg))}</code>.`
+                            : `<strong>${escapeHtml(file.name)}</strong> has no WOOSH config meta tags yet — importing will initialize meta tags using title <em>${escapeHtml(parsedCfg.name?.title || "")}</em>.`;
+                        recoveryFilePreview.hidden = false;
+                    }
+                    if (btnRecoveryApplyFile) btnRecoveryApplyFile.disabled = false;
+                } catch (err) {
+                    showRecoveryError("Failed to read selected file: " + err.message);
+                }
+            });
+
+            btnRecoveryApplyFile?.addEventListener("click", async () => {
+                showRecoveryError("");
+                if (!recoveryParsedFile?.config) {
+                    showRecoveryError("Choose an HTML sitemap file first.");
+                    return;
+                }
+                const chosenPath = resolveConfiguredSitemapUrlPath({
+                    sitemap: { path: recoveryFilePathInput?.value || DEFAULT_SITEMAP_PATH },
+                });
+                const cfg = {
+                    ...recoveryParsedFile.config,
+                    sitemap: {
+                        ...(recoveryParsedFile.config.sitemap || {}),
+                        path: chosenPath,
+                    },
+                };
+                btnRecoveryApplyFile.disabled = true;
+                try {
+                    await saveSiteConfig(cfg);
+                    await updateFolderStatus();
+                    finishRecoveryAndReturn(
+                        cfg,
+                        chosenPath,
+                        `Imported configuration for ${chosenPath} and cached in localStorage.`
+                    );
+                } catch (err) {
+                    showRecoveryError("Failed to apply selected sitemap file: " + err.message);
+                } finally {
+                    btnRecoveryApplyFile.disabled = false;
+                }
+            });
+
+            btnRecoveryPickDir?.addEventListener("click", async () => {
+                showRecoveryError("");
+                if (!("showDirectoryPicker" in window)) {
+                    showRecoveryError("Directory Picker API is unsupported in this browser.");
+                    return;
+                }
+                try {
+                    const handle = await window.showDirectoryPicker({ mode: "readwrite" });
+                    await storeDirHandle(handle);
+                    await updateFolderStatus();
+                    const customPath = String(recoveryCustomPathInput?.value || "").trim();
+                    const res = await discoverAndLoadSitemapConfig({
+                        extraCandidates: customPath ? [customPath] : [],
+                        requireMetaTags: true,
+                    });
+                    if (res.found && res.config) {
+                        finishRecoveryAndReturn(
+                            res.config,
+                            res.sourcePath,
+                            `Found ${res.sourcePath} inside "${handle.name}" and cached in localStorage.`
+                        );
+                    } else {
+                        showRecoveryError(
+                            `Connected "${handle.name}", but no sitemap.html with WOOSH config meta tags was found inside it. Create a starter sitemap in the next tab or pick a file.`
+                        );
+                    }
+                } catch (err) {
+                    if (err.name !== "AbortError") {
+                        showRecoveryError("Directory selection failed: " + err.message);
+                    }
+                }
+            });
+
+            btnRecoveryCreate?.addEventListener("click", async () => {
+                showRecoveryError("");
+                const title = String(recoveryCreateTitle?.value || "").trim() || "My Website";
+                const sitemapPath = resolveConfiguredSitemapUrlPath({
+                    sitemap: { path: String(recoveryCreatePath?.value || DEFAULT_SITEMAP_PATH).trim() },
+                });
+
+                const newConfig = {
+                    name: {
+                        title,
+                        description: "A self-editing webpage powered by WOOSH CMS.",
+                    },
+                    sitemap: { path: sitemapPath },
+                    baseUrl: "",
+                    domain: "",
+                    lastUpdated: new Date().toISOString(),
+                };
+
+                btnRecoveryCreate.disabled = true;
+                try {
+                    const seedEntries = new Map([
+                        [
+                            "/index.html",
+                            {
+                                loc: "/index.html",
+                                title: "Home",
+                                lastmod: newConfig.lastUpdated,
+                                priority: 1.0,
+                                changefreq: "weekly",
+                                description: "Starter home page",
+                            },
+                        ],
+                    ]);
+                    const initialHtml = buildSitemapHtmlFromMap(seedEntries, newConfig, []);
+                    await saveSiteConfig(newConfig, { initialHtml });
+                    await updateFolderStatus();
+                    finishRecoveryAndReturn(
+                        newConfig,
+                        sitemapPath,
+                        `Created starter ${sitemapPath} with custom meta tags and cached in localStorage.`
+                    );
+                } catch (err) {
+                    showRecoveryError("Failed to create starter sitemap: " + err.message);
+                } finally {
+                    btnRecoveryCreate.disabled = false;
+                }
+            });
+
+            // ── Init & Auto-Configuration Flow ──
+            async function bootstrapSiteConfigPage() {
+                pendingReturnToUrl = getSafeReturnToUrl();
+                const urlParams = new URLSearchParams(window.location.search);
+                const explicitSitemap = urlParams.get("sitemap") || "";
+
+                const discovery = await discoverAndLoadSitemapConfig({
+                    extraCandidates: explicitSitemap ? [explicitSitemap] : [],
+                    requireMetaTags: true,
+                });
+
+                if (discovery.found && discovery.config) {
+                    populateConfigForm(discovery.config);
+                    updateOriginContextBanner(discovery.config, {
+                        sourcePath: discovery.sourcePath,
+                        cached: true,
+                    });
+                    await updateFolderStatus();
+                    if (browserCaps) syncExportCapabilities(browserCaps);
+
+                    if (pendingReturnToUrl) {
+                        const dest = pendingReturnToUrl;
+                        pendingReturnToUrl = null;
+                        showSuccess(`Site configuration parsed from ${discovery.sourcePath} and cached. Returning to editor...`);
+                        setTimeout(() => {
+                            window.location.replace(dest);
+                        }, 250);
+                    }
+                    return;
+                }
+
+                // Catch-22 fallback: sitemap.html not found with valid config meta tags
+                const existingCached = getCachedSiteConfig();
+                if (existingCached) {
+                    populateConfigForm(existingCached);
+                }
+                updateOriginContextBanner(existingCached, { cached: Boolean(existingCached) });
+                updateAdvancedLinkStatus(existingCached);
                 await updateFolderStatus();
                 if (browserCaps) syncExportCapabilities(browserCaps);
-            });
+                openRecoveryModal(discovery.candidatesTried || [], pendingReturnToUrl);
+            }
+
+            bootstrapSiteConfigPage();
             refreshStorageInfo();
-            renderPersistPanel().then(() => {
-                if (browserCaps) syncExportCapabilities(browserCaps);
-            });
+            refreshExportPersistenceCaps();
 
             try {
                 const [{ loadCfWorkerPrefs }, { loadGitWorkerPrefs }] = await Promise.all([
@@ -2025,10 +2136,6 @@
                 ]);
                 const cfPrefs = loadCfWorkerPrefs();
                 const gitPrefs = loadGitWorkerPrefs();
-                remoteWorkersEnabled = {
-                    cf: Boolean(cfPrefs.enabled),
-                    git: Boolean(gitPrefs.enabled),
-                };
 
                 const cfStatusEl = document.getElementById("cf-link-panel-status");
                 if (cfStatusEl) {
@@ -2051,7 +2158,6 @@
                         gitStatusEl.className = "status-text status-text--disabled";
                     }
                 }
-                syncPersistOptionVisibility();
             } catch {}
 
             // Clear siteStructure from localStorage so only config and undo history remain

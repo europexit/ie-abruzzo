@@ -339,4 +339,19 @@ test("applyNewPageMetadataToDoc sets draft status, updates/removes rel=up, and r
   assert.equal(clearedLd["@graph"].some((n) => n["@type"] === "BreadcrumbList"), false);
   assert.equal("breadcrumb" in clearedLd["@graph"].find((n) => n["@type"] === "WebPage"), false);
   assert.equal(rewriteUrlPathname("", "/foo.html"), "");
+
+  // Explicit status="published" overrides draft default for Save as Published workflow
+  applyNewPageMetadataToDoc(doc, {
+    targetPath: "/docs/manual_published.html",
+    relUpHref: "/docs/index.html",
+    status: "published",
+  });
+  assert.equal(doc.head.querySelector('meta[name="woosh-status"]').getAttribute("content"), "published");
+
+  // Unknown status falls back safely to "draft"
+  applyNewPageMetadataToDoc(doc, {
+    targetPath: "/docs/manual_draft.html",
+    status: "unexpected",
+  });
+  assert.equal(doc.head.querySelector('meta[name="woosh-status"]').getAttribute("content"), "draft");
 });

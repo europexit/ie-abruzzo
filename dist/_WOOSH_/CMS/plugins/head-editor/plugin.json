@@ -1,0 +1,13 @@
+{
+  "id": "cms-head-editor",
+  "name": "Head Editor",
+  "tier": "cms",
+  "tagName": "woosh-head-editor",
+  "entry": "CMS/plugins/head-editor/HeadEditor.js",
+  "readme": "CMS/plugins/head-editor/README.md",
+  "test": "CMS/plugins/head-editor/HeadEditor.test.js",
+  "description": "Interactive `<head>` metadata, social tags, styles, and scripts inspector dialog.",
+  "dependencies": ["cms-woosh-engine"],
+  "events": ["woosh:open-meta-editor"],
+  "toggleable": true
+}

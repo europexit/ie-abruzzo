@@ -204,6 +204,13 @@
                                         <span>Clear Keypair</span>
                                     </button>
                                 </div>
+                                <div id="cf-clear-keys-confirm" class="woosh-inline-confirm" role="alertdialog" aria-labelledby="cf-clear-keys-confirm-copy">
+                                    <span id="cf-clear-keys-confirm-copy"><strong>Remove the stored shared publisher keypair from this browser?</strong> Any Worker expecting this key will reject signatures until re-imported.</span>
+                                    <div class="btn-row btn-row--compact" style="margin-top: 0;">
+                                        <button type="button" class="btn-danger config-btn--sm" id="btn-cf-clear-keys-confirm">Confirm Remove</button>
+                                        <button type="button" class="config-btn secondary config-btn--sm" id="btn-cf-clear-keys-cancel">Cancel</button>
+                                    </div>
+                                </div>
                             </div>
 
                             <div class="woosh-form-group woosh-form-group--borderless">
@@ -222,20 +229,20 @@
                         <!-- ═══ DOWNLOAD & DEPLOY GUIDE ═══ -->
                         <div class="settings-panel" id="cf-worker-deploy-guide">
                             <h3><svg-icon src="../ionicons/svg/terminal.svg" class="icon"></svg-icon> <span>Download &amp; Deploy the Cloudflare Worker</span></h3>
-                            <p>The Worker code lives inside <code><span data-sys-folder>_WOOSH_</span>/CMS/cf-worker/</code> and runs on the Cloudflare Workers Free tier (unlimited static asset reads, 100k/day Worker KV + API invocations). Keep its folder structure identical when copying to a deploy directory. For bundling an OS-specific Win/macOS/Linux client archive with portable Node, Wrangler, and Chrome instructions, see the <a href="../site/docs/packaging.html">Packaging Guide</a> and <a href="../site/docs/client-guide.html">Client Guide</a>.</p>
+                            <p>The Worker code lives inside <code><span data-sys-folder>_WOOSH_</span>/CMS/cf-worker/</code> and runs on the Cloudflare Workers Free tier (unlimited static asset reads, 100k/day Worker KV + API invocations). Keep its folder structure identical when copying to a deploy directory. For bundling an OS-specific Win/macOS/Linux client archive with portable Node, <code>cf</code> CLI, and Chrome instructions, see the <a href="../site/docs/packaging.html">Packaging Guide</a> and <a href="../site/docs/client-guide.html">Client Guide</a>.</p>
 
                             <div class="woosh-form-group">
                                 <label>1. Download or Copy Worker Files (<code><span data-sys-root>/_WOOSH_</span>/CMS/cf-worker/</code>)</label>
-                                <p class="woosh-help-text" style="margin-bottom: 0.75rem;">Download each file into a local <code>cf-worker/</code> directory preserving subdirectories (<code>src/</code> and <code>src/adapters/</code>), or copy the file URLs directly.</p>
+                                <p class="woosh-help-text" style="margin-bottom: 0.75rem;">Download each file into a local <code>cf-worker/</code> deploy directory preserving subdirectories (<code>src/</code> and <code>src/adapters/</code>), and rename <code>wrangler.toml.txt</code> to <code>wrangler.toml</code> before migrating to <code>cloudflare.config.ts</code>.</p>
                                 <div class="cfw-file-list" id="cfw-file-list"></div>
                             </div>
 
                             <div class="woosh-form-group woosh-form-group--borderless">
                                 <div class="cfw-cmd-step">
-                                    <h4>2. Create KV Namespace &amp; Update <code>wrangler.toml</code></h4>
-                                    <p class="woosh-help-text">Run Wrangler in your <code>_WOOSH_/CMS/cf-worker</code> folder, then paste the returned namespace ID into <code>id = "..."</code> under <code>[[kv_namespaces]]</code> in <code>wrangler.toml</code>.</p>
+                                    <h4>2. Create KV Namespace &amp; Migrate Config (<code>cloudflare.config.ts</code>)</h4>
+                                    <p class="woosh-help-text">In your external deploy folder, rename <code>wrangler.toml.txt</code> to <code>wrangler.toml</code>, create the KV namespace, paste the returned namespace ID into <code>id = "..."</code> under <code>[[kv_namespaces]]</code>, and run <code>npx cf migrate</code>.</p>
                                     <div class="cfw-cmd-box">
-                                        <pre id="cmd-kv-create">npx wrangler kv namespace create WOOSH_KV</pre>
+                                        <pre id="cmd-kv-create">npx cf kv namespace create WOOSH_KV &amp;&amp; npx cf migrate</pre>
                                         <button type="button" class="config-btn secondary config-btn--sm cfw-copy-cmd" data-cmd-target="cmd-kv-create">Copy</button>
                                     </div>
                                 </div>
@@ -244,17 +251,17 @@
                                     <h4>3. Upload Your Public Key Secret (<code>AUTHORIZED_KEYS</code>)</h4>
                                     <p class="woosh-help-text">Copy the <code>AUTHORIZED_KEYS</code> JSON generated above, run this command, and paste it when prompted.</p>
                                     <div class="cfw-cmd-box">
-                                        <pre id="cmd-secret-put">npx wrangler secret put AUTHORIZED_KEYS --config _WOOSH_/CMS/cf-worker/wrangler.toml</pre>
+                                        <pre id="cmd-secret-put">npx cf workers secrets update AUTHORIZED_KEYS --worker woosh-publisher</pre>
                                         <button type="button" class="config-btn secondary config-btn--sm cfw-copy-cmd" data-cmd-target="cmd-secret-put">Copy</button>
                                     </div>
                                 </div>
 
                                 <div class="cfw-cmd-step">
                                     <h4>4. Deploy Worker + Static Assets (<code>./public</code>)</h4>
-                                    <p class="woosh-help-text">Static files in <code>./public</code> are served with zero Worker CPU (<code>run_worker_first = false</code>). Custom domains with HTTPS require DNS nameservers managed by Cloudflare (uncomment <code>routes</code> in <code>wrangler.toml</code>).</p>
+                                    <p class="woosh-help-text">Static files in <code>./public</code> are served with zero Worker CPU (<code>run_worker_first = false</code>). Custom domains with HTTPS require DNS nameservers managed by Cloudflare (uncomment <code>routes</code> in your config before migrating/deploying).</p>
                                     <div class="cfw-cmd-box">
-                                        <pre id="cmd-wrangler-deploy">npx wrangler deploy --config _WOOSH_/CMS/cf-worker/wrangler.toml</pre>
-                                        <button type="button" class="config-btn secondary config-btn--sm cfw-copy-cmd" data-cmd-target="cmd-wrangler-deploy">Copy</button>
+                                        <pre id="cmd-cf-deploy">npx cf deploy</pre>
+                                        <button type="button" class="config-btn secondary config-btn--sm cfw-copy-cmd" data-cmd-target="cmd-cf-deploy">Copy</button>
                                     </div>
                                 </div>
 
@@ -272,7 +279,7 @@ PORT=8080 DATA_DIR=/var/www/woosh-data node _WOOSH_/CMS/cf-worker/vps-server.js<
                         </div>
 
                         <div class="config-back-link">
-                            <a href="./config.html">&larr; Back to Site Configuration</a> &middot; <a href="./git-worker.html">Git Worker Configuration</a> &middot; <a href="/">Go to Built Site</a>
+                            <a href="./config.html">&larr; Back to Site Configuration</a> &middot; <a href="./advanced-config.html">Advanced Configuration</a> &middot; <a href="./fs-publish.html">Local Folder Publishing</a> &middot; <a href="./git-worker.html">Git Worker Configuration</a> &middot; <a href="/">Go to Built Site</a>
                         </div>
                     </div>
                 </article>
@@ -343,6 +350,9 @@ PORT=8080 DATA_DIR=/var/www/woosh-data node _WOOSH_/CMS/cf-worker/vps-server.js<
             const btnCfImportKeys = document.getElementById("btn-cf-import-keys");
             const cfImportKeysInput = document.getElementById("cf-import-keys-input");
             const btnCfClearKeys = document.getElementById("btn-cf-clear-keys");
+            const cfClearKeysConfirmBox = document.getElementById("cf-clear-keys-confirm");
+            const btnCfClearKeysConfirm = document.getElementById("btn-cf-clear-keys-confirm");
+            const btnCfClearKeysCancel = document.getElementById("btn-cf-clear-keys-cancel");
             const btnCfCopyPub = document.getElementById("btn-cf-copy-pub");
             const btnCfSavePrefs = document.getElementById("btn-cf-save-prefs");
             const btnCfTestHealth = document.getElementById("btn-cf-test-health");
@@ -402,6 +412,7 @@ PORT=8080 DATA_DIR=/var/www/woosh-data node _WOOSH_/CMS/cf-worker/vps-server.js<
             }
 
             function renderCfWorkerPanel() {
+                cfClearKeysConfirmBox?.classList.remove("visible");
                 const prefs = loadCfWorkerPrefs();
                 if (cfEnabledToggle) cfEnabledToggle.checked = Boolean(prefs.enabled);
                 syncCfPanelVisibility(prefs.enabled);
@@ -645,7 +656,16 @@ PORT=8080 DATA_DIR=/var/www/woosh-data node _WOOSH_/CMS/cf-worker/vps-server.js<
             });
 
             btnCfClearKeys?.addEventListener("click", () => {
-                if (!confirm("Remove the stored shared publisher keypair from this browser?")) return;
+                cfClearKeysConfirmBox?.classList.add("visible");
+                btnCfClearKeysCancel?.focus();
+            });
+
+            btnCfClearKeysCancel?.addEventListener("click", () => {
+                cfClearKeysConfirmBox?.classList.remove("visible");
+            });
+
+            btnCfClearKeysConfirm?.addEventListener("click", () => {
+                cfClearKeysConfirmBox?.classList.remove("visible");
                 saveStoredKeypair(null);
                 clearPasswordInputs();
                 renderCfWorkerPanel();
@@ -714,14 +734,14 @@ PORT=8080 DATA_DIR=/var/www/woosh-data node _WOOSH_/CMS/cf-worker/vps-server.js<
             document.querySelectorAll("[data-sys-folder]").forEach((el) => { el.textContent = SYS_FOLDER; });
             document.querySelectorAll("[data-sys-root]").forEach((el) => { el.textContent = SYS_ROOT; });
             const cmdSecretPut = document.getElementById("cmd-secret-put");
-            if (cmdSecretPut) cmdSecretPut.textContent = `npx wrangler secret put AUTHORIZED_KEYS --config ${SYS_FOLDER}/CMS/cf-worker/wrangler.toml`;
-            const cmdDeploy = document.getElementById("cmd-wrangler-deploy");
-            if (cmdDeploy) cmdDeploy.textContent = `npx wrangler deploy --config ${SYS_FOLDER}/CMS/cf-worker/wrangler.toml`;
+            if (cmdSecretPut) cmdSecretPut.textContent = `npx cf workers secrets update AUTHORIZED_KEYS --worker woosh-publisher`;
+            const cmdDeploy = document.getElementById("cmd-cf-deploy");
+            if (cmdDeploy) cmdDeploy.textContent = `npx cf deploy`;
             const cmdWgetVps = document.getElementById("cmd-wget-vps");
             if (cmdWgetVps) cmdWgetVps.textContent = `wget -i woosh-urls.txt -x -nH -P ./public\n# Or run portable VPS mode:\nPORT=8080 DATA_DIR=/var/www/woosh-data node ${SYS_FOLDER}/CMS/cf-worker/vps-server.js`;
 
             const WORKER_FILES = [
-                { path: `${SYS_ROOT}/CMS/cf-worker/wrangler.toml`, desc: "Cloudflare Workers config ([assets], KV binding, custom domain & vars)" },
+                { path: `${SYS_ROOT}/CMS/cf-worker/wrangler.toml.txt`, desc: "Cloudflare Workers config template (rename to wrangler.toml outside site root & run npx cf migrate)" },
                 { path: `${SYS_ROOT}/CMS/cf-worker/src/index.js`, desc: "Cloudflare Worker fetch entrypoint" },
                 { path: `${SYS_ROOT}/CMS/cf-worker/src/router.js`, desc: "Edge HTTP request & publish/export router" },
                 { path: `${SYS_ROOT}/CMS/cf-worker/src/core.js`, desc: "Stateless ECDSA P-256 verification, tier routing & TTL versioning" },

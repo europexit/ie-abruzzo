@@ -1,0 +1,13 @@
+{
+  "id": "cms-cf-publisher",
+  "name": "Cloudflare Publisher",
+  "tier": "cms",
+  "tagName": "woosh-cf-publisher",
+  "entry": "CMS/plugins/cf-publisher/CfPublisherPlugin.js",
+  "readme": "CMS/plugins/cf-publisher/README.md",
+  "test": "CMS/plugins/cf-publisher/CfPublisherPlugin.test.js",
+  "description": "Optional publish adapter pushing pending staged files to an authenticated Cloudflare Worker.",
+  "dependencies": ["cms-woosh-engine"],
+  "events": ["woosh:open-publish", "woosh:query-publish-targets", "woosh:publish-batch-target"],
+  "toggleable": true
+}

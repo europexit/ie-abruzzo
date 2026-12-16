@@ -14,11 +14,14 @@ import {
     resolveConfiguredSitemapUrlPath,
     resolveConfiguredSystemFolder,
     DEFAULT_SITEMAP_PATH,
+    STANDARD_SITEMAP_XML_PATH,
+    STANDARD_ATOM_FEED_PATH,
 } from "./siteConfigStore.js";
 import { saveFileSmart, readFileFromDir } from "./fileIO.js";
 import { getStoredDirHandle, verifyDirPermission } from "./dirStore.js";
 import { readLocalPersistedText } from "./persistStore.js";
-import { escapeXml, formatReadableDate, resolveBaseUrl } from "./utils.js";
+import { saveIdbSiteConfig, saveIdbSiteStructure } from "./idbStore.js";
+import { escapeXml, formatReadableDate, resolveCanonicalBaseUrl } from "./utils.js";
 import { fetchWithTimeout, fetchWithRetry } from "./net.js";
 
 export { checkOnlineSitemapChanged, extractLastUpdatedFromSitemap };
@@ -34,18 +37,19 @@ export function resolveSitemapFilePath(config = null) {
 }
 
 /**
- * Resolves the XML sitemap path relative to the served website root (default `"sitemap.xml"`).
- * @param {Object|null} [config=null]
+ * Resolves the standard XML sitemap path relative to the served website root (`"sitemap.xml"`).
  * @returns {string}
  */
-export function resolveSitemapXmlFilePath(config = null) {
-    const raw = config?.sitemapXml?.path ? String(config.sitemapXml.path).trim() : "";
-    if (!raw || raw.includes("\\") || raw.includes("..") || /^https?:\/\//i.test(raw) || raw.startsWith("//")) {
-        return "sitemap.xml";
-    }
-    const clean = raw.split("?")[0].split("#")[0].replace(/^\/+/, "");
-    if (!clean || clean.endsWith("/")) return "sitemap.xml";
-    return clean;
+export function resolveSitemapXmlFilePath() {
+    return STANDARD_SITEMAP_XML_PATH;
+}
+
+/**
+ * Resolves the standard Atom feed path relative to the served website root (`"feed.xml"`).
+ * @returns {string}
+ */
+export function resolveAtomFeedFilePath() {
+    return STANDARD_ATOM_FEED_PATH;
 }
 
 /**
@@ -327,44 +331,47 @@ export function buildSitemapHtmlFromMap(siteIndexMap, config = {}, drafts = null
     const sitemapPath = resolveConfiguredSitemapUrlPath(config);
     const baseUrl = config.baseUrl || "";
     const domain = config.domain || "";
-    const autoGen = config.sitemap?.autoGenerate !== false;
-    const sitemapXmlPath = resolveSitemapXmlFilePath(config);
-    const sitemapXmlAutoGen = config.sitemapXml?.autoGenerate !== false;
-    const atomPath = config.atom?.path || "feed.xml";
-    const atomAutoGen = config.atom?.autoGenerate !== false;
-    const version = config.version || "2.0.0";
     const isoLastUpdated = lastUpdated || config.lastUpdated || new Date().toISOString();
     config.lastUpdated = isoLastUpdated;
 
     const resolvedConfig = {
         ...config,
-        systemFolder,
         sitemap: {
-            ...(config.sitemap || {}),
             path: config.sitemap?.path || sitemapPath,
-            autoGenerate: autoGen,
-        },
-        sitemapXml: {
-            ...(config.sitemapXml || {}),
-            path: sitemapXmlPath,
-            autoGenerate: sitemapXmlAutoGen,
         },
         lastUpdated: isoLastUpdated,
     };
 
     const formattedDate = formatReadableDate(isoLastUpdated, isoLastUpdated);
 
-    const jsonConfig = JSON.stringify(resolvedConfig, null, 2);
-
+    let jsonLdMetaTags = "";
     let globalJsonLdScript = "";
     if (config.jsonLd) {
+        const jld = config.jsonLd;
+        const jldType = jld.type || jld.parsed?.["@type"] || jld["@type"] || "";
+        const jldName = jld.name || jld.parsed?.name || "";
+        const pubType = jld.publisher?.type || jld.parsed?.publisher?.["@type"] || jld.publisher?.["@type"] || "";
+        const pubName = jld.publisher?.name || jld.parsed?.publisher?.name || "";
+        const pubLogo =
+            typeof jld.publisher?.logo === "string"
+                ? jld.publisher.logo
+                : jld.publisher?.logo?.url || jld.parsed?.publisher?.logo?.url || jld.parsed?.publisher?.logo || "";
+        const authorName = jld.author?.name || jld.parsed?.author?.name || "";
+
+        if (jldType) jsonLdMetaTags += `\n        <meta name="jsonld-type" content="${escapeXml(jldType)}" />`;
+        if (jldName) jsonLdMetaTags += `\n        <meta name="jsonld-name" content="${escapeXml(jldName)}" />`;
+        if (pubType) jsonLdMetaTags += `\n        <meta name="jsonld-publisher-type" content="${escapeXml(pubType)}" />`;
+        if (pubName) jsonLdMetaTags += `\n        <meta name="jsonld-publisher-name" content="${escapeXml(pubName)}" />`;
+        if (pubLogo) jsonLdMetaTags += `\n        <meta name="jsonld-publisher-logo" content="${escapeXml(pubLogo)}" />`;
+        if (authorName) jsonLdMetaTags += `\n        <meta name="jsonld-author-name" content="${escapeXml(authorName)}" />`;
+
         let ldStr = "";
-        if (typeof config.jsonLd.raw === "string" && config.jsonLd.raw.trim()) {
-            ldStr = config.jsonLd.raw.trim();
-        } else if (config.jsonLd.parsed) {
-            ldStr = JSON.stringify(config.jsonLd.parsed, null, 2);
+        if (typeof jld.raw === "string" && jld.raw.trim()) {
+            ldStr = jld.raw.trim();
+        } else if (jld.parsed) {
+            ldStr = JSON.stringify(jld.parsed, null, 2);
         } else {
-            ldStr = JSON.stringify(config.jsonLd, null, 2);
+            ldStr = JSON.stringify(jld, null, 2);
         }
         globalJsonLdScript = `\n        <script id="woosh-global-jsonld" type="application/ld+json">\n${ldStr}\n        </script>`;
     }
@@ -416,21 +423,10 @@ export function buildSitemapHtmlFromMap(siteIndexMap, config = {}, drafts = null
         <meta name="description" content="Site configuration and sitemap navigation source of truth for WOOSH CMS." />
         <meta name="site-title" content="${escapeXml(title)}" />
         <meta name="site-description" content="${escapeXml(desc)}" />
-        <meta name="system-folder" content="${escapeXml(systemFolder)}" />
         <meta name="sitemap-path" content="${escapeXml(resolvedConfig.sitemap.path)}" />
         <meta name="base-url" content="${escapeXml(baseUrl)}" />
         <meta name="domain" content="${escapeXml(domain)}" />
-        <meta name="sitemap-autogenerate" content="${autoGen}" />
-        <meta name="sitemap-xml-path" content="${escapeXml(sitemapXmlPath)}" />
-        <meta name="sitemap-xml-autogenerate" content="${sitemapXmlAutoGen}" />
-        <meta name="atom-path" content="${escapeXml(atomPath)}" />
-        <meta name="atom-autogenerate" content="${atomAutoGen}" />
-        <meta name="version" content="${escapeXml(version)}" />
-        <meta name="last-updated" content="${escapeXml(isoLastUpdated)}" />
-
-        <script id="woosh-site-config" type="application/json">
-${jsonConfig}
-        </script>${globalJsonLdScript}
+        <meta name="last-updated" content="${escapeXml(isoLastUpdated)}" />${jsonLdMetaTags}${globalJsonLdScript}
 
         <style>
             :root {
@@ -634,7 +630,7 @@ export function parseSitemapXml(xmlString) {
  */
 export function buildSitemapXmlFromMap(siteIndexMap, config = {}, drafts = null) {
     const systemFolder = resolveConfiguredSystemFolder(config);
-    const baseUrl = resolveBaseUrl(config);
+    const baseUrl = resolveCanonicalBaseUrl(config);
     const entries = Array.isArray(siteIndexMap) ? siteIndexMap : Array.from(siteIndexMap.values());
     const draftList = drafts || (siteIndexMap && siteIndexMap.drafts ? siteIndexMap.drafts : []);
     const draftLocSet = new Set(
@@ -675,10 +671,10 @@ export function buildSitemapXmlFromMap(siteIndexMap, config = {}, drafts = null)
 export function buildAtomFeedFromMap(siteIndexMap, config = {}) {
     const title = config.name?.title || "WOOSH CMS";
     const desc = config.name?.description || "";
-    const baseUrl = resolveBaseUrl(config);
-    const atomPath = config.atom?.path || "feed.xml";
+    const baseUrl = resolveCanonicalBaseUrl(config);
+    const atomPath = STANDARD_ATOM_FEED_PATH;
     const feedSelfUrl = toAbsoluteUrl(atomPath, baseUrl);
-    const siteHomeUrl = toAbsoluteUrl("/", baseUrl) || (baseUrl || "http://localhost/");
+    const siteHomeUrl = toAbsoluteUrl("/", baseUrl) || (baseUrl || "/");
 
     const entries = Array.from(siteIndexMap.values());
     // Sort chronologically by lastmod descending (most recent updates first)
@@ -737,8 +733,8 @@ export async function generateSitemapXml(siteIndexMap, config, drafts = null) {
  * @returns {Promise<Object>}
  */
 export async function generateAtomFeed(siteIndexMap, config) {
-    const targetFile = config.atom?.path || "feed.xml";
-    const suggestedFilename = targetFile.split("/").pop() || "feed.xml";
+    const targetFile = STANDARD_ATOM_FEED_PATH;
+    const suggestedFilename = STANDARD_ATOM_FEED_PATH;
     const feedXml = buildAtomFeedFromMap(siteIndexMap, config);
     const types = [
         {
@@ -755,34 +751,24 @@ export async function generateAtomFeed(siteIndexMap, config) {
 // ── Full sitemap & feed generation workflow ──────────────────────────────────
 /**
  * Runs the complete sitemap and syndication feed generation cycle:
- * 1. Checks site config for auto-generation.
- * 2. Loads existing _WOOSH_/sitemap.html (if present) and skips paths inside systemFolder.
- * 3. Upserts current page entry (with title, date, priority, description) into sitemap.html.
- * 4. Saves _WOOSH_/sitemap.html locally.
- * 5. Generates and saves standard sitemap.xml if configured.
- * 6. Generates and saves Atom feed (feed.xml) if configured.
+ * 1. Loads existing sitemap.html (if present) and skips paths inside systemFolder.
+ * 2. Upserts current page entry (with title, date, priority, description) into sitemap.html.
+ * 3. Saves sitemap.html locally.
+ * 4. Always generates and saves standard sitemap.xml and Atom feed (feed.xml).
  */
-export async function generateSitemap() {
+export async function generateSitemap(pageOverride = null) {
   try {
     const config = await loadSiteConfig();
-    if (!config || config.sitemap?.autoGenerate === false) return;
+    if (!config) return;
 
     const systemFolder = resolveConfiguredSystemFolder(config);
     const sitemapFile = resolveSitemapFilePath(config);
     const sitemapUrl = `/${sitemapFile}`;
 
-    // 1. Load existing configured sitemap.html (prefer configured path, with legacy fallback only when missing)
+    // 1. Load existing configured sitemap.html
     let siteIndexMap = new Map();
     try {
-      let existingHtml = await _readSiteTextFile(sitemapUrl);
-      if (!existingHtml && sitemapFile !== `${systemFolder}/sitemap.html`) {
-        existingHtml = await _readSiteTextFile(`/${systemFolder}/sitemap.html`);
-      }
-      if (!existingHtml) {
-        const fallbackUrl = new URL("../sitemap.html", import.meta.url).href;
-        const response = await fetchWithTimeout(fallbackUrl, { cache: "no-cache", timeoutMs: 5000 });
-        if (response.ok) existingHtml = await response.text();
-      }
+      const existingHtml = await _readSiteTextFile(sitemapUrl);
       if (existingHtml) {
         siteIndexMap = parseSitemapHtml(existingHtml, systemFolder);
       }
@@ -790,8 +776,11 @@ export async function generateSitemap() {
       console.log("Starting new sitemap index.");
     }
 
-    // Determine current page path, title, and description
-    const currentPath = window.location.pathname || "/index.html";
+    // Determine target page path, title, and description
+    const currentPath =
+      pageOverride?.path ||
+      (typeof window !== "undefined" ? window.location.pathname : "") ||
+      "/index.html";
 
     // Strictly ignore files in the system folder
     if (isSystemFolderPath(currentPath, systemFolder)) {
@@ -809,20 +798,28 @@ export async function generateSitemap() {
       siteIndexMap.drafts = siteIndexMap.drafts.filter((d) => !isSystemFolderPath(d.loc, systemFolder));
     }
 
-    const pageTitle = document.title || currentPath.split("/").pop() || "Page";
-    const pageDesc = document.head?.querySelector('meta[name="description"]')?.getAttribute("content") || "";
+    const docRef = typeof document !== "undefined" ? document : null;
+    const pageTitle =
+      pageOverride?.title || docRef?.title || currentPath.split("/").pop() || "Page";
+    const pageDesc =
+      typeof pageOverride?.description === "string"
+        ? pageOverride.description
+        : docRef?.head?.querySelector('meta[name="description"]')?.getAttribute("content") || "";
 
     // A page is root only when it has NO up-link at all (i.e. it IS the top).
     // Pages whose up-link points to "/" or "index.html" are children of root.
-    const upLink = document.head?.querySelector('link[rel="up"]');
+    const upLink = pageOverride ? null : docRef?.head?.querySelector('link[rel="up"]');
     const upHref = upLink ? upLink.getAttribute("href") : null;
-    const isRoot = !upHref;
+    const isRoot = typeof pageOverride?.isRoot === "boolean" ? pageOverride.isRoot : !upHref;
     const nowIso = new Date().toISOString();
 
     const normCurrent = normalizeSitemapPath(currentPath);
-    const pageStatus = (
-      document.head?.querySelector('meta[name="woosh-status"]')?.getAttribute("content") || ""
-    ).trim().toLowerCase();
+    const pageStatus = String(
+      pageOverride?.status ??
+        (docRef?.head?.querySelector('meta[name="woosh-status"]')?.getAttribute("content") || "")
+    )
+      .trim()
+      .toLowerCase();
 
     siteIndexMap.drafts = siteIndexMap.drafts || [];
     const existingDraftIdx = siteIndexMap.drafts.findIndex(
@@ -898,22 +895,36 @@ export async function generateSitemap() {
     });
 
     // 4. Derive and save standard sitemap.xml from the sitemap.html source-of-truth index
-    if (config.sitemapXml?.autoGenerate !== false) {
-      try {
-        await generateSitemapXml(siteIndexMap, config, siteIndexMap.drafts);
-      } catch (err) {
-        console.warn("sitemap.xml generation failed:", err.message);
-      }
+    try {
+      await generateSitemapXml(siteIndexMap, config, siteIndexMap.drafts);
+    } catch (err) {
+      console.warn("sitemap.xml generation failed:", err.message);
     }
 
-    // 5. Save Atom feed if autoGenerate is enabled
-    if (config.atom?.autoGenerate !== false) {
-      try {
-        await generateAtomFeed(siteIndexMap, config);
-      } catch (err) {
-        console.warn("Atom feed generation failed:", err.message);
-      }
+    // 5. Save standard Atom feed (feed.xml)
+    try {
+      await generateAtomFeed(siteIndexMap, config);
+    } catch (err) {
+      console.warn("Atom feed generation failed:", err.message);
     }
+
+    // 5.5 Update IndexedDB config + site structure mirror without extra fetches
+    try {
+      const activeList = Array.from(siteIndexMap.values()).filter((e) => !e.isDraft);
+      const draftList = siteIndexMap.drafts || [];
+      await Promise.all([
+        saveIdbSiteConfig(config).catch(() => {}),
+        saveIdbSiteStructure({
+          sitemapPath: sitemapUrl,
+          systemFolder,
+          lastUpdated: nowIso,
+          active: activeList,
+          drafts: draftList,
+          allPaths: [...activeList, ...draftList].map((e) => e.loc).filter(Boolean),
+          syncedAt: Date.now(),
+        }).catch(() => {}),
+      ]);
+    } catch {}
 
     // 6. Notify external add-ons that sitemap artifacts have been regenerated
     if (typeof document !== "undefined" && typeof CustomEvent === "function") {
@@ -924,8 +935,8 @@ export async function generateSitemap() {
           detail: {
             count: siteIndexMap.size,
             sitemapHtmlPath: sitemapFile,
-            sitemapXmlPath: resolveSitemapXmlFilePath(config),
-            atomPath: config.atom?.path || "feed.xml",
+            sitemapXmlPath: STANDARD_SITEMAP_XML_PATH,
+            atomPath: STANDARD_ATOM_FEED_PATH,
             lastUpdated: nowIso,
           },
         })
@@ -1141,14 +1152,9 @@ export async function reindexSitemapFromXml(options = {}) {
   } = options;
 
   const loadedConfig = config || (await loadSiteConfig());
-  const detectedSysFolder = resolveConfiguredSystemFolder(loadedConfig);
   const resolvedConfig = loadedConfig || {
     name: { title: "WOOSH CMS", description: "" },
-    systemFolder: detectedSysFolder,
-    sitemap: { path: DEFAULT_SITEMAP_PATH, autoGenerate: true },
-    sitemapXml: { path: "sitemap.xml", autoGenerate: true },
-    atom: { path: "feed.xml", autoGenerate: true },
-    version: "2.0.0",
+    sitemap: { path: DEFAULT_SITEMAP_PATH },
   };
 
   const systemFolder = resolveConfiguredSystemFolder(resolvedConfig);

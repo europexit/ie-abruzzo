@@ -1,0 +1,13 @@
+{
+  "id": "cms-asset-uploader",
+  "name": "Asset Uploader",
+  "tier": "cms",
+  "tagName": "woosh-asset-uploader",
+  "entry": "CMS/plugins/asset-uploader/AssetUploaderPlugin.js",
+  "readme": "CMS/plugins/asset-uploader/README.md",
+  "test": "CMS/plugins/asset-uploader/AssetUploaderPlugin.test.js",
+  "description": "Uploads images, PDFs, and media into OPFS staging and configured persistence backends.",
+  "dependencies": ["cms-woosh-engine"],
+  "events": ["woosh:open-asset-uploader", "woosh:asset-uploaded"],
+  "toggleable": true
+}

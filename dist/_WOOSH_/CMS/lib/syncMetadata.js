@@ -10,7 +10,7 @@
  * @license AGPL-3.0-only
  */
 
-import { resolveBaseUrl } from "../../lib/utils.js";
+import { resolveBaseUrl, resolveCanonicalBaseUrl } from "../../lib/utils.js";
 import {
   extractBreadcrumbItems,
   buildBreadcrumbListNode,
@@ -19,7 +19,7 @@ import {
 
 // ── Shared Helpers ─────────────────────────────────────────────────────────
 
-export { resolveBaseUrl };
+export { resolveBaseUrl, resolveCanonicalBaseUrl };
 
 const KNOWN_META_SELECTORS = [
   'meta[name="description"]',
@@ -273,7 +273,7 @@ export function buildUnifiedSchemaGraph(meta, siteConfig = null) {
   const rawPathname = typeof window !== "undefined" ? window.location?.pathname || "/" : "/";
   const docTitle = typeof document !== "undefined" ? document.title || "" : "";
 
-  const resolvedBase = resolveBaseUrl(siteConfig) || winOrigin || "";
+  const resolvedBase = resolveCanonicalBaseUrl(siteConfig) || "";
   const cleanBase = resolvedBase.replace(/\/$/, "");
 
   const siteTitle = siteConfig?.name?.title || docTitle || "WOOSH CMS";

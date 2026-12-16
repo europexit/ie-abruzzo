@@ -235,7 +235,8 @@ function createMockSwEnv(fetchHandler) {
       },
       match: async (reqOrKey) => {
         const key = typeof reqOrKey === "string" ? new URL(reqOrKey, "https://site.test").pathname : new URL(reqOrKey.url).pathname;
-        return map.get(key) || undefined;
+        const hit = map.get(key);
+        return hit ? hit.clone() : undefined;
       },
       delete: async (reqOrKey) => {
         const key = typeof reqOrKey === "string" ? new URL(reqOrKey, "https://site.test").pathname : new URL(reqOrKey.url).pathname;
@@ -273,46 +274,41 @@ function createMockSwEnv(fetchHandler) {
   return { sandbox, listeners, buckets };
 }
 
-test("/www/woosh-sw.js is byte-for-byte identical to generateRootServiceWorkerScript() and handles offline + atomic precache", async () => {
+test("/www/woosh-sw.js is byte-for-byte identical to generateRootServiceWorkerScript() and handles prefix caching, sitemap invalidation, tombstones, and offline shell", async () => {
   const diskSw = await fs.readFile(ROOT_SW_PATH, "utf8");
   const generatedSw = generateRootServiceWorkerScript();
   assert.equal(diskSw, generatedSw);
 
-  let mode = "healthy-initial";
+  let mode = "initial";
+  let netFetches = [];
   const { sandbox, listeners, buckets } = createMockSwEnv(async (input) => {
     const urlStr = typeof input === "string" ? input : input.url;
     const u = new URL(urlStr, "https://site.test");
-    if (mode === "discovery-down" && u.pathname.startsWith("/_woosh_")) {
-      return new Response("Upstream error", { status: 503 });
-    }
-    if (u.pathname === "/_woosh_sw_precache_list") {
-      if (mode === "healthy-initial") {
-        return new Response(
-          JSON.stringify({ ok: true, files: ["/_WOOSH_/cached/a.css", "/_WOOSH_/cached/b.js"] }),
-          { status: 200 }
-        );
-      }
-      if (mode === "partial-refresh") {
-        return new Response(
-          JSON.stringify({ ok: true, files: ["/_WOOSH_/cached/a.css", "/_WOOSH_/cached/c.js"] }),
-          { status: 200 }
-        );
-      }
-    }
-    if (u.pathname === "/_WOOSH_/cached/a.css") {
-      if (mode === "partial-refresh") {
-        return new Response("Server error", { status: 500 });
-      }
-      return new Response("body{color:black}", { status: 200, headers: { "Content-Type": "text/css" } });
-    }
-    if (u.pathname === "/_WOOSH_/cached/b.js") {
-      return new Response("console.log('b');", { status: 200, headers: { "Content-Type": "application/javascript" } });
-    }
-    if (u.pathname === "/_WOOSH_/cached/c.js") {
-      return new Response("console.log('c');", { status: 200, headers: { "Content-Type": "application/javascript" } });
-    }
+    netFetches.push(u.pathname);
+
     if (mode === "offline") {
       throw new Error("ERR_INTERNET_DISCONNECTED");
+    }
+    if (u.pathname === "/sitemap.html") {
+      const stamp = mode === "sitemap-updated" ? "2026-12-10T00:00:00Z" : "2026-12-09T00:00:00Z";
+      return new Response(
+        `<!doctype html><html><head><meta name="last-updated" content="${stamp}"></head><body>${stamp}</body></html>`,
+        { status: 200, headers: { "Content-Type": "text/html" } }
+      );
+    }
+    if (u.pathname === "/_WOOSH_/fonts/inter.woff2") {
+      const body = mode === "sitemap-updated" ? "font-v2" : "font-v1";
+      return new Response(body, { status: 200, headers: { "Content-Type": "font/woff2" } });
+    }
+    if (u.pathname === "/assets/hero.css") {
+      const body = mode === "sitemap-updated" ? "body{color:green}" : "body{color:blue}";
+      return new Response(body, { status: 200, headers: { "Content-Type": "text/css" } });
+    }
+    if (u.pathname === "/_WOOSH_/CMS/cms.js") {
+      return new Response("export const booted = true;", { status: 200, headers: { "Content-Type": "application/javascript" } });
+    }
+    if (u.pathname === "/uncached-page.html") {
+      return new Response("<h1>Dynamic</h1>", { status: 200, headers: { "Content-Type": "text/html" } });
     }
     return new Response("<h1>Normal page</h1>", { status: 200 });
   });
@@ -321,59 +317,94 @@ test("/www/woosh-sw.js is byte-for-byte identical to generateRootServiceWorkerSc
 
   const sendMessage = (data) =>
     new Promise((resolve) => {
-      const waits = [];
       listeners.get("message")({
         data,
         ports: [{ postMessage: (msg) => resolve(msg) }],
-        waitUntil: (p) => waits.push(p),
+        waitUntil: () => {},
       });
     });
 
-  // 1. Initial warm precache populates a.css and b.js
-  const warm1 = await sendMessage({ type: "WOOSH_SW_WARM_PRECACHE" });
-  assert.equal(warm1.ok, true);
-  assert.equal(warm1.count, 2);
-  const preBucket = buckets.get("woosh-sw-precache-v1");
-  assert.equal(preBucket.has("/_WOOSH_/cached/a.css"), true);
-  assert.equal(preBucket.has("/_WOOSH_/cached/b.js"), true);
+  const runFetch = (urlStr) => {
+    let promised = null;
+    const waits = [];
+    listeners.get("fetch")({
+      request: new Request(urlStr),
+      respondWith: (p) => {
+        promised = p;
+      },
+      waitUntil: (p) => waits.push(p),
+    });
+    return { promised, waits };
+  };
 
-  // 2. Discovery fails with 503 -> preserves existing precache completely!
-  mode = "discovery-down";
-  const warmFail = await sendMessage({ type: "WOOSH_SW_WARM_PRECACHE" });
-  assert.equal(warmFail.ok, false);
-  assert.equal(warmFail.preserved, true);
-  assert.equal(warmFail.discoveryFailed, true);
-  assert.equal(preBucket.has("/_WOOSH_/cached/a.css"), true);
-  assert.equal(preBucket.has("/_WOOSH_/cached/b.js"), true);
-
-  // 3. Partial asset refresh: a.css fails 500 (preserved), b.js removed from manifest (pruned), c.js added
-  mode = "partial-refresh";
-  const warmPartial = await sendMessage({ type: "WOOSH_SW_WARM_PRECACHE" });
-  assert.equal(warmPartial.ok, false);
-  assert.equal(preBucket.has("/_WOOSH_/cached/a.css"), true); // preserved!
-  assert.equal(preBucket.has("/_WOOSH_/cached/b.js"), false); // pruned!
-  assert.equal(preBucket.has("/_WOOSH_/cached/c.js"), true); // added!
-
-  // 4. Bypass boundary check: /_woosh_health bypasses, /_woosh_health_check.html does NOT bypass
-  let responded = null;
-  listeners.get("fetch")({
-    request: new Request("https://site.test/_woosh_health"),
-    respondWith: (p) => {
-      responded = p;
+  // 1. Configure published-site prefix rules + precache URLs and warm initial cache
+  const cfgRes = await sendMessage({
+    type: "WOOSH_SW_CONFIGURE",
+    config: {
+      editModeActive: false,
+      pathPrefixes: ["/_WOOSH_/fonts/", "/assets/"],
+      precacheUrls: ["/_WOOSH_/fonts/inter.woff2"],
+      checkIntervalMs: 300000,
+      forceWarmPrecache: true,
     },
   });
-  assert.equal(responded, null);
+  assert.equal(cfgRes.ok, true);
+  assert.equal(cfgRes.precacheInfo.count, 1);
+  assert.equal(buckets.get("woosh-site-cache-v1").has("/_WOOSH_/fonts/inter.woff2"), true);
+
+  // 2. Prefix match caches /assets/hero.css on first fetch and serves cache-first while offline
+  const firstHeroEvt = runFetch("https://site.test/assets/hero.css");
+  const firstHero = await firstHeroEvt.promised;
+  assert.equal(await firstHero.text(), "body{color:blue}");
+  assert.equal(buckets.get("woosh-site-cache-v1").has("/assets/hero.css"), true);
+  await Promise.all(firstHeroEvt.waits);
 
   mode = "offline";
-  let nonBypassResPromise = null;
-  listeners.get("fetch")({
-    request: new Request("https://site.test/_woosh_health_check.html"),
-    respondWith: (p) => {
-      nonBypassResPromise = p;
-    },
+  netFetches = [];
+  const cachedHeroEvt = runFetch("https://site.test/assets/hero.css");
+  const cachedHero = await cachedHeroEvt.promised;
+  await Promise.all(cachedHeroEvt.waits);
+  assert.equal(cachedHero.status, 200);
+  assert.equal(await cachedHero.text(), "body{color:blue}");
+  assert.equal(netFetches.includes("/assets/hero.css"), false);
+  // Subsequent fetch within the 5-minute interval skips redundant /sitemap.html checks
+  assert.equal(netFetches.includes("/sitemap.html"), false);
+
+  // 3. Detect sitemap.html change -> wipe & reload cache
+  mode = "sitemap-updated";
+  const updateCheck = await sendMessage({ type: "WOOSH_SW_CHECK_SITEMAP_NOW" });
+  assert.equal(updateCheck.checked, true);
+  assert.equal(updateCheck.refreshed, true);
+  assert.equal(updateCheck.cleared, true);
+  const refreshedFont = await (await runFetch("https://site.test/_WOOSH_/fonts/inter.woff2").promised).text();
+  assert.equal(refreshedFont, "font-v2");
+
+  // 4. Edit Mode: tombstones return 404 + editor shell falls back to woosh-editor-pwa-v1 offline
+  await sendMessage({
+    type: "WOOSH_SW_CONFIGURE",
+    config: { editModeActive: true },
   });
-  assert.ok(nonBypassResPromise);
-  const offlineRes = await nonBypassResPromise;
+  await sendMessage({
+    type: "WOOSH_SW_SYNC_TOMBSTONES",
+    tombstones: ["/deleted-page.html"],
+  });
+  const tombRes = await runFetch("https://site.test/deleted-page.html").promised;
+  assert.equal(tombRes.status, 404);
+  assert.equal(tombRes.headers.get("X-Woosh-Tombstone"), "1");
+
+  const editorRes = await runFetch("https://site.test/_WOOSH_/CMS/cms.js").promised;
+  assert.equal(editorRes.status, 200);
+  mode = "offline";
+  const offlineEditorRes = await runFetch("https://site.test/_WOOSH_/CMS/cms.js").promised;
+  assert.equal(offlineEditorRes.status, 200);
+
+  // 5. Bypass boundary check: /_woosh_health bypasses, /_woosh_health_check.html does NOT bypass
+  const bypassed = runFetch("https://site.test/_woosh_health");
+  assert.equal(bypassed.promised, null);
+
+  const nonBypass = runFetch("https://site.test/_woosh_health_check.html");
+  assert.ok(nonBypass.promised);
+  const offlineRes = await nonBypass.promised;
   assert.equal(offlineRes.status, 503);
   assert.equal(offlineRes.headers.get("X-Woosh-Offline"), "1");
 });

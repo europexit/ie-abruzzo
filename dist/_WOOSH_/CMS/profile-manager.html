@@ -1,0 +1,1583 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Profile Manager - WOOSH CMS</title>
+    <meta
+      name="description"
+      content="Self-contained WOOSH CMS browser settings Profile Manager: save, load, and optionally password-protect browser configuration profiles."
+    />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      try {
+        const store = JSON.parse(localStorage.getItem("site-theme") || "{}");
+        const t =
+          store.theme ||
+          (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        if (t) document.documentElement.dataset.theme = t;
+      } catch {}
+    </script>
+    <style>
+      :root,
+      [data-theme="light"] {
+        --bg-color: #f4f8f5;
+        --surface-color: #ffffff;
+        --surface-alt: #eaf3ed;
+        --text-color: #23382b;
+        --heading-color: #122218;
+        --muted-color: #3b5946;
+        --border-color: #cde2d3;
+        --link-color: #1b7a43;
+        --accent: #1b7a43;
+        --accent-hover: #156235;
+        --accent-text: #ffffff;
+        --focus-ring: rgba(27, 122, 67, 0.2);
+        --success-text: #1b7a43;
+        --success-bg: #eaf3ed;
+        --success-border: #9ec9ad;
+        --warning-text: #92400e;
+        --warning-bg: #fef3c7;
+        --warning-border: #f59e0b;
+        --error-text: #b91c1c;
+        --error-bg: #fef2f2;
+        --error-border: #fecaca;
+        --badge-social-bg: #e0f2fe;
+        --badge-social-text: #075985;
+        --badge-social-border: #7dd3fc;
+        --badge-admin-bg: #fef3c7;
+        --badge-admin-text: #92400e;
+        --badge-admin-border: #f59e0b;
+      }
+
+      [data-theme="dark"] {
+        --bg-color: #0b1410;
+        --surface-color: #122019;
+        --surface-alt: #16291f;
+        --text-color: #c8ebd0;
+        --heading-color: #e2f8e8;
+        --muted-color: #8fb89b;
+        --border-color: #1e3629;
+        --link-color: #5fe082;
+        --accent: #5fe082;
+        --accent-hover: #7ae898;
+        --accent-text: #0b1410;
+        --focus-ring: rgba(95, 224, 130, 0.22);
+        --success-text: #5fe082;
+        --success-bg: rgba(95, 224, 130, 0.1);
+        --success-border: rgba(95, 224, 130, 0.35);
+        --warning-text: #fde68a;
+        --warning-bg: rgba(180, 83, 9, 0.18);
+        --warning-border: #fbbf24;
+        --error-text: #f87171;
+        --error-bg: rgba(248, 113, 113, 0.12);
+        --error-border: rgba(248, 113, 113, 0.38);
+        --badge-social-bg: rgba(56, 189, 248, 0.15);
+        --badge-social-text: #7dd3fc;
+        --badge-social-border: rgba(56, 189, 248, 0.4);
+        --badge-admin-bg: rgba(251, 191, 36, 0.14);
+        --badge-admin-text: #fde68a;
+        --badge-admin-border: rgba(251, 191, 36, 0.4);
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      [hidden] {
+        display: none !important;
+      }
+
+      body {
+        margin: 0;
+        padding: 0;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+        font-size: 15px;
+        line-height: 1.55;
+        background-color: var(--bg-color);
+        color: var(--text-color);
+      }
+
+      a {
+        color: var(--link-color);
+        text-decoration: underline;
+        text-underline-offset: 2px;
+      }
+
+      a:hover {
+        opacity: 0.85;
+      }
+
+      code {
+        background-color: var(--surface-alt);
+        border: 1px solid var(--border-color);
+        border-radius: 3px;
+        padding: 0.1em 0.35em;
+        font-size: 0.88em;
+      }
+
+      .page-wrap {
+        max-width: 900px;
+        margin: 0 auto;
+        padding: 1.5rem 1.25rem 3rem;
+      }
+
+      .top-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        flex-wrap: wrap;
+        padding-bottom: 1rem;
+        margin-bottom: 1.5rem;
+        border-bottom: 1px solid var(--border-color);
+      }
+
+      .top-bar-brand {
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
+        color: var(--heading-color);
+        font-weight: 700;
+        font-size: 1.05rem;
+        text-decoration: none;
+      }
+
+      .top-bar-nav {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+        font-size: 0.88rem;
+      }
+
+      .lead-title {
+        display: flex;
+        align-items: center;
+        gap: 0.55rem;
+        color: var(--heading-color);
+        font-size: 1.55rem;
+        margin: 0 0 0.45rem;
+      }
+
+      .subtitle {
+        margin: 0 0 1.4rem;
+        color: var(--muted-color);
+        font-size: 0.94rem;
+      }
+
+      .icon {
+        width: 1.15rem;
+        height: 1.15rem;
+        display: inline-block;
+        vertical-align: middle;
+        flex-shrink: 0;
+        color: currentColor;
+      }
+
+      .lead-title .icon,
+      .panel h2 .icon {
+        color: var(--link-color);
+      }
+
+      .flash-banner {
+        display: none;
+        padding: 0.85rem 1rem;
+        border-radius: 4px;
+        margin-bottom: 1.25rem;
+        font-size: 0.92rem;
+        font-weight: 600;
+      }
+
+      .flash-banner.visible {
+        display: block;
+      }
+
+      .flash-banner--success {
+        background-color: var(--success-bg);
+        border: 1px solid var(--success-border);
+        color: var(--success-text);
+      }
+
+      .flash-banner--error {
+        background-color: var(--error-bg);
+        border: 1px solid var(--error-border);
+        color: var(--error-text);
+      }
+
+      .flash-banner--warning {
+        background-color: var(--warning-bg);
+        border: 1px solid var(--warning-border);
+        color: var(--warning-text);
+      }
+
+      .panel {
+        background-color: var(--surface-color);
+        border: 1px solid var(--border-color);
+        border-radius: 4px;
+        padding: 1.25rem 1.35rem;
+        margin-bottom: 1.5rem;
+      }
+
+      .panel-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+        margin-bottom: 0.5rem;
+      }
+
+      .panel h2 {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-size: 1.15rem;
+        color: var(--heading-color);
+        margin: 0 0 0.45rem;
+      }
+
+      .panel-header h2 {
+        margin-bottom: 0;
+      }
+
+      .panel > p {
+        margin: 0 0 1.15rem;
+        font-size: 0.92rem;
+        color: var(--muted-color);
+      }
+
+      .summary-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+        gap: 0.75rem;
+        margin-bottom: 1rem;
+      }
+
+      .summary-card {
+        background-color: var(--surface-alt);
+        border: 1px solid var(--border-color);
+        border-radius: 4px;
+        padding: 0.7rem 0.85rem;
+      }
+
+      .summary-label {
+        font-size: 0.76rem;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--muted-color);
+        margin-bottom: 0.25rem;
+      }
+
+      .summary-value {
+        font-size: 0.93rem;
+        font-weight: 700;
+        color: var(--heading-color);
+        word-break: break-word;
+      }
+
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+        padding: 0.15rem 0.5rem;
+        border-radius: 3px;
+        font-size: 0.78rem;
+        font-weight: 700;
+        border: 1px solid var(--border-color);
+        background-color: var(--surface-alt);
+        color: var(--heading-color);
+      }
+
+      .badge--social {
+        background-color: var(--badge-social-bg);
+        color: var(--badge-social-text);
+        border-color: var(--badge-social-border);
+      }
+
+      .badge--editor {
+        background-color: var(--success-bg);
+        color: var(--success-text);
+        border-color: var(--success-border);
+      }
+
+      .badge--admin {
+        background-color: var(--badge-admin-bg);
+        color: var(--badge-admin-text);
+        border-color: var(--badge-admin-border);
+      }
+
+      .form-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 1rem;
+      }
+
+      .form-group {
+        margin-bottom: 1rem;
+      }
+
+      .form-group:last-child {
+        margin-bottom: 0;
+      }
+
+      label {
+        display: block;
+        font-weight: 600;
+        margin-bottom: 0.35rem;
+        color: var(--heading-color);
+        font-size: 0.9rem;
+      }
+
+      input[type="text"],
+      input[type="password"],
+      textarea,
+      select {
+        width: 100%;
+        padding: 0.55rem 0.75rem;
+        border: 1px solid var(--border-color);
+        border-radius: 4px;
+        font-size: 0.92rem;
+        font-family: inherit;
+        background-color: var(--bg-color);
+        color: var(--text-color);
+        transition: border-color 0.15s ease, box-shadow 0.15s ease;
+      }
+
+      textarea {
+        min-height: 120px;
+        resize: vertical;
+        font-size: 0.84rem;
+      }
+
+      input:focus,
+      textarea:focus,
+      select:focus {
+        outline: none;
+        border-color: var(--link-color);
+        box-shadow: 0 0 0 2px var(--focus-ring);
+      }
+
+      .help-text {
+        font-size: 0.82rem;
+        color: var(--muted-color);
+        margin: 0.35rem 0 0;
+      }
+
+      .password-row {
+        display: flex;
+        gap: 0.5rem;
+        align-items: center;
+      }
+
+      .password-row input {
+        flex: 1 1 auto;
+      }
+
+      .subbox {
+        background-color: var(--surface-alt);
+        border: 1px solid var(--border-color);
+        border-radius: 4px;
+        padding: 0.95rem 1rem;
+        margin-top: 0.9rem;
+      }
+
+      .subbox h3 {
+        margin: 0 0 0.45rem;
+        font-size: 0.96rem;
+        color: var(--heading-color);
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+      }
+
+      .btn-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.65rem;
+        align-items: center;
+        margin-top: 1rem;
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.45rem;
+        padding: 0.55rem 1rem;
+        min-height: 40px;
+        border-radius: 4px;
+        border: 1px solid transparent;
+        font-family: inherit;
+        font-size: 0.88rem;
+        font-weight: 600;
+        cursor: pointer;
+        text-decoration: none;
+        transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+      }
+
+      .btn:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+      }
+
+      .btn:focus-visible {
+        outline: 2px solid var(--link-color);
+        outline-offset: 2px;
+      }
+
+      .btn--sm {
+        min-height: 34px;
+        padding: 0.35rem 0.75rem;
+        font-size: 0.82rem;
+      }
+
+      .btn-primary {
+        background-color: var(--accent);
+        color: var(--accent-text);
+        border-color: var(--accent);
+      }
+
+      .btn-primary:hover:not(:disabled) {
+        background-color: var(--accent-hover);
+        border-color: var(--accent-hover);
+      }
+
+      .btn-secondary {
+        background-color: var(--surface-alt);
+        color: var(--heading-color);
+        border-color: var(--border-color);
+      }
+
+      .btn-secondary:hover:not(:disabled) {
+        border-color: var(--link-color);
+      }
+
+      .btn-danger {
+        background-color: var(--error-bg);
+        color: var(--error-text);
+        border-color: var(--error-border);
+      }
+
+      .btn-danger:hover:not(:disabled) {
+        border-color: var(--error-text);
+      }
+
+      .drop-zone {
+        border: 2px dashed var(--border-color);
+        border-radius: 4px;
+        padding: 1.25rem 1rem;
+        text-align: center;
+        background-color: var(--bg-color);
+        cursor: pointer;
+        transition: border-color 0.15s ease, background-color 0.15s ease;
+      }
+
+      .drop-zone:hover,
+      .drop-zone.is-dragover {
+        border-color: var(--link-color);
+        background-color: var(--surface-alt);
+      }
+
+      .drop-zone-title {
+        font-weight: 700;
+        color: var(--heading-color);
+        margin-bottom: 0.25rem;
+      }
+
+      .radio-list {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+        gap: 0.65rem;
+        margin-top: 0.5rem;
+      }
+
+      .radio-card {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.55rem;
+        padding: 0.65rem 0.8rem;
+        border: 1px solid var(--border-color);
+        border-radius: 4px;
+        background-color: var(--surface-color);
+        cursor: pointer;
+        font-weight: 400;
+        margin-bottom: 0;
+      }
+
+      .radio-card input[type="radio"] {
+        margin-top: 0.2rem;
+        accent-color: var(--accent);
+        flex-shrink: 0;
+      }
+
+      .radio-card-title {
+        font-weight: 700;
+        color: var(--heading-color);
+        font-size: 0.88rem;
+      }
+
+      .radio-card-desc {
+        font-size: 0.8rem;
+        color: var(--muted-color);
+        margin-top: 0.15rem;
+      }
+
+      .key-pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+        margin-top: 0.55rem;
+      }
+
+      .key-pill {
+        font-size: 0.78rem;
+        padding: 0.15rem 0.5rem;
+        border-radius: 3px;
+        background-color: var(--surface-color);
+        border: 1px solid var(--border-color);
+        color: var(--text-color);
+      }
+
+      .inline-confirm {
+        display: none;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+        margin-top: 0.85rem;
+        padding: 0.75rem 0.9rem;
+        border-radius: 4px;
+        background-color: var(--error-bg);
+        border: 1px solid var(--error-border);
+        color: var(--error-text);
+        font-size: 0.88rem;
+      }
+
+      .inline-confirm.visible {
+        display: flex;
+      }
+
+      .back-links {
+        margin-top: 1.5rem;
+        padding-top: 1rem;
+        border-top: 1px solid var(--border-color);
+        font-size: 0.9rem;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page-wrap">
+      <header class="top-bar">
+        <a href="./config.html" class="top-bar-brand">
+          <svg class="icon" viewBox="0 0 512 512" fill="none" stroke="currentColor" stroke-width="32" aria-hidden="true">
+            <circle cx="256" cy="184" r="96" />
+            <path d="M96 432c0-79.5 71.6-144 160-144s160 64.5 160 144" stroke-linecap="round" />
+          </svg>
+          <span>WOOSH CMS &middot; Profile Manager</span>
+        </a>
+        <nav class="top-bar-nav" aria-label="Configuration navigation">
+          <a href="./config.html">&larr; Site Config</a>
+          <a href="./advanced-config.html">Advanced Config</a>
+          <a href="/">Built Site</a>
+          <button type="button" class="btn btn-secondary btn--sm" id="btn-theme-toggle" title="Toggle light/dark theme">
+            Theme
+          </button>
+        </nav>
+      </header>
+
+      <main>
+        <h1 class="lead-title">
+          <svg class="icon" viewBox="0 0 512 512" fill="none" stroke="currentColor" stroke-width="32" aria-hidden="true">
+            <rect x="64" y="96" width="384" height="320" rx="32" />
+            <path d="M160 224h192M160 296h128" stroke-linecap="round" />
+          </svg>
+          <span>Browser Settings Profile Manager</span>
+        </h1>
+        <p class="subtitle">
+          Save, load, and optionally password-protect all WOOSH settings residing in this browser so developers can issue ready-to-use configurations (such as Social or Editor setups) without reconfiguring manually. Edit individual settings in
+          <a href="./config.html">Site Configuration</a> or <a href="./advanced-config.html">Advanced Configuration</a>.
+        </p>
+
+        <div id="pm-success" class="flash-banner flash-banner--success" role="status" aria-live="polite"></div>
+        <div id="pm-error" class="flash-banner flash-banner--error" role="alert"></div>
+        <div id="pm-warning" class="flash-banner flash-banner--warning" role="alert" aria-live="polite"></div>
+
+        <!-- ═══ 1. CURRENT BROWSER SETTINGS SUMMARY ═══ -->
+        <section class="panel" aria-labelledby="heading-current">
+          <div class="panel-header">
+            <h2 id="heading-current">
+              <svg class="icon" viewBox="0 0 512 512" fill="none" stroke="currentColor" stroke-width="32" aria-hidden="true">
+                <circle cx="256" cy="256" r="192" />
+                <path d="M256 160v96l64 48" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <span>Current Browser Settings</span>
+            </h2>
+            <div class="btn-row" style="margin-top: 0;">
+              <button type="button" class="btn btn-secondary btn--sm" id="btn-refresh-summary">Refresh</button>
+              <button type="button" class="btn btn-danger btn--sm" id="btn-clear-woosh">Clear WOOSH Settings</button>
+            </div>
+          </div>
+          <p>
+            Snapshot of pertinent WOOSH keys currently stored in <code>localStorage</code> for this origin (<code><span id="current-origin-label">this browser</span></code>). Pending OPFS draft queues and site scan caches are excluded.
+          </p>
+
+          <div class="summary-grid" id="current-summary-grid"></div>
+          <div id="current-keys-wrap" class="subbox" style="margin-top: 0;">
+            <div class="summary-label">Captured Storage Keys (<span id="current-key-count">0</span>)</div>
+            <div id="current-key-pills" class="key-pills"></div>
+          </div>
+
+          <div id="clear-confirm-box" class="inline-confirm" role="alertdialog" aria-labelledby="clear-confirm-copy">
+            <span id="clear-confirm-copy"><strong>Clear all WOOSH settings from this browser?</strong> Site HTML files and OPFS staged drafts remain untouched.</span>
+            <div class="btn-row" style="margin-top: 0;">
+              <button type="button" class="btn btn-danger btn--sm" id="btn-clear-confirm">Yes, Clear Settings</button>
+              <button type="button" class="btn btn-secondary btn--sm" id="btn-clear-cancel">Cancel</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ═══ 2. SAVE / EXPORT PROFILE ═══ -->
+        <section class="panel" aria-labelledby="heading-save">
+          <h2 id="heading-save">
+            <svg class="icon" viewBox="0 0 512 512" fill="none" stroke="currentColor" stroke-width="32" aria-hidden="true">
+              <path d="M336 176h40a40 40 0 0 1 40 40v208a40 40 0 0 1-40 40H136a40 40 0 0 1-40-40V216a40 40 0 0 1 40-40h40" stroke-linecap="round" />
+              <path d="M176 272l80 80 80-80M256 48v288" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span>Save Current Settings as Profile</span>
+          </h2>
+          <p>
+            Packages the current browser settings into a portable JSON profile file you can hand to another user or keep as a backup.
+          </p>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="save-profile-name">Profile Name (optional)</label>
+              <input type="text" id="save-profile-name" placeholder="e.g. Social Editor Setup" maxlength="100" />
+            </div>
+            <div class="form-group">
+              <label for="save-profile-note">Note for Recipient (optional)</label>
+              <input type="text" id="save-profile-note" placeholder="e.g. Preconfigured for news posting" maxlength="200" />
+            </div>
+          </div>
+
+          <div class="subbox">
+            <h3>
+              <svg class="icon" viewBox="0 0 512 512" fill="none" stroke="currentColor" stroke-width="32" aria-hidden="true">
+                <rect x="96" y="208" width="320" height="240" rx="32" />
+                <path d="M160 208v-48a96 96 0 0 1 192 0v48" stroke-linecap="round" />
+              </svg>
+              <span>Optional Password Protection (AES-256-GCM)</span>
+            </h3>
+            <p class="help-text" style="margin-top: 0; margin-bottom: 0.75rem;">
+              Recommended if the profile includes AI API keys, worker endpoints, or publisher keypairs. Leave blank to save an unencrypted JSON profile.
+            </p>
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="save-password">Profile Password (optional)</label>
+                <div class="password-row">
+                  <input type="password" id="save-password" placeholder="Leave blank for no password" autocomplete="new-password" />
+                  <button type="button" class="btn btn-secondary btn--sm" id="btn-toggle-save-pw">Show</button>
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="save-password-confirm">Confirm Password</label>
+                <input type="password" id="save-password-confirm" placeholder="Repeat password" autocomplete="new-password" />
+              </div>
+            </div>
+          </div>
+
+          <div class="btn-row">
+            <button type="button" class="btn btn-primary" id="btn-download-profile">Download Profile (.json)</button>
+            <button type="button" class="btn btn-secondary" id="btn-copy-profile">Copy Profile JSON</button>
+          </div>
+        </section>
+
+        <!-- ═══ 3. LOAD / IMPORT PROFILE ═══ -->
+        <section class="panel" aria-labelledby="heading-load">
+          <h2 id="heading-load">
+            <svg class="icon" viewBox="0 0 512 512" fill="none" stroke="currentColor" stroke-width="32" aria-hidden="true">
+              <path d="M336 176h40a40 40 0 0 1 40 40v208a40 40 0 0 1-40 40H136a40 40 0 0 1-40-40V216a40 40 0 0 1 40-40h40" stroke-linecap="round" />
+              <path d="M176 128l80-80 80 80M256 48v288" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span>Load Profile into This Browser</span>
+          </h2>
+          <p>
+            Import a profile file issued by a developer or previously exported from another browser. Encrypted profiles prompt for a password before previewing or applying.
+          </p>
+
+          <div id="load-drop-zone" class="drop-zone" tabindex="0" role="button" aria-label="Select or drop a WOOSH profile JSON file">
+            <div class="drop-zone-title">Click to choose a profile file or drag &amp; drop it here</div>
+            <div class="help-text">Accepts <code>.woosh-profile.json</code> or <code>.json</code></div>
+            <input type="file" id="load-file-input" accept=".json,.woosh-profile.json,application/json" hidden />
+          </div>
+
+          <div class="btn-row" style="margin-top: 0.75rem;">
+            <button type="button" class="btn btn-secondary btn--sm" id="btn-toggle-paste">Paste Profile JSON Instead</button>
+          </div>
+
+          <div id="load-paste-wrap" class="subbox" hidden>
+            <label for="load-paste-textarea">Paste Profile JSON</label>
+            <textarea id="load-paste-textarea" placeholder='{"wooshProfile": true, "version": 1, ...}'></textarea>
+            <div class="btn-row" style="margin-top: 0.65rem;">
+              <button type="button" class="btn btn-secondary btn--sm" id="btn-parse-paste">Inspect Pasted Profile</button>
+              <button type="button" class="btn btn-secondary btn--sm" id="btn-cancel-paste">Close</button>
+            </div>
+          </div>
+
+          <!-- Encrypted Profile Unlock Prompt -->
+          <div id="load-decrypt-box" class="subbox" hidden>
+            <h3>
+              <svg class="icon" viewBox="0 0 512 512" fill="none" stroke="currentColor" stroke-width="32" aria-hidden="true">
+                <rect x="96" y="208" width="320" height="240" rx="32" />
+                <path d="M160 208v-48a96 96 0 0 1 192 0v48" stroke-linecap="round" />
+              </svg>
+              <span>Password-Protected Profile</span>
+            </h3>
+            <p id="load-decrypt-meta" class="help-text" style="margin-top: 0; margin-bottom: 0.75rem;"></p>
+            <div class="form-group" style="margin-bottom: 0.5rem;">
+              <label for="load-password">Enter Profile Password</label>
+              <div class="password-row">
+                <input type="password" id="load-password" placeholder="Profile password" autocomplete="current-password" />
+                <button type="button" class="btn btn-secondary btn--sm" id="btn-toggle-load-pw">Show</button>
+                <button type="button" class="btn btn-primary btn--sm" id="btn-decrypt-profile">Unlock &amp; Preview</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Decoded Profile Preview & Apply -->
+          <div id="load-preview-box" class="subbox" hidden>
+            <h3>Profile Preview</h3>
+            <div class="summary-grid" id="load-preview-grid" style="margin-top: 0.5rem;"></div>
+            <div id="load-preview-note" class="help-text" style="margin-bottom: 0.75rem;"></div>
+
+            <div class="form-group" style="margin-bottom: 0.5rem;">
+              <label>Apply Mode</label>
+              <div class="radio-list" role="radiogroup" aria-label="Profile apply mode">
+                <label class="radio-card">
+                  <input type="radio" name="apply-mode" value="replace" checked />
+                  <div>
+                    <div class="radio-card-title">Replace WOOSH Settings (Recommended)</div>
+                    <div class="radio-card-desc">Clears existing WOOSH browser settings first so higher-role permissions or stale keys cannot linger.</div>
+                  </div>
+                </label>
+                <label class="radio-card">
+                  <input type="radio" name="apply-mode" value="merge" />
+                  <div>
+                    <div class="radio-card-title">Merge with Current Settings</div>
+                    <div class="radio-card-desc">Overwrites only the keys present in the profile while keeping unrelated local settings.</div>
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            <div class="btn-row">
+              <button type="button" class="btn btn-primary" id="btn-apply-profile">Apply Profile to This Browser</button>
+              <button type="button" class="btn btn-secondary" id="btn-discard-loaded">Discard</button>
+            </div>
+          </div>
+        </section>
+
+        <nav class="back-links" aria-label="Related configuration pages">
+          <a href="./config.html">&larr; Back to Site Configuration</a>
+          &middot;
+          <a href="./advanced-config.html">Advanced Configuration</a>
+          &middot;
+          <a href="./fs-publish.html">Local Folder Publishing</a>
+          &middot;
+          <a href="/">Go to Built Site</a>
+        </nav>
+      </main>
+    </div>
+
+    <script>
+      (function () {
+        const PROFILE_FORMAT_VERSION = 1;
+        const PROFILE_PBKDF2_ITERATIONS = 310000;
+        const EXCLUDED_WOOSH_KEYS = new Set([
+          "woosh:pendingChanges",
+          "woosh-site-cache",
+          "woosh.profiles",
+          "woosh:profiles",
+        ]);
+        const EXTRA_PERTINENT_KEYS = new Set([
+          "pagemesh-folder",
+          "pagemesh-suffix",
+        ]);
+
+        function isPertinentWooshKey(key) {
+          if (typeof key !== "string" || !key) return false;
+          if (EXCLUDED_WOOSH_KEYS.has(key)) return false;
+          if (key === "woosh") return true;
+          if (key.startsWith("woosh.") || key.startsWith("woosh:")) return true;
+          return EXTRA_PERTINENT_KEYS.has(key);
+        }
+
+        function collectWooshLocalStorage() {
+          const entries = {};
+          const keys = [];
+          for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (isPertinentWooshKey(k)) keys.push(k);
+          }
+          keys.sort();
+          for (const k of keys) {
+            const val = localStorage.getItem(k);
+            if (val !== null) entries[k] = val;
+          }
+          return entries;
+        }
+
+        function safeJsonParse(raw, fallback = null) {
+          if (typeof raw !== "string" || !raw.trim()) return fallback;
+          try {
+            return JSON.parse(raw);
+          } catch {
+            return fallback;
+          }
+        }
+
+        function normalizeFlagString(raw, fallback = null) {
+          if (raw === null || raw === undefined) return fallback;
+          const parsed = safeJsonParse(raw, raw);
+          if (typeof parsed === "boolean") return parsed;
+          const s = String(parsed).trim().toLowerCase();
+          if (s === "true" || s === "1") return true;
+          if (s === "false" || s === "0") return false;
+          return fallback;
+        }
+
+        function summarizeStorageMap(map) {
+          const wooshObj = safeJsonParse(map["woosh"], {}) || {};
+          const editMode =
+            normalizeFlagString(map["woosh.editMode"], null) ??
+            (typeof wooshObj.editMode === "boolean" ? wooshObj.editMode : false);
+
+          const rawRole =
+            safeJsonParse(map["woosh.editRole"], map["woosh.editRole"]) ??
+            wooshObj.editRole ??
+            "editor";
+          const roleNorm = String(rawRole || "editor").trim().toLowerCase();
+          const role = roleNorm === "admin" || roleNorm === "social" ? roleNorm : "editor";
+
+          const langRaw = map["woosh.cmsLocale"] ?? wooshObj.cmsLocale ?? "auto";
+          const lang = String(safeJsonParse(langRaw, langRaw) || "auto").trim() || "auto";
+
+          const orig =
+            normalizeFlagString(map["woosh.renderOriginal"], null) ??
+            (typeof wooshObj.renderOriginal === "boolean" ? wooshObj.renderOriginal : true);
+
+          const saveAsPublished =
+            normalizeFlagString(map["woosh.saveAsPublished"], null) ??
+            (typeof wooshObj.saveAsPublished === "boolean" ? wooshObj.saveAsPublished : false);
+
+          const persistPrefs = safeJsonParse(map["woosh:persistPrefs"], {}) || {};
+          const activeTargets = [];
+          if (persistPrefs.useOpfs !== false) activeTargets.push("OPFS");
+          if (persistPrefs.useSwCache) activeTargets.push("SW Cache");
+          if (persistPrefs.useFsApi) activeTargets.push("FS API");
+          if (persistPrefs.useDownload) activeTargets.push("Download");
+
+          const cfPrefs = wooshObj.cfWorkerPrefs || {};
+          const gitPrefs = wooshObj.gitWorkerPrefs || {};
+          if (cfPrefs.enabled) activeTargets.push("CF Worker");
+          if (gitPrefs.enabled) activeTargets.push("Git Worker");
+
+          const aiConfig = wooshObj.aiConfig || safeJsonParse(map["woosh.aiConfig"], null) || {};
+          const aiHasKey = Boolean(
+            aiConfig.geminiApiKey || aiConfig.anthropicApiKey || aiConfig.openaiApiKey
+          );
+          const aiSkills = Array.isArray(wooshObj.aiSkills)
+            ? wooshObj.aiSkills
+            : safeJsonParse(map["woosh.aiSkills"], []);
+          const pluginPrefs = safeJsonParse(map["woosh.pluginPrefs"], {}) || {};
+          const siteConfig = safeJsonParse(map["woosh.siteConfig"], null);
+          const hasKeypair = Boolean(wooshObj.cfWorkerKeypair);
+
+          return {
+            keys: Object.keys(map).sort(),
+            editMode,
+            role,
+            lang,
+            orig,
+            saveAsPublished,
+            activeTargets: activeTargets.length ? activeTargets.join(", ") : "None",
+            aiLabel: aiConfig.provider
+              ? `${aiConfig.provider}${aiHasKey ? " (key set)" : " (no key)"}`
+              : aiHasKey
+                ? "Configured"
+                : "Default",
+            aiSkillsCount: Array.isArray(aiSkills) ? aiSkills.length : 0,
+            pluginOverridesCount: Object.keys(pluginPrefs).length,
+            siteTitle: siteConfig?.name?.title || "",
+            hasKeypair,
+          };
+        }
+
+        function escapeHtml(str) {
+          return String(str ?? "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
+        }
+
+        function roleBadgeHtml(role) {
+          const cls =
+            role === "social"
+              ? "badge--social"
+              : role === "admin"
+                ? "badge--admin"
+                : "badge--editor";
+          const label = role === "social" ? "Social" : role === "admin" ? "Admin" : "Editor";
+          return `<span class="badge ${cls}">${label}</span>`;
+        }
+
+        function renderSummaryGrid(gridEl, summary) {
+          gridEl.innerHTML = `
+            <div class="summary-card">
+              <div class="summary-label">CMS Role</div>
+              <div class="summary-value">${roleBadgeHtml(summary.role)}</div>
+            </div>
+            <div class="summary-card">
+              <div class="summary-label">Edit Mode</div>
+              <div class="summary-value">${summary.editMode ? "Enabled" : "Disabled"}</div>
+            </div>
+            <div class="summary-card">
+              <div class="summary-label">Language / Orig</div>
+              <div class="summary-value">${escapeHtml(summary.lang)} &middot; Orig ${summary.orig ? "ON" : "OFF"}</div>
+            </div>
+            <div class="summary-card">
+              <div class="summary-label">Persistence</div>
+              <div class="summary-value">${escapeHtml(summary.activeTargets)}</div>
+            </div>
+            <div class="summary-card">
+              <div class="summary-label">AI &amp; Skills</div>
+              <div class="summary-value">${escapeHtml(summary.aiLabel)} &middot; ${summary.aiSkillsCount} skill(s)</div>
+            </div>
+            <div class="summary-card">
+              <div class="summary-label">Extras</div>
+              <div class="summary-value">${summary.pluginOverridesCount} plugin pref(s)${summary.hasKeypair ? " &middot; Worker key" : ""}${summary.siteTitle ? ` &middot; ${escapeHtml(summary.siteTitle)}` : ""}</div>
+            </div>
+          `;
+        }
+
+        // ── Base64URL & AES-256-GCM WebCrypto Helpers ──
+        function toBase64Url(input) {
+          const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
+          let binary = "";
+          const step = 0x8000;
+          for (let i = 0; i < bytes.length; i += step) {
+            binary += String.fromCharCode(...bytes.subarray(i, i + step));
+          }
+          return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+        }
+
+        function fromBase64Url(b64) {
+          const normalized = String(b64 || "").replace(/-/g, "+").replace(/_/g, "/");
+          const padLen = (4 - (normalized.length % 4)) % 4;
+          const padded = normalized + "=".repeat(padLen);
+          const binary = atob(padded);
+          const out = new Uint8Array(binary.length);
+          for (let i = 0; i < binary.length; i++) {
+            out[i] = binary.charCodeAt(i);
+          }
+          return out;
+        }
+
+        function requireWebCrypto() {
+          if (!window.crypto || !window.crypto.subtle) {
+            throw new Error(
+              "Web Crypto API is unavailable in this context. Use HTTPS or localhost for password-protected profiles."
+            );
+          }
+        }
+
+        async function deriveAesKey(password, salt, iterations, usages) {
+          requireWebCrypto();
+          const enc = new TextEncoder();
+          const baseKey = await crypto.subtle.importKey(
+            "raw",
+            enc.encode(String(password)),
+            "PBKDF2",
+            false,
+            ["deriveKey"]
+          );
+          return crypto.subtle.deriveKey(
+            {
+              name: "PBKDF2",
+              salt,
+              iterations,
+              hash: "SHA-256",
+            },
+            baseKey,
+            { name: "AES-GCM", length: 256 },
+            false,
+            usages
+          );
+        }
+
+        function buildProfileAad(meta) {
+          const canonical = `wooshProfile:v${PROFILE_FORMAT_VERSION}:${meta.createdAt || ""}`;
+          return new TextEncoder().encode(canonical);
+        }
+
+        async function buildExportProfilePayload({ name, note, password }) {
+          const localStorageMap = collectWooshLocalStorage();
+          const createdAt = new Date().toISOString();
+          const cleanName = String(name || "").trim();
+          const cleanNote = String(note || "").trim();
+          const innerPayload = {
+            name: cleanName,
+            note: cleanNote,
+            createdAt,
+            sourceOrigin: window.location.origin || "",
+            settings: {
+              localStorage: localStorageMap,
+            },
+          };
+
+          if (!password) {
+            return {
+              wooshProfile: true,
+              version: PROFILE_FORMAT_VERSION,
+              encrypted: false,
+              ...innerPayload,
+            };
+          }
+
+          const salt = crypto.getRandomValues(new Uint8Array(16));
+          const iv = crypto.getRandomValues(new Uint8Array(12));
+          const key = await deriveAesKey(password, salt, PROFILE_PBKDF2_ITERATIONS, ["encrypt"]);
+          const aad = buildProfileAad({ createdAt });
+          const plaintext = new TextEncoder().encode(JSON.stringify(innerPayload));
+          const cipherBuf = await crypto.subtle.encrypt(
+            { name: "AES-GCM", iv, additionalData: aad },
+            key,
+            plaintext
+          );
+
+          return {
+            wooshProfile: true,
+            version: PROFILE_FORMAT_VERSION,
+            encrypted: true,
+            name: cleanName,
+            note: cleanNote,
+            createdAt,
+            kdf: "PBKDF2-SHA-256",
+            iterations: PROFILE_PBKDF2_ITERATIONS,
+            cipher: "AES-256-GCM",
+            salt: toBase64Url(salt),
+            iv: toBase64Url(iv),
+            ciphertext: toBase64Url(new Uint8Array(cipherBuf)),
+          };
+        }
+
+        async function decryptProfileEnvelope(envelope, password) {
+          if (!password) {
+            throw new Error("Please enter the profile password.");
+          }
+          const salt = fromBase64Url(envelope.salt);
+          const iv = fromBase64Url(envelope.iv);
+          const ciphertext = fromBase64Url(envelope.ciphertext);
+          const iterations = Number(envelope.iterations) || PROFILE_PBKDF2_ITERATIONS;
+          const key = await deriveAesKey(password, salt, iterations, ["decrypt"]);
+          const aad = buildProfileAad({ createdAt: envelope.createdAt || "" });
+
+          let plainBuf;
+          try {
+            plainBuf = await crypto.subtle.decrypt(
+              { name: "AES-GCM", iv, additionalData: aad },
+              key,
+              ciphertext
+            );
+          } catch {
+            throw new Error("Incorrect password or corrupted encrypted profile.");
+          }
+
+          const parsed = JSON.parse(new TextDecoder().decode(plainBuf));
+          if (!parsed?.settings || typeof parsed.settings.localStorage !== "object") {
+            throw new Error("Decrypted profile payload is missing settings.");
+          }
+          return {
+            wooshProfile: true,
+            version: envelope.version || PROFILE_FORMAT_VERSION,
+            encrypted: true,
+            name: parsed.name ?? envelope.name ?? "",
+            note: parsed.note ?? envelope.note ?? "",
+            createdAt: parsed.createdAt ?? envelope.createdAt ?? "",
+            sourceOrigin: parsed.sourceOrigin || "",
+            settings: parsed.settings,
+          };
+        }
+
+        function validateParsedProfileEnvelope(rawObj) {
+          if (!rawObj || typeof rawObj !== "object" || rawObj.wooshProfile !== true) {
+            throw new Error("Not a valid WOOSH profile JSON file (missing wooshProfile flag).");
+          }
+          if (Number(rawObj.version) !== PROFILE_FORMAT_VERSION) {
+            throw new Error(`Unsupported profile version: ${rawObj.version}`);
+          }
+          if (rawObj.encrypted === true) {
+            if (
+              typeof rawObj.salt !== "string" ||
+              typeof rawObj.iv !== "string" ||
+              typeof rawObj.ciphertext !== "string"
+            ) {
+              throw new Error("Encrypted profile is missing required cryptographic fields.");
+            }
+            return { needsPassword: true, envelope: rawObj };
+          }
+          if (!rawObj.settings || typeof rawObj.settings.localStorage !== "object") {
+            throw new Error("Profile JSON is missing settings.localStorage.");
+          }
+          return { needsPassword: false, profile: rawObj };
+        }
+
+        function sanitizeImportedLocalStorageMap(rawMap) {
+          const clean = {};
+          for (const [key, value] of Object.entries(rawMap || {})) {
+            if (!isPertinentWooshKey(key)) continue;
+            if (value === null || value === undefined) continue;
+            clean[key] = typeof value === "string" ? value : JSON.stringify(value);
+          }
+          return clean;
+        }
+
+        function applyProfileSettings(profile, mode = "replace") {
+          const incoming = sanitizeImportedLocalStorageMap(profile?.settings?.localStorage || {});
+          const incomingKeys = Object.keys(incoming);
+
+          if (mode === "replace") {
+            const existingKeys = [];
+            for (let i = 0; i < localStorage.length; i++) {
+              const k = localStorage.key(i);
+              if (isPertinentWooshKey(k)) existingKeys.push(k);
+            }
+            for (const k of existingKeys) {
+              localStorage.removeItem(k);
+            }
+            for (const k of incomingKeys) {
+              localStorage.setItem(k, incoming[k]);
+            }
+            return { appliedCount: incomingKeys.length, removedCount: existingKeys.length };
+          }
+
+          // Merge mode
+          for (const k of incomingKeys) {
+            if (k === "woosh") {
+              const curObj = safeJsonParse(localStorage.getItem("woosh"), null);
+              const nextObj = safeJsonParse(incoming["woosh"], null);
+              if (curObj && typeof curObj === "object" && !Array.isArray(curObj) &&
+                  nextObj && typeof nextObj === "object" && !Array.isArray(nextObj)) {
+                localStorage.setItem("woosh", JSON.stringify({ ...curObj, ...nextObj }));
+                continue;
+              }
+            }
+            localStorage.setItem(k, incoming[k]);
+          }
+          return { appliedCount: incomingKeys.length, removedCount: 0 };
+        }
+
+        function makeSafeFilename(name, role, encrypted) {
+          const base = String(name || role || "profile")
+            .trim()
+            .toLowerCase()
+            .replace(/[^a-z0-9._-]+/g, "-")
+            .replace(/^-+|-+$/g, "") || "woosh-profile";
+          const suffix = encrypted ? ".encrypted" : "";
+          return `${base}${suffix}.woosh-profile.json`;
+        }
+
+        // ── DOM References ──
+        const successEl = document.getElementById("pm-success");
+        const errorEl = document.getElementById("pm-error");
+        const warningEl = document.getElementById("pm-warning");
+
+        const originLabelEl = document.getElementById("current-origin-label");
+        const currentSummaryGrid = document.getElementById("current-summary-grid");
+        const currentKeyCountEl = document.getElementById("current-key-count");
+        const currentKeyPillsEl = document.getElementById("current-key-pills");
+        const btnRefreshSummary = document.getElementById("btn-refresh-summary");
+        const btnClearWoosh = document.getElementById("btn-clear-woosh");
+        const clearConfirmBox = document.getElementById("clear-confirm-box");
+        const btnClearConfirm = document.getElementById("btn-clear-confirm");
+        const btnClearCancel = document.getElementById("btn-clear-cancel");
+
+        const saveNameInput = document.getElementById("save-profile-name");
+        const saveNoteInput = document.getElementById("save-profile-note");
+        const savePwInput = document.getElementById("save-password");
+        const savePwConfirmInput = document.getElementById("save-password-confirm");
+        const btnToggleSavePw = document.getElementById("btn-toggle-save-pw");
+        const btnDownloadProfile = document.getElementById("btn-download-profile");
+        const btnCopyProfile = document.getElementById("btn-copy-profile");
+
+        const loadDropZone = document.getElementById("load-drop-zone");
+        const loadFileInput = document.getElementById("load-file-input");
+        const btnTogglePaste = document.getElementById("btn-toggle-paste");
+        const loadPasteWrap = document.getElementById("load-paste-wrap");
+        const loadPasteTextarea = document.getElementById("load-paste-textarea");
+        const btnParsePaste = document.getElementById("btn-parse-paste");
+        const btnCancelPaste = document.getElementById("btn-cancel-paste");
+
+        const loadDecryptBox = document.getElementById("load-decrypt-box");
+        const loadDecryptMeta = document.getElementById("load-decrypt-meta");
+        const loadPwInput = document.getElementById("load-password");
+        const btnToggleLoadPw = document.getElementById("btn-toggle-load-pw");
+        const btnDecryptProfile = document.getElementById("btn-decrypt-profile");
+
+        const loadPreviewBox = document.getElementById("load-preview-box");
+        const loadPreviewGrid = document.getElementById("load-preview-grid");
+        const loadPreviewNote = document.getElementById("load-preview-note");
+        const btnApplyProfile = document.getElementById("btn-apply-profile");
+        const btnDiscardLoaded = document.getElementById("btn-discard-loaded");
+
+        const btnThemeToggle = document.getElementById("btn-theme-toggle");
+
+        let pendingEncryptedEnvelope = null;
+        let readyProfileToApply = null;
+
+        function clearMessages() {
+          successEl.classList.remove("visible");
+          errorEl.classList.remove("visible");
+          warningEl.classList.remove("visible");
+        }
+
+        function showSuccess(msg) {
+          errorEl.classList.remove("visible");
+          successEl.textContent = msg;
+          successEl.classList.add("visible");
+        }
+
+        function showError(msg) {
+          successEl.classList.remove("visible");
+          errorEl.textContent = msg;
+          errorEl.classList.add("visible");
+        }
+
+        function showWarning(msg) {
+          if (!msg) {
+            warningEl.classList.remove("visible");
+            warningEl.textContent = "";
+            return;
+          }
+          warningEl.textContent = msg;
+          warningEl.classList.add("visible");
+        }
+
+        function renderCurrentBrowserSummary() {
+          if (originLabelEl) {
+            originLabelEl.textContent = window.location.origin || "this browser";
+          }
+          const map = collectWooshLocalStorage();
+          const summary = summarizeStorageMap(map);
+          renderSummaryGrid(currentSummaryGrid, summary);
+          currentKeyCountEl.textContent = String(summary.keys.length);
+          currentKeyPillsEl.innerHTML =
+            summary.keys.length > 0
+              ? summary.keys.map((k) => `<span class="key-pill">${escapeHtml(k)}</span>`).join("")
+              : `<span class="help-text" style="margin: 0;">No WOOSH settings currently stored in localStorage.</span>`;
+
+          if (!saveNameInput.value.trim()) {
+            saveNameInput.placeholder = `e.g. ${summary.role.charAt(0).toUpperCase() + summary.role.slice(1)} Profile`;
+          }
+        }
+
+        function resetLoadedState() {
+          pendingEncryptedEnvelope = null;
+          readyProfileToApply = null;
+          loadPwInput.value = "";
+          loadDecryptBox.hidden = true;
+          loadPreviewBox.hidden = true;
+        }
+
+        function showProfilePreview(profile) {
+          pendingEncryptedEnvelope = null;
+          readyProfileToApply = profile;
+          loadDecryptBox.hidden = true;
+          loadPreviewBox.hidden = false;
+
+          const cleanMap = sanitizeImportedLocalStorageMap(profile.settings.localStorage);
+          const summary = summarizeStorageMap(cleanMap);
+          renderSummaryGrid(loadPreviewGrid, summary);
+
+          const metaParts = [];
+          if (profile.name) metaParts.push(`Name: ${profile.name}`);
+          if (profile.createdAt) {
+            try {
+              metaParts.push(`Created: ${new Date(profile.createdAt).toLocaleString()}`);
+            } catch {
+              metaParts.push(`Created: ${profile.createdAt}`);
+            }
+          }
+          metaParts.push(profile.encrypted ? "Encrypted (AES-256-GCM)" : "Unencrypted JSON");
+          metaParts.push(`${summary.keys.length} key(s)`);
+          if (profile.note) metaParts.push(`Note: "${profile.note}"`);
+          loadPreviewNote.textContent = metaParts.join(" · ");
+        }
+
+        function handleRawProfileJsonText(rawText) {
+          clearMessages();
+          resetLoadedState();
+          let parsed;
+          try {
+            parsed = JSON.parse(String(rawText || "").trim());
+          } catch {
+            showError("Invalid JSON file or pasted text.");
+            return;
+          }
+
+          try {
+            const check = validateParsedProfileEnvelope(parsed);
+            if (check.needsPassword) {
+              pendingEncryptedEnvelope = check.envelope;
+              loadDecryptBox.hidden = false;
+              const bits = [];
+              if (check.envelope.name) bits.push(`Profile: "${check.envelope.name}"`);
+              if (check.envelope.note) bits.push(`Note: "${check.envelope.note}"`);
+              if (check.envelope.createdAt) {
+                try {
+                  bits.push(`Created: ${new Date(check.envelope.createdAt).toLocaleString()}`);
+                } catch {}
+              }
+              loadDecryptMeta.textContent =
+                bits.length > 0
+                  ? bits.join(" · ")
+                  : "Enter the password used when this profile was saved.";
+              loadPwInput.focus();
+            } else {
+              showProfilePreview(check.profile);
+              showSuccess("Profile parsed and ready to preview below.");
+            }
+          } catch (err) {
+            showError(err?.message || "Failed to inspect profile.");
+          }
+        }
+
+        async function prepareExportJson() {
+          clearMessages();
+          const map = collectWooshLocalStorage();
+          if (Object.keys(map).length === 0) {
+            showWarning("No WOOSH settings found in localStorage right now; exporting an empty profile.");
+          }
+
+          const password = savePwInput.value;
+          const confirm = savePwConfirmInput.value;
+          if (password || confirm) {
+            if (password !== confirm) {
+              throw new Error("Passwords do not match.");
+            }
+            if (password.length < 4) {
+              throw new Error("Please use a password of at least 4 characters (or leave both blank).");
+            }
+          }
+
+          const payload = await buildExportProfilePayload({
+            name: saveNameInput.value,
+            note: saveNoteInput.value,
+            password,
+          });
+          const summary = summarizeStorageMap(map);
+          const filename = makeSafeFilename(saveNameInput.value, summary.role, Boolean(password));
+          return {
+            json: JSON.stringify(payload, null, 2),
+            filename,
+            encrypted: Boolean(password),
+            keyCount: summary.keys.length,
+          };
+        }
+
+        // ── Event Bindings ──
+        btnThemeToggle?.addEventListener("click", () => {
+          const cur = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+          const next = cur === "dark" ? "light" : "dark";
+          document.documentElement.dataset.theme = next;
+          try {
+            localStorage.setItem("site-theme", JSON.stringify({ theme: next }));
+          } catch {}
+        });
+
+        btnRefreshSummary?.addEventListener("click", () => {
+          renderCurrentBrowserSummary();
+          showSuccess("Refreshed current browser settings summary.");
+        });
+
+        btnClearWoosh?.addEventListener("click", () => {
+          clearConfirmBox.classList.add("visible");
+        });
+
+        btnClearCancel?.addEventListener("click", () => {
+          clearConfirmBox.classList.remove("visible");
+        });
+
+        btnClearConfirm?.addEventListener("click", () => {
+          clearConfirmBox.classList.remove("visible");
+          const keys = [];
+          for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (isPertinentWooshKey(k)) keys.push(k);
+          }
+          for (const k of keys) localStorage.removeItem(k);
+          renderCurrentBrowserSummary();
+          showSuccess(`Cleared ${keys.length} WOOSH setting key(s) from this browser.`);
+        });
+
+        btnToggleSavePw?.addEventListener("click", () => {
+          const isPw = savePwInput.type === "password";
+          savePwInput.type = isPw ? "text" : "password";
+          savePwConfirmInput.type = isPw ? "text" : "password";
+          btnToggleSavePw.textContent = isPw ? "Hide" : "Show";
+        });
+
+        btnToggleLoadPw?.addEventListener("click", () => {
+          const isPw = loadPwInput.type === "password";
+          loadPwInput.type = isPw ? "text" : "password";
+          btnToggleLoadPw.textContent = isPw ? "Hide" : "Show";
+        });
+
+        btnDownloadProfile?.addEventListener("click", async () => {
+          btnDownloadProfile.disabled = true;
+          try {
+            const res = await prepareExportJson();
+            const blob = new Blob([res.json], { type: "application/json;charset=utf-8" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = res.filename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            showSuccess(
+              `Saved ${res.filename} (${res.keyCount} key(s), ${res.encrypted ? "password-protected" : "unencrypted"}).`
+            );
+          } catch (err) {
+            showError(err?.message || "Failed to export profile.");
+          } finally {
+            btnDownloadProfile.disabled = false;
+          }
+        });
+
+        btnCopyProfile?.addEventListener("click", async () => {
+          btnCopyProfile.disabled = true;
+          try {
+            const res = await prepareExportJson();
+            await navigator.clipboard.writeText(res.json);
+            showSuccess(
+              `Copied profile JSON to clipboard (${res.keyCount} key(s), ${res.encrypted ? "password-protected" : "unencrypted"}).`
+            );
+          } catch (err) {
+            showError(err?.message || "Failed to copy profile JSON.");
+          } finally {
+            btnCopyProfile.disabled = false;
+          }
+        });
+
+        loadDropZone?.addEventListener("click", () => {
+          loadFileInput.value = "";
+          loadFileInput.click();
+        });
+
+        loadDropZone?.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            loadFileInput.value = "";
+            loadFileInput.click();
+          }
+        });
+
+        loadDropZone?.addEventListener("dragover", (e) => {
+          e.preventDefault();
+          loadDropZone.classList.add("is-dragover");
+        });
+
+        loadDropZone?.addEventListener("dragleave", () => {
+          loadDropZone.classList.remove("is-dragover");
+        });
+
+        loadDropZone?.addEventListener("drop", async (e) => {
+          e.preventDefault();
+          loadDropZone.classList.remove("is-dragover");
+          const file = e.dataTransfer?.files?.[0];
+          if (!file) return;
+          handleRawProfileJsonText(await file.text());
+        });
+
+        loadFileInput?.addEventListener("change", async () => {
+          const file = loadFileInput.files?.[0];
+          if (!file) return;
+          handleRawProfileJsonText(await file.text());
+        });
+
+        btnTogglePaste?.addEventListener("click", () => {
+          loadPasteWrap.hidden = !loadPasteWrap.hidden;
+          if (!loadPasteWrap.hidden) loadPasteTextarea.focus();
+        });
+
+        btnCancelPaste?.addEventListener("click", () => {
+          loadPasteWrap.hidden = true;
+        });
+
+        btnParsePaste?.addEventListener("click", () => {
+          handleRawProfileJsonText(loadPasteTextarea.value);
+        });
+
+        btnDecryptProfile?.addEventListener("click", async () => {
+          if (!pendingEncryptedEnvelope) return;
+          clearMessages();
+          btnDecryptProfile.disabled = true;
+          try {
+            const profile = await decryptProfileEnvelope(
+              pendingEncryptedEnvelope,
+              loadPwInput.value
+            );
+            showProfilePreview(profile);
+            showSuccess("Profile unlocked and ready to preview below.");
+          } catch (err) {
+            showError(err?.message || "Failed to decrypt profile.");
+          } finally {
+            btnDecryptProfile.disabled = false;
+          }
+        });
+
+        loadPwInput?.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            btnDecryptProfile.click();
+          }
+        });
+
+        btnApplyProfile?.addEventListener("click", () => {
+          if (!readyProfileToApply) return;
+          clearMessages();
+          const modeEl = document.querySelector('input[name="apply-mode"]:checked');
+          const mode = modeEl?.value === "merge" ? "merge" : "replace";
+          const res = applyProfileSettings(readyProfileToApply, mode);
+          renderCurrentBrowserSummary();
+          resetLoadedState();
+          loadPasteTextarea.value = "";
+          loadPasteWrap.hidden = true;
+          showSuccess(
+            `Applied profile (${res.appliedCount} key(s) written${res.removedCount ? `, ${res.removedCount} prior key(s) cleared` : ""}). Open Site Configuration or the Built Site to use the loaded settings.`
+          );
+        });
+
+        btnDiscardLoaded?.addEventListener("click", () => {
+          resetLoadedState();
+          clearMessages();
+        });
+
+        window.addEventListener("storage", (e) => {
+          if (e.key === null || isPertinentWooshKey(e.key)) {
+            renderCurrentBrowserSummary();
+          }
+        });
+
+        renderCurrentBrowserSummary();
+      })();
+    </script>
+  </body>
+</html>

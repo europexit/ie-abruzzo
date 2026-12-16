@@ -1,0 +1,13 @@
+{
+  "id": "vanilla-jsonld-breadcrumbs",
+  "name": "JSON-LD Breadcrumbs",
+  "tier": "vanilla",
+  "tagName": "jsonld-breadcrumblist",
+  "entry": "plugins/vanilla/jsonld-breadcrumbs/JsonLdBreadcrumbs.js",
+  "readme": "plugins/vanilla/jsonld-breadcrumbs/README.md",
+  "test": "plugins/vanilla/jsonld-breadcrumbs/JsonLdBreadcrumbs.test.js",
+  "description": "Generates visible accessible breadcrumb nav and schema.org BreadcrumbList JSON-LD.",
+  "dependencies": [],
+  "events": ["breadcrumbs:refresh", "woosh:meta-updated"],
+  "toggleable": true
+}

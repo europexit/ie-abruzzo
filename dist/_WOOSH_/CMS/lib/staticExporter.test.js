@@ -7,7 +7,7 @@ import {
   setOrigSetting,
   isStaticExportContext,
   isEditMode,
-} from "../../lib/engine.js";
+} from "../../engine/WooshBaseEngine.js";
 
 import {
   sanitizeExportSubfolderName,
@@ -116,8 +116,6 @@ test("buildSubfolderMetadataFiles outputs ONLY sitemap.xml and feed.xml inside s
     name: { title: "Demo Site", description: "Static Build" },
     baseUrl: "https://example.com",
     domain: "example.com",
-    sitemapXml: { path: "sitemap.xml" },
-    atom: { path: "feed.xml" },
   };
 
   const metaFiles = buildSubfolderMetadataFiles(entries, config, {
@@ -167,7 +165,7 @@ test("runBulkStaticExport exports subfolder pages + sitemap.xml/feed.xml only an
     targets: { opfs: true },
     loadSitemapFn: async () => ({
       pages: samplePages,
-      sourcePath: "/_WOOSH_/sitemap.html",
+      sourcePath: "/sitemap.html",
       config: { name: { title: "Test", description: "" }, baseUrl: "https://test.example" },
     }),
     renderPageFn: async (urlPath) => ({
@@ -225,7 +223,7 @@ test("runBulkStaticExport exports subfolder pages + sitemap.xml/feed.xml only an
     signal: controller.signal,
     loadSitemapFn: async () => ({
       pages: samplePages,
-      sourcePath: "/_WOOSH_/sitemap.html",
+      sourcePath: "/sitemap.html",
       config: null,
     }),
     renderPageFn: async () => {

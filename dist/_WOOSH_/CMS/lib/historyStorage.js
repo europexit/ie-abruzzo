@@ -1,111 +1,71 @@
 /**
  * @file historyStorage.js
  * @module woosh/cms/lib/historyStorage
- * @description Manages WOOSH undo/version history stored via nsstore.
- * Encapsulates snapshots and versions into dedicated namespaces ('woosh-undo', 'woosh-versions', 'woosh-form-undo')
- * to eliminate localStorage namespace pollution.
- *
+ * @description Manages IndexedDB per-page undo/redo & version history.
  * @license AGPL-3.0-only
  */
 
-import { createNSStore } from "../../lib/nsstore.js";
+import {
+  clearAllIdbHistory,
+  listAllIdbPageHistories,
+  pruneIdbHistory,
+} from '../../lib/idbStore.js';
 
-const undoStore = createNSStore({ storage: localStorage, namespace: "woosh-undo" });
-const versionStore = createNSStore({ storage: localStorage, namespace: "woosh-versions" });
-const formUndoStore = createNSStore({ storage: localStorage, namespace: "woosh-form-undo" });
+const DEFAULT_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 
-const UNDO_STORES = [undoStore, formUndoStore];
-const ALL_STORES = [undoStore, versionStore, formUndoStore];
-
-function measureStoreGroup(stores) {
-    let count = 0;
-    let size = 0;
-    for (const store of stores) {
-        const data = store.getAll();
-        for (const entries of Object.values(data)) {
-            if (Array.isArray(entries)) {
-                count += entries.length;
-                size += JSON.stringify(entries).length * 2;
-            }
-        }
-    }
-    return { count, size };
+function estimateJsonBytes(value) {
+  try {
+    return new Blob([JSON.stringify(value)]).size;
+  } catch {
+    return 0;
+  }
 }
 
 /**
- * Return an object describing current history storage usage.
- *
- * @returns {{ undoSize: number, versionSize: number, undoCount: number, versionCount: number, totalBytes: number, totalMB: string }}
+ * Calculates IndexedDB history footprint.
+ * @returns {Promise<{ pageCount: number, undoEntries: number, versionCount: number, totalBytes: number, totalKB: string }>}
  */
-export function getStorageUsage() {
-    const undoMetrics = measureStoreGroup(UNDO_STORES);
-    const versionMetrics = measureStoreGroup([versionStore]);
-    const totalBytes = undoMetrics.size + versionMetrics.size;
+export async function getStorageUsageAsync() {
+  const pages = await listAllIdbPageHistories().catch(() => []);
+  let undoEntries = 0;
+  let versionCount = 0;
+  let totalBytes = 0;
 
-    return {
-        undoSize: undoMetrics.size,
-        versionSize: versionMetrics.size,
-        undoCount: undoMetrics.count,
-        versionCount: versionMetrics.count,
-        totalBytes,
-        totalMB: (totalBytes / (1024 * 1024)).toFixed(2),
-    };
+  for (const rec of pages) {
+    undoEntries += Array.isArray(rec.undoStack) ? rec.undoStack.length : 0;
+    versionCount += Array.isArray(rec.versions) ? rec.versions.length : 0;
+    totalBytes += estimateJsonBytes(rec);
+  }
+
+  return {
+    pageCount: pages.length,
+    undoEntries,
+    versionCount,
+    totalBytes,
+    totalKB: (totalBytes / 1024).toFixed(2),
+  };
 }
 
 /**
- * Build an HTML snippet that summarises the current storage usage.
- *
- * @returns {string} HTML string safe for `.innerHTML`
+ * Removes IndexedDB history entries older than `maxAgeMs`.
+ * @param {number} [maxAgeMs=DEFAULT_MAX_AGE_MS]
  */
-export function formatStorageInfo() {
-    const u = getStorageUsage();
-    return `
-        <strong>Total History Data:</strong> ${u.totalMB} MB<br>
-        <strong>Undo Snapshots:</strong> ${u.undoCount} (across all pages)<br>
-        <strong>Versions Saved:</strong> ${u.versionCount}
-    `.trim();
+export async function pruneHistory(maxAgeMs = DEFAULT_MAX_AGE_MS) {
+  return await pruneIdbHistory(maxAgeMs).catch(() => 0);
 }
 
 /**
- * Remove history entries older than `maxAgeMs` milliseconds.
- *
- * @param {number} maxAgeMs  – maximum age in milliseconds (e.g. 24 * 60 * 60 * 1000 for 1 day)
- * @returns {number} the number of individual entries removed
+ * Clears all stored undo/redo history and versions from IndexedDB.
  */
-export function pruneHistory(maxAgeMs) {
-    const now = Date.now();
-    let removedCount = 0;
-
-    for (const store of ALL_STORES) {
-        const data = store.getAll();
-        for (const [key, entries] of Object.entries(data)) {
-            if (!Array.isArray(entries)) continue;
-            const initialLen = entries.length;
-            const filtered = entries.filter(entry => (now - (entry.timestamp || 0)) < maxAgeMs);
-            if (filtered.length !== initialLen) {
-                removedCount += initialLen - filtered.length;
-                if (filtered.length === 0) {
-                    store.removeItem(key);
-                } else {
-                    store.setItem(key, filtered);
-                }
-            }
-        }
-    }
-
-    return removedCount;
+export async function clearAllHistory() {
+  await clearAllIdbHistory().catch(() => {});
 }
 
 /**
- * Delete **all** undo and version history from nsstore.
- *
- * @returns {number} the number of removed namespace keys
+ * Returns formatted string representation of IndexedDB undo/version history usage.
+ * @returns {Promise<string>}
  */
-export function clearAllHistory() {
-    let count = 0;
-    for (const store of ALL_STORES) {
-        count += store.keys().length;
-        store.clear();
-    }
-    return count;
+export async function formatStorageInfoAsync() {
+  const usage = await getStorageUsageAsync();
+  return `${usage.totalKB} KB across ${usage.pageCount} page(s) (${usage.undoEntries} undo snapshots, ${usage.versionCount} saved versions)`;
 }

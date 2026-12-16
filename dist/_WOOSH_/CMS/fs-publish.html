@@ -1,0 +1,603 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Local Folder Publishing - WOOSH CMS</title>
+        <meta name="description" content="Connect a Local Master Directory via the File System Access API, review OPFS staged diffs, discard edits, and publish to disk for WOOSH CMS" />
+        <link rel="up" href="./config.html" title="Site Configuration" />
+        <script type="application/ld+json" id="woosh-jsonld-graph">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "./fs-publish.html#webpage",
+      "url": "./fs-publish.html",
+      "headline": "Local Folder Publishing - WOOSH CMS",
+      "description": "Connect a Local Master Directory via the File System Access API, review OPFS staged diffs, discard edits, and publish to disk for WOOSH CMS",
+      "mainEntityOfPage": "./fs-publish.html",
+      "breadcrumb": { "@id": "./fs-publish.html#breadcrumb" }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "./fs-publish.html#breadcrumb",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Home", "item": "/" },
+        { "@type": "ListItem", "position": 2, "name": "Site Configuration", "item": "./config.html" },
+        { "@type": "ListItem", "position": 3, "name": "Local Folder Publishing", "item": "./fs-publish.html" }
+      ]
+    }
+  ]
+}
+        </script>
+        <link rel="icon" href="/favicon.ico" />
+        <meta name="color-scheme" content="light dark" />
+        <script>
+            try {
+                const store = JSON.parse(localStorage.getItem("site-theme") || "{}");
+                const t = store.theme || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+                if (t) document.documentElement.dataset.theme = t;
+            } catch (e) {}
+        </script>
+        <link rel="stylesheet" href="../site/blank/style.css" />
+        <link rel="stylesheet" href="./config.css" />
+
+        <!-- Unified Woosh loader script -->
+        <script type="module" src="../woosh.js"></script>
+    </head>
+
+    <body>
+        <a href="#main-content" class="skip-link">Skip to main content</a>
+        <header>
+            <a href="/" class="logo" aria-label="WOOSH CMS Home">
+                <img src="../site/blank/logo.svg" alt="Woosh Logo" />
+            </a>
+            <input class="menu-btn" type="checkbox" id="menu-btn" />
+            <label class="menu-icon" for="menu-btn" aria-label="Toggle navigation menu">
+                <span></span>
+            </label>
+
+            <nav>
+                <include-html src="../site/assets/nav.html" shadow="none"></include-html>
+                <noscript><a href="/sitemap.html">Static Navigation Map</a></noscript>
+            </nav>
+        </header>
+
+        <main id="main-content">
+            <section class="hero-section">
+                <auto-page-title></auto-page-title>
+            </section>
+            <div class="content-layout">
+                <article>
+                    <p>
+                        <jsonld-breadcrumblist></jsonld-breadcrumblist>
+                    </p>
+                    <div class="woosh-config-page">
+                        <h2 class="config-lead-title">
+                            <svg-icon src="../ionicons/svg/folder.svg" class="icon"></svg-icon>
+                            <span>Local Folder (FS API) Publishing</span>
+                        </h2>
+                        <p class="subtitle">Connect a local Master Directory using the browser File System Access API, inspect locally staged OPFS changes, discard unwanted edits, and explicitly publish files or deletions to disk.</p>
+
+                        <div id="woosh-success-msg" class="woosh-success" role="status" aria-live="polite"></div>
+                        <div id="woosh-error-msg" class="woosh-error" role="alert"></div>
+                        <div id="woosh-warning-msg" class="woosh-warning-alert" role="alert" aria-live="polite"></div>
+
+                        <!-- ═══ MASTER DIRECTORY CONNECTION ═══ -->
+                        <div class="settings-panel" id="fs-dir-panel">
+                            <h3><svg-icon src="../ionicons/svg/folder.svg" class="icon"></svg-icon> <span>Local Master Directory</span></h3>
+                            <p>Browser edits stage inside OPFS first so your local directory remains untouched until you click Publish below or from the toolbar Publish checklist.</p>
+
+                            <div id="fs-folder-status" class="status-text status-text--folder">Checking directory handle...</div>
+                            <div id="fs-folder-warning" class="woosh-warning-alert" role="alert" aria-live="polite"></div>
+
+                            <div class="btn-row">
+                                <button type="button" class="config-btn primary" id="btn-fs-select-dir">
+                                    <svg-icon src="../ionicons/svg/folder.svg" class="icon"></svg-icon>
+                                    <span>Select Local Master Directory</span>
+                                </button>
+                                <button type="button" class="config-btn secondary" id="btn-fs-verify-dir" hidden>
+                                    <svg-icon src="../ionicons/svg/checkmark.svg" class="icon"></svg-icon>
+                                    <span>Verify / Grant Permission</span>
+                                </button>
+                                <button type="button" class="config-btn secondary disconnect-btn" id="btn-fs-disconnect-dir">
+                                    <svg-icon src="../ionicons/svg/close.svg" class="icon"></svg-icon>
+                                    <span>Disconnect Directory</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- ═══ STAGED OPFS QUEUE & PER-FILE DIFFS ═══ -->
+                        <div class="settings-panel" id="fs-staged-panel">
+                            <h3><svg-icon src="../ionicons/svg/document-text.svg" class="icon"></svg-icon> <span>Staged OPFS Edits &amp; Deletions</span></h3>
+                            <p>Review line diffs or uploaded binary assets staged in OPFS before writing them to your connected local folder.</p>
+
+                            <div class="fs-staged-toolbar">
+                                <div id="fs-staged-summary">Scanning staged OPFS queue...</div>
+                                <div class="btn-row btn-row--compact" style="margin-top: 0;">
+                                    <button type="button" class="config-btn secondary config-btn--sm" id="btn-fs-select-all">Select All</button>
+                                    <button type="button" class="config-btn secondary config-btn--sm" id="btn-fs-select-none">Clear Selection</button>
+                                    <button type="button" class="config-btn secondary config-btn--sm" id="btn-fs-refresh-queue">
+                                        <svg-icon src="../ionicons/svg/refresh.svg" class="icon"></svg-icon>
+                                        <span>Refresh</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div id="fs-staged-list" class="fs-staged-list"></div>
+
+                            <div class="btn-row">
+                                <button type="button" class="config-btn primary" id="btn-fs-publish-selected">
+                                    <svg-icon src="../ionicons/svg/save.svg" class="icon"></svg-icon>
+                                    <span>Publish Selected to Local Folder</span>
+                                </button>
+                                <button type="button" class="config-btn secondary" id="btn-fs-publish-all">
+                                    <svg-icon src="../ionicons/svg/checkmark-circle.svg" class="icon"></svg-icon>
+                                    <span>Publish All</span>
+                                </button>
+                                <button type="button" class="btn-danger" id="btn-fs-discard-all">
+                                    <svg-icon src="../ionicons/svg/trash.svg" class="icon"></svg-icon>
+                                    <span>Discard All Staged Edits</span>
+                                </button>
+                            </div>
+
+                            <div id="fs-discard-all-confirm" class="woosh-inline-confirm" role="alertdialog" aria-labelledby="fs-discard-confirm-copy">
+                                <span id="fs-discard-confirm-copy"><strong>Discard every locally staged OPFS edit, upload, and deletion?</strong> Live server and folder files stay untouched.</span>
+                                <div class="btn-row btn-row--compact" style="margin-top: 0;">
+                                    <button type="button" class="btn-danger config-btn--sm" id="btn-fs-discard-all-confirm">Yes, Discard All</button>
+                                    <button type="button" class="config-btn secondary config-btn--sm" id="btn-fs-discard-all-cancel">Cancel</button>
+                                </div>
+                            </div>
+
+                            <div id="fs-publish-results-wrap" class="export-results-wrap" style="margin-top: 1rem;" hidden>
+                                <table class="export-results-table">
+                                    <thead>
+                                        <tr>
+                                            <th>File Path</th>
+                                            <th>Action</th>
+                                            <th>Outcome</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="fs-publish-results-tbody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div class="config-back-link">
+                            <a href="./config.html">&larr; Back to Site Configuration</a> &middot; <a href="./advanced-config.html">Advanced Configuration</a> &middot; <a href="./cf-worker.html">CF Worker Configuration</a> &middot; <a href="./git-worker.html">Git Worker Configuration</a> &middot; <a href="/">Go to Built Site</a>
+                        </div>
+                    </div>
+                </article>
+                <include-html src="../site/assets/sidebar.html" shadow="none"></include-html>
+            </div>
+        </main>
+        <footer>
+            <include-html src="../site/assets/footer.html"></include-html>
+        </footer>
+
+        <script type="module">
+            import { escapeHtml } from "../lib/utils.js";
+            import { loadSiteConfig } from "../lib/siteConfigStore.js";
+            import {
+                getStoredDirHandle,
+                storeDirHandle,
+                clearStoredDirHandle,
+                verifyDirPermission,
+                validateMasterDirectory,
+            } from "../lib/dirStore.js";
+            import { publishStagedToFsDir } from "../lib/fileIO.js";
+            import {
+                listStagedChangesWithMeta,
+                getStagedDiffForPath,
+                discardStagedFile,
+                discardAllStagedFiles,
+                settlePublishedFiles,
+            } from "../lib/persistStore.js";
+
+            const successMsg = document.getElementById("woosh-success-msg");
+            const errorMsg = document.getElementById("woosh-error-msg");
+            const warningMsg = document.getElementById("woosh-warning-msg");
+            const folderStatusEl = document.getElementById("fs-folder-status");
+            const folderWarningEl = document.getElementById("fs-folder-warning");
+
+            const btnSelectDir = document.getElementById("btn-fs-select-dir");
+            const btnVerifyDir = document.getElementById("btn-fs-verify-dir");
+            const btnDisconnectDir = document.getElementById("btn-fs-disconnect-dir");
+
+            const stagedSummaryEl = document.getElementById("fs-staged-summary");
+            const stagedListEl = document.getElementById("fs-staged-list");
+            const btnSelectAll = document.getElementById("btn-fs-select-all");
+            const btnSelectNone = document.getElementById("btn-fs-select-none");
+            const btnRefreshQueue = document.getElementById("btn-fs-refresh-queue");
+            const btnPublishSelected = document.getElementById("btn-fs-publish-selected");
+            const btnPublishAll = document.getElementById("btn-fs-publish-all");
+            const btnDiscardAll = document.getElementById("btn-fs-discard-all");
+            const discardAllConfirmBox = document.getElementById("fs-discard-all-confirm");
+            const btnDiscardAllConfirm = document.getElementById("btn-fs-discard-all-confirm");
+            const btnDiscardAllCancel = document.getElementById("btn-fs-discard-all-cancel");
+            const resultsWrapEl = document.getElementById("fs-publish-results-wrap");
+            const resultsTbodyEl = document.getElementById("fs-publish-results-tbody");
+
+            let stagedItems = [];
+            const selectedPaths = new Set();
+
+            function showSuccess(msg) {
+                successMsg.textContent = msg;
+                successMsg.classList.add("visible");
+                setTimeout(() => successMsg.classList.remove("visible"), 3500);
+            }
+
+            function showError(msg) {
+                errorMsg.textContent = msg;
+                errorMsg.classList.add("visible");
+                setTimeout(() => errorMsg.classList.remove("visible"), 5000);
+            }
+
+            function showWarning(msg) {
+                if (!msg) {
+                    warningMsg.textContent = "";
+                    warningMsg.classList.remove("visible");
+                    return;
+                }
+                warningMsg.textContent = msg;
+                warningMsg.classList.add("visible");
+            }
+
+            function formatBytes(bytes) {
+                const n = Number(bytes || 0);
+                if (n < 1024) return `${n} B`;
+                if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+                return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+            }
+
+            function renderValidationWarnings(validation, dirName) {
+                if (!validation || validation.ok || !Array.isArray(validation.warnings) || validation.warnings.length === 0) {
+                    folderWarningEl.innerHTML = "";
+                    folderWarningEl.classList.remove("visible");
+                    return;
+                }
+                const listItems = validation.warnings.map((w) => `<li>${escapeHtml(w)}</li>`).join("");
+                folderWarningEl.innerHTML = `
+                    <div class="woosh-warning-alert-title">
+                        <strong>Directory check warning for &ldquo;${escapeHtml(dirName)}&rdquo;:</strong>
+                    </div>
+                    <ul class="woosh-warning-alert-list">${listItems}</ul>
+                `;
+                folderWarningEl.classList.add("visible");
+            }
+
+            async function refreshFolderStatus({ promptPermission = false } = {}) {
+                if (!("showDirectoryPicker" in window)) {
+                    folderStatusEl.innerHTML = "<span class='folder-status--error'>File System Access API (showDirectoryPicker) is unsupported in this browser.</span>";
+                    btnSelectDir.disabled = true;
+                    btnVerifyDir.hidden = true;
+                    btnDisconnectDir.classList.remove("visible");
+                    renderValidationWarnings(null);
+                    return null;
+                }
+
+                const handle = await getStoredDirHandle();
+                if (!handle) {
+                    folderStatusEl.innerHTML = "<span class='folder-status--error'>No Local Master Directory connected yet.</span>";
+                    btnVerifyDir.hidden = true;
+                    btnDisconnectDir.classList.remove("visible");
+                    renderValidationWarnings(null);
+                    return null;
+                }
+
+                let granted = false;
+                try {
+                    granted = promptPermission
+                        ? await verifyDirPermission(handle, true)
+                        : (await handle.queryPermission({ mode: "readwrite" })) === "granted";
+                } catch {}
+
+                btnDisconnectDir.classList.add("visible");
+                if (!granted) {
+                    folderStatusEl.innerHTML = `<span class='folder-status--warning'>Saved directory <b>${escapeHtml(handle.name)}</b> requires write permission for this session.</span>`;
+                    btnVerifyDir.hidden = false;
+                    renderValidationWarnings(null);
+                    return null;
+                }
+
+                btnVerifyDir.hidden = true;
+                const activeCfg = await loadSiteConfig().catch(() => null);
+                const validation = await validateMasterDirectory(handle, { config: activeCfg });
+                renderValidationWarnings(validation, handle.name);
+                folderStatusEl.innerHTML = validation.ok
+                    ? `<span class='folder-status--connected'>Connected to <b>${escapeHtml(handle.name)}</b> (Read/Write access active)</span>`
+                    : `<span class='folder-status--warning'>Connected to <b>${escapeHtml(handle.name)}</b> (Read/Write active &mdash; check warning below)</span>`;
+                return handle;
+            }
+
+            function renderDiffContent(diffContainer, diffResult) {
+                diffContainer.textContent = "";
+                if (!diffResult) {
+                    diffContainer.textContent = "Unable to compute diff.";
+                    return;
+                }
+                if (diffResult.isBinary) {
+                    diffContainer.textContent = `Binary / uploaded asset (${diffResult.contentType || "binary"}) · ${formatBytes(diffResult.size)}`;
+                    return;
+                }
+                if (diffResult.status === "deleted") {
+                    diffContainer.textContent = `Staged for removal on publish (${diffResult.urlPath}).`;
+                    return;
+                }
+                const lines = Array.isArray(diffResult.diff?.lines) ? diffResult.diff.lines : [];
+                if (lines.length === 0) {
+                    diffContainer.textContent = "(No textual differences detected against origin baseline)";
+                    return;
+                }
+                const frag = document.createDocumentFragment();
+                const maxLines = 220;
+                for (let i = 0; i < Math.min(lines.length, maxLines); i++) {
+                    const entry = lines[i];
+                    const span = document.createElement("span");
+                    const kind = entry.type === "+" ? "add" : entry.type === "-" ? "del" : "ctx";
+                    span.className = `fs-diff-line fs-diff-line--${kind}`;
+                    span.textContent = `${entry.type === "+" ? "+" : entry.type === "-" ? "-" : " "} ${entry.text}`;
+                    frag.appendChild(span);
+                }
+                if (lines.length > maxLines) {
+                    const more = document.createElement("span");
+                    more.className = "fs-diff-line fs-diff-line--ctx";
+                    more.textContent = `... (${lines.length - maxLines} more lines omitted)`;
+                    frag.appendChild(more);
+                }
+                diffContainer.appendChild(frag);
+            }
+
+            async function refreshStagedQueue() {
+                stagedItems = await listStagedChangesWithMeta().catch(() => []);
+                const existingSet = new Set(stagedItems.map((i) => i.path));
+                for (const p of Array.from(selectedPaths)) {
+                    if (!existingSet.has(p)) selectedPaths.delete(p);
+                }
+                if (selectedPaths.size === 0 && stagedItems.length > 0) {
+                    stagedItems.forEach((i) => selectedPaths.add(i.path));
+                }
+
+                const totalBytes = stagedItems.reduce((acc, item) => acc + Number(item.size || 0), 0);
+                stagedSummaryEl.innerHTML = stagedItems.length === 0
+                    ? "0 files staged in OPFS."
+                    : `<strong>${stagedItems.length}</strong> staged ${stagedItems.length === 1 ? "file" : "files"} (${formatBytes(totalBytes)} total)`;
+
+                const hasItems = stagedItems.length > 0;
+                btnPublishSelected.disabled = !hasItems;
+                btnPublishAll.disabled = !hasItems;
+                btnDiscardAll.disabled = !hasItems;
+
+                stagedListEl.textContent = "";
+                if (!hasItems) {
+                    const empty = document.createElement("div");
+                    empty.className = "fs-staged-empty";
+                    empty.textContent = "No locally staged OPFS modifications, uploads, or deletions are pending.";
+                    stagedListEl.appendChild(empty);
+                    return;
+                }
+
+                for (const item of stagedItems) {
+                    const card = document.createElement("div");
+                    card.className = "fs-staged-item";
+
+                    const row = document.createElement("div");
+                    row.className = "fs-staged-row";
+
+                    const meta = document.createElement("div");
+                    meta.className = "fs-staged-meta";
+
+                    const cb = document.createElement("input");
+                    cb.type = "checkbox";
+                    cb.checked = selectedPaths.has(item.path);
+                    cb.setAttribute("aria-label", `Select ${item.urlPath || "/" + item.path}`);
+                    cb.addEventListener("change", () => {
+                        if (cb.checked) selectedPaths.add(item.path);
+                        else selectedPaths.delete(item.path);
+                    });
+
+                    const pathCode = document.createElement("code");
+                    pathCode.className = "fs-staged-path";
+                    pathCode.textContent = item.urlPath || "/" + item.path;
+
+                    const badge = document.createElement("span");
+                    const statusKey = ["added", "modified", "uploaded", "deleted"].includes(item.status)
+                        ? item.status
+                        : "modified";
+                    badge.className = `fs-staged-badge fs-staged-badge--${statusKey}`;
+                    badge.textContent = statusKey;
+
+                    const sizeEl = document.createElement("span");
+                    sizeEl.className = "fs-staged-size";
+                    sizeEl.textContent = statusKey === "deleted" ? "remove" : formatBytes(item.size);
+
+                    meta.appendChild(cb);
+                    meta.appendChild(pathCode);
+                    meta.appendChild(badge);
+                    meta.appendChild(sizeEl);
+
+                    const actions = document.createElement("div");
+                    actions.className = "fs-staged-actions";
+
+                    const diffBtn = document.createElement("button");
+                    diffBtn.type = "button";
+                    diffBtn.className = "config-btn secondary config-btn--sm";
+                    diffBtn.textContent = "Diff";
+
+                    const discardBtn = document.createElement("button");
+                    discardBtn.type = "button";
+                    discardBtn.className = "btn-danger config-btn--sm";
+                    discardBtn.textContent = "Discard";
+
+                    const diffBox = document.createElement("div");
+                    diffBox.className = "fs-staged-diff";
+                    diffBox.hidden = true;
+                    let diffLoaded = false;
+
+                    diffBtn.addEventListener("click", async () => {
+                        const willShow = diffBox.hidden;
+                        diffBox.hidden = !willShow;
+                        diffBtn.textContent = willShow ? "Hide Diff" : "Diff";
+                        if (willShow && !diffLoaded) {
+                            diffBox.textContent = "Computing diff against baseline...";
+                            try {
+                                const diffRes = await getStagedDiffForPath(item.path);
+                                renderDiffContent(diffBox, diffRes);
+                                diffLoaded = true;
+                            } catch (err) {
+                                diffBox.textContent = `Failed to load diff: ${err.message}`;
+                            }
+                        }
+                    });
+
+                    discardBtn.addEventListener("click", async () => {
+                        discardBtn.disabled = true;
+                        try {
+                            await discardStagedFile(item.path);
+                            selectedPaths.delete(item.path);
+                            showSuccess(`Discarded staged changes for ${item.urlPath || "/" + item.path}.`);
+                            await refreshStagedQueue();
+                        } catch (err) {
+                            discardBtn.disabled = false;
+                            showError("Discard failed: " + err.message);
+                        }
+                    });
+
+                    actions.appendChild(diffBtn);
+                    actions.appendChild(discardBtn);
+                    row.appendChild(meta);
+                    row.appendChild(actions);
+                    card.appendChild(row);
+                    card.appendChild(diffBox);
+                    stagedListEl.appendChild(card);
+                }
+            }
+
+            async function runPublishToLocalFolder(itemsToPublish) {
+                if (!itemsToPublish || itemsToPublish.length === 0) {
+                    showError("Select at least one staged item to publish.");
+                    return;
+                }
+                btnPublishSelected.disabled = true;
+                btnPublishAll.disabled = true;
+                try {
+                    const summary = await publishStagedToFsDir(itemsToPublish);
+                    const succeededPaths = summary.results.filter((r) => r.ok).map((r) => r.path);
+                    if (succeededPaths.length > 0) {
+                        await settlePublishedFiles(succeededPaths);
+                    }
+
+                    resultsTbodyEl.textContent = "";
+                    for (const row of summary.results) {
+                        const tr = document.createElement("tr");
+                        tr.innerHTML = `
+                            <td class="export-col-path">${escapeHtml("/" + row.path)}</td>
+                            <td>${escapeHtml(row.action)}</td>
+                            <td>${
+                                row.ok
+                                    ? `<span class="export-status-ok">Published</span>`
+                                    : `<span class="export-status-error">Failed: ${escapeHtml(row.error || "Unknown error")}</span>`
+                            }</td>
+                        `;
+                        resultsTbodyEl.appendChild(tr);
+                    }
+                    resultsWrapEl.hidden = false;
+
+                    await refreshFolderStatus({ promptPermission: false });
+                    await refreshStagedQueue();
+
+                    if (summary.failCount > 0) {
+                        showError(`Published ${summary.okCount} file(s) to "${summary.dirName}" with ${summary.failCount} failure(s).`);
+                    } else {
+                        showSuccess(`Published ${summary.okCount} staged file(s) directly to "${summary.dirName}".`);
+                    }
+                } catch (err) {
+                    showError("Local folder publish failed: " + err.message);
+                } finally {
+                    btnPublishSelected.disabled = stagedItems.length === 0;
+                    btnPublishAll.disabled = stagedItems.length === 0;
+                }
+            }
+
+            btnSelectDir?.addEventListener("click", async () => {
+                try {
+                    if (!("showDirectoryPicker" in window)) {
+                        showError("Directory Picker API is unsupported in this browser.");
+                        return;
+                    }
+                    const handle = await window.showDirectoryPicker({ mode: "readwrite" });
+                    await storeDirHandle(handle);
+                    await refreshFolderStatus({ promptPermission: false });
+                    showSuccess(`Connected Local Master Directory "${handle.name}".`);
+                } catch (err) {
+                    if (err.name !== "AbortError") {
+                        showError("Directory selection failed: " + err.message);
+                    }
+                }
+            });
+
+            btnVerifyDir?.addEventListener("click", async () => {
+                await refreshFolderStatus({ promptPermission: true });
+            });
+
+            btnDisconnectDir?.addEventListener("click", async () => {
+                await clearStoredDirHandle();
+                showWarning("");
+                await refreshFolderStatus();
+                showSuccess("Disconnected Local Master Directory.");
+            });
+
+            btnSelectAll?.addEventListener("click", () => {
+                stagedItems.forEach((i) => selectedPaths.add(i.path));
+                stagedListEl.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+                    cb.checked = true;
+                });
+            });
+
+            btnSelectNone?.addEventListener("click", () => {
+                selectedPaths.clear();
+                stagedListEl.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+                    cb.checked = false;
+                });
+            });
+
+            btnRefreshQueue?.addEventListener("click", () => refreshStagedQueue());
+
+            btnPublishSelected?.addEventListener("click", async () => {
+                const chosen = stagedItems.filter((i) => selectedPaths.has(i.path));
+                await runPublishToLocalFolder(chosen);
+            });
+
+            btnPublishAll?.addEventListener("click", async () => {
+                await runPublishToLocalFolder(stagedItems);
+            });
+
+            btnDiscardAll?.addEventListener("click", () => {
+                discardAllConfirmBox.classList.add("visible");
+            });
+
+            btnDiscardAllCancel?.addEventListener("click", () => {
+                discardAllConfirmBox.classList.remove("visible");
+            });
+
+            btnDiscardAllConfirm?.addEventListener("click", async () => {
+                discardAllConfirmBox.classList.remove("visible");
+                try {
+                    await discardAllStagedFiles();
+                    selectedPaths.clear();
+                    await refreshStagedQueue();
+                    showSuccess("Discarded all locally staged OPFS changes.");
+                } catch (err) {
+                    showError("Failed to discard staged files: " + err.message);
+                }
+            });
+
+            document.addEventListener("woosh:pending-changes-updated", () => refreshStagedQueue());
+            document.addEventListener("woosh:staged-discarded", () => refreshStagedQueue());
+
+            refreshFolderStatus({ promptPermission: false });
+            refreshStagedQueue();
+        </script>
+    </body>
+</html>

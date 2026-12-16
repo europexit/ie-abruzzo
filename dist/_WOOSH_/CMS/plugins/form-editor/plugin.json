@@ -1,0 +1,13 @@
+{
+  "id": "cms-form-editor",
+  "name": "Form Editor",
+  "tier": "cms",
+  "tagName": "form-editor",
+  "entry": "CMS/plugins/form-editor/FormEditor.js",
+  "readme": "CMS/plugins/form-editor/README.md",
+  "test": "CMS/plugins/form-editor/FormEditor.test.js",
+  "description": "Visual editor for building, reordering, and configuring page HTML forms.",
+  "dependencies": ["cms-woosh-engine"],
+  "events": ["woosh:open-form-editor", "woosh:close-overlays"],
+  "toggleable": true
+}
